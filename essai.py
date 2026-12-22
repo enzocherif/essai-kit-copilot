@@ -105,6 +105,10 @@ def main():
             check("correction acceptee", hook("agentStop", stop_hook_active=True) == {} and "skipped" not in hook.raw, hook.raw)
             edit("login.py", "x = 'é'\n")
             check("relecture demandee sur login.py", "Verifier" in hook("agentStop", stop_hook_active=False).get("reason", ""), hook.raw)
+            long = "\n".join(f"etape {i} module_{i * 7919 % 9973} terminee" for i in range(4000)).replace("etape 2000 ", "error: é introuvable ")
+            answer = hook("postToolUse", toolName="powershell", toolArgs={"command": "npm test"}, toolResult={"resultType": "success", "textResultForLlm": long})
+            short = answer.get("modifiedResult", {}).get("textResultForLlm", "")
+            check("longue sortie raccourcie", 1000 < len(short) < 10000 and "é introuvable" in short, hook.raw)
             hook("subagentStop", agentName="Verifier", response="VERDICT: PASS")
             check("relecture enregistree", hook("agentStop", stop_hook_active=True) == {} and "skipped" not in hook.raw, hook.raw)
         except Exception:

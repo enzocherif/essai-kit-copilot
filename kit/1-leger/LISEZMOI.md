@@ -14,6 +14,19 @@
 - `/automatiser` : pour une demande qui revient souvent. Elle devient un script, qui ne coûte plus de crédits.
 - Relecture : « Lance le sous-agent Verifier avec cette demande : … ». Le modèle est censé le faire seul sur les changements sensibles, mais sans script rien ne l'y oblige.
 
+## Réglages VS Code utiles (sans script)
+
+À coller dans vos réglages utilisateur (`Ctrl+Maj+P` > « Open User Settings (JSON) ») :
+
+```json
+"chat.copilot.modelRouter.enabled": true,
+"chat.tools.compressOutput.enabled": true
+```
+
+- Le deuxième réglage raccourcit certaines longues sorties de commandes (diffs, installations). Il est en préversion et désactivé par défaut.
+- `/chronicle:cost-tips` dans le chat donne des conseils d'économie tirés de votre activité récente.
+- Désactiver dans **Configure Tools** les outils et serveurs MCP inutiles : leur liste est envoyée au modèle.
+
 ## Vérifier
 
 - La ligne au-dessus de la réponse indique la route et Haiku.

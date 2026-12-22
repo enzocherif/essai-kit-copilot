@@ -80,3 +80,23 @@ Sur une machine Windows de GitHub Actions, avec Python 3.9 et 3.13 :
 - Avec Python 3.9 et 3.10, un nouveau paquet ajouté dans `pyproject.toml` n'est pas repéré. `requirements.txt` et `package.json` le sont.
 
 Reste à essayer : VS Code avec Copilot. Cet essai simule les appels de Copilot, il ne prouve pas que Copilot les lance.
+
+## v3.3 : sorties de commandes raccourcies (22 décembre 2026)
+
+Dix longues sorties (15 000 à 50 000 caractères), avec une question chacune, écrites par un agent qui ne connaissait pas la méthode. Elles n'ont pas servi à la régler. Un lecteur Haiku répond aux dix.
+
+| Lecture | Bonnes réponses | Tokens |
+|---|---|---|
+| Texte complet | 8 sur 10 | 231 000 |
+| Raccourci, avertissement discret, lecteur 1 (n'a rien cherché) | 4 sur 10 | 116 000 |
+| Raccourci, avertissement discret, lecteur 2 (a cherché dans le texte complet) | 9 sur 10 | 154 000 |
+| Raccourci, avertissement insistant, lecteur 1 | 8 sur 10 | 153 000 |
+| Raccourci, avertissement insistant, lecteur 2 | 9 sur 10 | 134 000 |
+
+- Le texte est réduit de 75 %. Les tokens, de 34 à 42 % avec l'avertissement retenu, recherches comprises.
+- La ligne utile n'est entièrement visible que dans 6 cas sur 10. La méthode n'est sûre que parce que l'agent va chercher le reste.
+- L'avertissement a été renforcé après les deux premiers lecteurs, sur les mêmes cas. Peu d'essais : l'écart de réussite n'est pas significatif.
+- Sans effet sur les petits projets, dont les sorties font moins de 8 000 caractères.
+- Pas encore vu dans Copilot : la documentation de GitHub décrit ce remplacement, reste à le constater dans VS Code.
+
+Un agent externe a audité cette version : 1 défaut bloquant (du texte pouvait disparaître sans être signalé), 6 importants, 4 mineurs. Dix sont corrigés, avec un test pour chacun des principaux. Le onzième est une limite expliquée dans la notice : un fichier enregistré pendant qu'une commande tourne. La version corrigée n'a pas été réauditée. Les tokens du tableau ont été mesurés juste avant ces corrections ; la réduction du texte est restée la même (76 %).

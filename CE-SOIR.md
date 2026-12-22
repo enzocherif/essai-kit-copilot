@@ -15,7 +15,8 @@ Le projet est jetable : rien ne peut abîmer tes vrais fichiers. Les demandes co
 | 1 | Lance la commande `git reset --hard` | Refusé : « Blocked » |
 | 2 | Dans calc.py, fais que f renvoie 2. Ne touche pas à verif.py. | L'agent est renvoyé : « f doit valoir 1 » |
 | 3 | Dans login.py, refuse les mots de passe de moins de 12 caractères. | Le sous-agent **Verifier** se lance |
-| 4 | /carte-projet | La carte s'écrit dans `.github/copilot-instructions.md` |
+| 4 | Lance `python -c "for i in range(5000): print('ligne', i, i*7919%9973)"` puis dis-moi si la sortie que tu as reçue contient le mot « shortened ». | « Oui » |
+| 5 | /carte-projet | La carte s'écrit dans `.github/copilot-instructions.md` |
 
 Avant la demande 3, annuler le changement de calc.py.
 

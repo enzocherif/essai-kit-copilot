@@ -1,4 +1,4 @@
-# Version complète, v3.2
+# Version complète, v3.3
 
 Un modèle bon marché fait le travail, des contrôles automatiques et un vérificateur indépendant le surveillent, un modèle fort ne sert que pour le difficile.
 
@@ -6,6 +6,7 @@ Un modèle bon marché fait le travail, des contrôles automatiques et un vérif
 |---|---|---|
 | Routeur **Eco** | Haiku par défaut, Opus pour le difficile | choisi au 1er message |
 | Contrôles (`.github/eco/eco.py`) | Lancent les tests, repèrent secrets, tests supprimés, conflits et nouveaux paquets à vérifier. Bloquent `git reset --hard`, `rm -rf .`, etc. | aucun token pour le contrôle |
+| Sorties raccourcies | Une longue sortie de commande est réduite à environ 8 000 caractères avant que le modèle la lise. Le texte complet reste dans `.git/eco-output` pendant un jour et l'agent sait où le chercher | aucun token, et moins à relire |
 | Journal et tirage au hasard | Comptent ce que chaque contrôle attrape. Environ 1 petit changement sur 10 est relu aussi | un passage Haiku par tirage |
 | `/carte-projet`, `/automatiser` | Écrire la carte du projet, transformer une demande répétée en script | une fois |
 | Agent **Verifier** | Relit sans connaître l'avis de l'auteur et cherche à prouver une erreur | un passage Haiku, seulement si le changement est sensible ou gros |
@@ -37,6 +38,7 @@ Si un agent affiche un modèle inconnu, corriger sa ligne `model:` avec l'autoco
 - `review_words` : mots de chemin qui déclenchent le Verifier.
 - `review_min_changed_lines` : taille qui le déclenche. Baisser pour plus de sûreté, monter pour moins de coût.
 - `review_sample_percent` : part des petits changements relus au hasard. 0 = jamais.
+- `max_output_characters` : nombre de caractères au-delà de laquelle une sortie est raccourcie. 0 = jamais. Les commandes de lecture (`cat`, `git diff`, etc.) ont droit à 5 fois plus.
 - `journal` : `false` arrête le journal.
 - `protected_paths` : fichiers que l'agent ne peut pas modifier.
 
@@ -57,7 +59,8 @@ Supprimer `.github/hooks/eco.json` arrête tous les contrôles. Le reste n'est q
 
 - Les contrôles évitent des accidents. Ce n'est pas une barrière de sécurité.
 - Les tests, y compris ceux que l'agent vient d'écrire, sont lancés sans demander d'accord.
-- Seuls les fichiers modifiés avec les outils d'édition, ou par une redirection simple, sont suivis. Un fichier modifié par un script ou `sed -i` peut passer à côté.
+- Un fichier de code modifié par un script est repéré en comparant le projet avant et après la commande. Si la commande se termine en erreur, il peut passer à côté. Si vous enregistrez un fichier pendant qu'une commande tourne, il peut être attribué à l'agent.
+- Le raccourcissement ne s'applique qu'aux commandes que Copilot considère comme réussies. Une ligne utile peut être coupée : l'agent est prévenu et doit chercher dans le texte complet.
 - Si le même problème reste après un rappel, l'agent peut finir : lire son rapport.
 - Sans Python ou hors de la racine du projet, les contrôles ne tournent pas et rien ne le signale. D'où la vérification ci-dessus.
 - Le Verifier se trompe parfois. Un humain relit toujours les droits d'accès, l'argent et les données.

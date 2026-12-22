@@ -1,4 +1,4 @@
-import json,os,subprocess,sys,uuid,shutil,time
+import re,json,os,subprocess,sys,uuid,shutil,time
 from pathlib import Path
 import pytest
 KIT=Path(__file__).resolve().parent.parent/"kit/2-complet";K=KIT/".github";S=K/"eco/eco.py"
@@ -206,7 +206,7 @@ def test_not_git(tmp_path): assert run(S,"stop",{"cwd":str(tmp_path)})[0]=={}
 def test_diff_prefix(R1): git(R1.r,"config","diff.noprefix","true");R1.w("m.py","K='AKIA"+"A"*16+"'\n");assert R1.stop().split("- ")[1].startswith("m.py")
 @linux
 def test_hook_file():
-    h=json.loads((K/"hooks/eco.json").read_text())["hooks"];assert set(h)=={"sessionStart","preToolUse","subagentStop","agentStop"}
+    h=json.loads((K/"hooks/eco.json").read_text())["hooks"];assert set(h)=={"sessionStart","preToolUse","postToolUse","subagentStop","agentStop"}
     c=h["preToolUse"][0]["bash"];r=lambda **k:subprocess.run(["/bin/bash","-c",c],input='{"toolName":"bash","toolArgs":{"command":"rm -rf /"}}',capture_output=True,text=True,**k)
     assert "deny" in r(cwd=KIT).stdout;a=r(cwd="/tmp");assert a.returncode==0 and a.stdout.strip()=="{}";b=r(cwd=KIT,env={"PATH":"/nonexistent"});assert b.returncode==0 and b.stdout.strip()=="{}"
 I=KIT/"installer.py"
@@ -285,6 +285,7 @@ def test_ps_balanced():
     for v in json.loads((K/"hooks/eco.json").read_text())["hooks"].values():
         c=v[0]["powershell"]; assert c.count("{")==c.count("}") and c.count("(")==c.count(")") and c.count("'")%2==0 and c.count('"')%2==0
 
+def out(x,text,cmd="npm test",**k): return x.ev("after",toolName="bash",toolArgs={"command":cmd},toolResult={"resultType":"success","textResultForLlm":text},**k).get("modifiedResult",{}).get("textResultForLlm")
 @pytest.fixture
 def J0(): J.unlink(missing_ok=True);return J
 def test_journal_kinds(R1,J0):
@@ -326,3 +327,56 @@ def test_sample_drawn_once(R1):
     R1.w("m.py","def f():\n    return 1 #\n");R1.stop();R1.cfg(review_sample_percent=100);R1.w("m.py","def f():\n    return 1 ##\n");assert R1.stop()==""
 def test_stats_bad_bytes(J0): J0.parent.mkdir(exist_ok=True);J0.write_bytes(b"\xff\n2026-12-01,ab,blocked\n");o=subprocess.run([sys.executable,str(S),"stats"],capture_output=True,text=True);assert o.returncode==0 and "    1  Commandes" in o.stdout
 def test_kind_from_result(tmp_path,J0): x=R(tmp_path);x.cfg(test_command="echo did not finish&& exit 1");x.ev("start");x.w("m.py","z=1\n");x.stop();assert kinds()==["tests_failed"]
+
+import random
+def noise(n,seed=1): r=random.Random(seed);return [f"step {i} module_{r.randrange(9**6)} done in {r.random():.4f}" for i in range(n)]
+def test_short_untouched(R1): assert out(R1,"ok\n"*100) is None and out(R1,"\n".join(noise(100))) is None
+def test_long_keeps_problem(R1):
+    n=noise(3000);n[1500]="src/a.c:12: error: 'foo' undeclared";n[1501]="   12 |  foo();";t="\n".join(n);o=out(R1,t)
+    assert len(o)<9000 and n[1500] in o and n[1501] in o and n[0] in o and n[-1] in o
+    f=Path(re.search(r"Full text in (.+?\.txt)\]",o).group(1));assert f.read_text(encoding="utf-8")==t and ".git" in str(f)
+    assert subprocess.run(["git","-C",str(R1.r),"status","--short"],capture_output=True,text=True).stdout==""
+def test_many_errors_bounded(R1): o=out(R1,"\n".join(f"error {random.random()} in file x{i}" for i in range(9000)));assert len(o)<9000
+def test_one_huge_line(R1): o=out(R1,"x"*200000);assert len(o)<2000
+def test_repeats_and_colours(R1): o=out(R1,"\x1b[31mhello\x1b[0m\n"+"same\n"*900+"10%\r50%\r100% é\nend");assert o.startswith("hello\nsame\n[previous line repeated 899 more times]\n50%\n100% é\nend\n[Repeated") and "Full text in" in o
+@pytest.mark.parametrize("c",["cat a.py","git diff HEAD~1","Get-Content a.py | Select-Object -First 900","cd x && git show HEAD"])
+def test_reading_kept(R1,c): assert out(R1,"\n".join(noise(600)),c) is None
+def test_reading_capped(R1): assert len(out(R1,"\n".join(noise(9000)),"cat big.log"))<42000
+def test_output_off(R1): R1.cfg(max_output_characters=0);assert out(R1,"\n".join(noise(3000))) is None
+@pytest.mark.parametrize("v",[None,"x",[1]])
+def test_output_bad_config(R1,v): R1.cfg(max_output_characters=v);R1.ev("after",toolName="bash",toolArgs={"command":"x"},toolResult={"textResultForLlm":"a\n"*9000})
+@pytest.mark.parametrize("res",[None,"text",{},{"textResultForLlm":5}])
+def test_odd_results(R1,res): assert R1.ev("after",toolName="bash",toolArgs={"command":"x"},toolResult=res)=={}
+def test_shorten_outside_git(tmp_path): o=run(S,"after",{"cwd":str(tmp_path),"toolName":"bash","toolArgs":{"command":"x"},"toolResult":{"textResultForLlm":"\n".join(noise(3000))}})[0];assert "Full text in" in o["modifiedResult"]["textResultForLlm"]
+def test_shortened_logged(R1,J0): out(R1,"\n".join(noise(3000)));k=kinds();assert k[0]=="shortened" and k[1].startswith("saved_");o=subprocess.run([sys.executable,str(S),"stats"],capture_output=True,text=True).stdout;assert "Texte epargne" in o
+def shell(x,cmd,change,after=True):
+    x.ev("guard",toolName="bash",toolArgs={"command":cmd});change()
+    if after: x.ev("after",toolName="bash",toolArgs={"command":cmd},toolResult={"textResultForLlm":"ok"})
+def test_script_change_seen(R1): shell(R1,"python fix.py",lambda:R1.u("m.py","def f():\n    return 9\n"));assert "failed" in R1.stop()
+def test_sed_new_file_seen(R1): shell(R1,"python gen.py",lambda:R1.u("app/login é x.py","x=1\n"));assert "Verifier" in R1.stop()
+def test_user_edit_before_not_blamed(R1): R1.u("m.py","def f():\n    return 9\n");time.sleep(.2);shell(R1,"ls",lambda:None);assert R1.stop()==""
+@pytest.mark.parametrize("c",["git stash pop","git -C . merge x","git pull"])
+def test_git_moves_not_blamed(R1,c): shell(R1,c,lambda:R1.u("m.py","def f():\n    return 9\n"));assert R1.stop()==""
+def test_docs_output_not_code(R1): shell(R1,"python report.py",lambda:R1.u("report.xml","<a/>"));assert R1.stop()==""
+def test_after_speed(R1): t=time.time();out(R1,"\n".join(noise(60000)));assert time.time()-t<4
+
+def test_progress_loss_announced(R1):
+    o=out(R1,"ERROR: disk full, data not written\rdone\n"+"\x1b[31mline\x1b[0m\n"*200);assert "disk full" in o
+    o=out(R1,"\r".join(f"rec {i}" for i in range(400)));assert "Full text in" in o
+def test_parallel_commands(R1):
+    g=lambda c:R1.ev("guard",toolName="bash",toolArgs={"command":c});a=lambda c:R1.ev("after",toolName="bash",toolArgs={"command":c},toolResult={"textResultForLlm":"ok"})
+    g("python one.py");R1.u("m.py","def f():\n    return 9\n");g("python two.py");a("python one.py");R1.u("login.py","x=1\n");a("python two.py");assert "failed" in R1.stop() and "Verifier" in R1.stop(True)
+def test_script_commit_seen(R1):
+    def c(): R1.u("m.py","def f():\n    return 9\n");git(R1.r,"commit","-qam","z")
+    shell(R1,"sed -i s/1/9/ m.py && git commit -am z",c);assert "failed" in R1.stop()
+def test_script_then_branch(R1):
+    def c(): R1.u("m.py","def f():\n    return 9\n");git(R1.r,"checkout","-qb","feat")
+    shell(R1,"python gen.py && git checkout -b feat",c);assert "failed" in R1.stop()
+def test_script_deletes_test(R1): shell(R1,"rm tests/test_m.py",lambda:(R1.r/"tests/test_m.py").unlink());assert "tests are gone" in R1.stop()
+def test_real_checkout_not_blamed(tmp_path): x=R(tmp_path);other(x);x.ev("start");shell(x,"git checkout other",lambda:git(x.r,"checkout","-q","other"));assert x.stop()==""
+def test_saved_output_private(R1):
+    o=out(R1,"\n".join(noise(3000)+["token ghp_"+"a"*36]));f=Path(re.search(r"Full text in (.+?\.txt)\]",o).group(1));assert "ghp_" not in f.read_text() and (WIN or f.stat().st_mode&0o77==0)
+    os.utime(f,(1,1));R1.id="other";R1.ev("start");assert not f.exists()
+def test_hostile_speed(R1): t=time.time();out(R1,"\n".join("".join(random.choices("abcdef",k=590)) for _ in range(1700)));assert time.time()-t<3
+def test_marks_in_budget(R1): assert len(out(R1,"\n".join(f"ERROR {random.random()} {chr(97+i%26)*(i%40)}\n" for i in range(4000))))<10000
+def test_piped_tail_is_not_reading(R1): assert out(R1,"\n".join(noise(600)),"pytest -v 2>&1 | tail -n 700")

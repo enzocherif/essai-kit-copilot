@@ -2,6 +2,7 @@
 
   eco.py start     sessionStart   remember the state of the project
   eco.py guard     preToolUse     stop a few destructive commands
+  eco.py after     postToolUse    shorten a long command output, note the files it changed
   eco.py stop      agentStop      run the tests and look for common mistakes
   eco.py reviewed  subagentStop   note that the Verifier has run
   eco.py stats     (by hand)      count what each check caught, from the local journal
@@ -49,7 +50,7 @@ def record(event, *kinds):
 LABELS = {
     "changed": "Changements termines par l'agent", "blocked": "Commandes ou fichiers bloques", "secret": "Secrets reperes",
     "conflict": "Marqueurs de conflit", "tests_removed": "Tests supprimes", "test_skipped": "Tests desactives",
-    "package": "Nouveaux paquets a verifier", "tests_failed": "Suite de tests en echec", "tests_not_run": "Suite impossible a lancer",
+    "package": "Nouveaux paquets a verifier", "shortened": "Sorties de commandes raccourcies", "tests_failed": "Suite de tests en echec", "tests_not_run": "Suite impossible a lancer",
     "review_sensitive": "Relectures : fichier sensible", "review_size": "Relectures : gros changement",
     "review_sample": "Relectures : tirage au hasard", "verdict_pass": "Verdict : accepte", "verdict_fail": "Verdict : refuse",
     "verdict_unknown": "Verdict : incertain ou illisible"}
@@ -66,7 +67,9 @@ def stats():
     print(f"Du {min(r[0] for r in rows)} au {max(r[0] for r in rows)}, {len({r[1] for r in rows})} projet(s)\n")
     for kind, label in LABELS.items():
         print(f"{sum(r[2] == kind for r in rows):>5}  {label}")
-    print("\nUne ligne a zero apres deux mois d'usage reel : candidate a la suppression.")
+    saved = sum(int(r[2][6:-1]) for r in rows if re.match(r"saved_\d+k$", r[2]))
+    print(f"\nTexte epargne au modele : environ {saved} 000 caracteres, soit {saved // 4} 000 tokens a chaque relecture." if saved else "")
+    print("Une ligne a zero apres deux mois d'usage reel : candidate a la suppression.")
 
 
 # ---------------------------------------------------------------- guard
@@ -270,16 +273,19 @@ def is_protected(path, protected):
     return False
 
 
-def guard(event):
-    tool = str(event.get("toolName") or event.get("tool_name") or "").lower()
+def tool_args(event):
     args = next((event[k] for k in ("toolArgs", "tool_input", "toolInput") if event.get(k) is not None), None)
     if isinstance(args, str):
         try:
             args = json.loads(args)
         except ValueError:
             args = {"command": args, "patch": args}
-    if not isinstance(args, dict):
-        return {}
+    return args if isinstance(args, dict) else {}
+
+
+def guard(event):
+    tool = str(event.get("toolName") or event.get("tool_name") or "").lower()
+    args = tool_args(event)
     protected = load_config().get("protected_paths", [])
     why, touched = None, []
     if tool in {"bash", "powershell", "shell", "execute"}:
@@ -298,8 +304,11 @@ def guard(event):
         why = next((f"{p} is protected" for p in paths if is_protected(p, protected)), None)
         touched = paths or ["?"]  # "?": an edit whose path could not be read, so check every changed file
     if not why:
+        session = Session(event)
         if touched:
-            Session(event).touch(touched)
+            session.touch(touched)
+        if tool in {"bash", "powershell", "shell", "execute"} and session.root:
+            snapshot_file(session, command).write_text(json.dumps(snapshot(session.root)), encoding="utf-8")
         return {}
     record(event, "blocked")
     return {"permissionDecision": "deny", "permissionDecisionReason":
@@ -415,11 +424,198 @@ class Session:
 
 def start(event):
     session = Session(event)
+    purge(output_folder(session))
     if session.root and "base" not in session.data:
         base = git(session.root, "rev-parse", "--verify", "-q", "HEAD").strip()
         session.data = {"base": base, "before": dirty_files(session.root, base), "setup": test_setup(session.root)}
         session.save()
     return {}
+
+
+# ---------------------------------------------------------------- after a command
+
+READERS = {"cat", "type", "gc", "get-content", "more", "less", "head", "tail", "sed", "awk", "jq", "diff", "fc", "compare-object"}
+MOVES = {"merge", "rebase", "pull", "stash", "reset", "restore", "cherry-pick", "revert", "am", "apply"}
+SIGNAL = re.compile(r"error|erreur|fail|echec|\u00e9chec|exception|traceback|assert|fatal|panic|denied|refus|not found|introuvable"
+                    r"|undefined|cannot|unable|impossible|warning|avertissement|^E  |^FAILED|^ERROR", re.I)
+CAUSE = re.compile(r"^\W*(?:caused by|root cause|cause racine|cause\b)", re.I)
+WEAK = re.compile(r"\b(?:0|no) (?:errors?|failures?|failed|warnings?)\b|\bwarn", re.I)
+
+
+def tidy(text):
+    """Remove what carries no information. Return (text, True if lines were dropped and not only colours)."""
+    text = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", text).replace("\r\n", "\n")
+    out, count, dropped = [], 0, False
+    for line in text.split("\n"):
+        steps = [x.rstrip() for x in line.split("\r") if x.strip()] or [""]
+        for i, step in enumerate(steps):
+            if i + 1 < len(steps) and shape(step) == shape(steps[i + 1]):  # a progress bar redrawing itself
+                dropped = True
+                continue
+            if out and step == out[-1] and step:
+                count, dropped = count + 1, True
+                continue
+            if count:
+                out.append(f"[previous line repeated {count} more times]")
+            out.append(step)
+            count = 0
+    if count:
+        out.append(f"[previous line repeated {count} more times]")
+    return "\n".join(out), dropped
+
+
+def shape(line):
+    """The line without what varies: dates, numbers, identifiers."""
+    return re.sub(r"[\w./\\:+-]*\d[\w./\\:+-]*", "#", line[:160]).strip()
+
+
+def shorten(text, limit):
+    """Keep the start, the end, and the lines that look like a problem with their neighbours."""
+    lines = [x if len(x) <= 600 else x[:400] + f" [{len(x) - 500} characters cut] " + x[-100:] for x in text.split("\n")]
+    keep, size = set(), 0
+
+    def add(numbers, budget):
+        nonlocal size
+        for i in numbers:
+            if 0 <= i < len(lines) and i not in keep:
+                cost = len(lines[i]) + 1 + (0 if i - 1 in keep or i + 1 in keep else 26)  # 26: the "lines cut" mark
+                if size + cost > budget:
+                    return
+                keep.add(i)
+                size += cost
+
+    def header(i):
+        """The nearest line above that is less indented: file name, test name, section."""
+        indent = len(lines[i]) - len(lines[i].lstrip())
+        for j in range(i - 1, max(-1, i - 60) if indent else i, -1):
+            if lines[j].strip() and len(lines[j]) - len(lines[j].lstrip()) < indent:
+                return j
+        return i
+
+    add(range(len(lines) - 1, -1, -1), limit * 0.25)
+    add(range(len(lines)), limit * 0.35)
+    causes = [i for i, x in enumerate(lines) if CAUSE.search(x)]
+    for i in reversed(causes):  # the deepest cause comes last
+        add((i, i + 1), limit * 0.55)
+    strong = [i for i, x in enumerate(lines) if SIGNAL.search(x) and not WEAK.search(x)]
+    weak = [i for i, x in enumerate(lines) if SIGNAL.search(x) and WEAK.search(x)]
+    kinds = {}
+    for line in lines:
+        first = " ".join(shape(line).split()[:5])
+        kinds[first] = kinds.get(first, 0) + 1
+    rare = [i for i, x in enumerate(lines) if x.strip() and kinds[" ".join(shape(x).split()[:5])] <= 2]
+    for group, budget in ((strong, limit * 0.8), (rare, limit * 0.95), (weak, limit)):
+        seen = set()
+        for i in group:
+            if shape(lines[i]) not in seen:  # the same message with another number adds little
+                seen.add(shape(lines[i]))
+                add((i,) if group is rare else (i, header(i), i + 1, i - 1, i + 2, i - 2), budget)
+    out, last = [], -1
+    for i in sorted(keep):
+        if i > last + 1:
+            out.append(f"[... {i - last - 1} lines cut ...]")
+        out.append(lines[i])
+        last = i
+    if last < len(lines) - 1:
+        out.append(f"[... {len(lines) - 1 - last} lines cut ...]")
+    return "\n".join(out)
+
+
+def output_folder(session):
+    if session.root:
+        return Path(git(session.root, "rev-parse", "--absolute-git-dir").strip()) / "eco-output"
+    return Path.home() / ".eco-copilot" / "output"
+
+
+def purge(folder, days=1):
+    for old in folder.glob("*.txt") if folder.is_dir() else ():
+        if time.time() - old.stat().st_mtime > days * 86400:
+            old.unlink()
+
+
+def save_output(session, text):
+    """Keep the full text for this user only, with known kinds of secrets masked."""
+    folder = output_folder(session)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    purge(folder)
+    path = folder / f"{hashlib.sha256(text.encode('utf-8', 'replace')).hexdigest()[:12]}.txt"
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="replace") as file:
+        file.write(SECRET.sub("[secret masked]", text))
+    return path
+
+
+def after(event):
+    """Runs after a successful shell command."""
+    args = tool_args(event)
+    command = str(args.get("command") or args.get("script") or "")
+    commands = [(*program(t), piped) for t, piped in split_commands(command)]
+    session = Session(event)
+    if session.root:
+        note_changed_files(session, command, commands)
+    result = event.get("toolResult") or event.get("tool_result") or {}
+    text = result.get("textResultForLlm") or result.get("text_result_for_llm") if isinstance(result, dict) else None
+    limit = int(load_config().get("max_output_characters", 8000) or 0)
+    if not isinstance(text, str) or limit <= 0 or len(text) <= 1500:
+        return {}
+    if any(not piped and (n in READERS or n == "git" and {"diff", "show", "log", "blame"} & set(a)) for n, a, piped in commands):
+        limit *= 5  # the agent asked for this exact text: only stop what is out of proportion
+        short, dropped = text, False
+    else:
+        short, dropped = tidy(text)
+    if len(short) > limit:
+        short, full = shorten(short, limit), save_output(session, text)
+        lines = text.count("\n") + 1
+        short = (f"[Output shortened from {lines} lines. Full text in {full}]\n{short}\n"
+                 f"[INCOMPLETE: the lines cut above may hold the real cause or an odd value among normal lines. Before you conclude, "
+                 f"search {full} for the names, files, and values that matter here (search, do not read it all). "
+                 "Skip this only if the visible lines fully prove your answer. Do not run the command again.]")
+    elif len(short) > len(text) * 0.9:
+        return {}
+    elif dropped:
+        short += f"\n[Repeated lines and progress steps removed. Full text in {save_output(session, text)}]"
+    if len(short) > len(text) * 0.9:
+        return {}
+    record(event, "shortened", f"saved_{(len(text) - len(short)) // 1000}k")
+    return {"modifiedResult": {"resultType": "success", "textResultForLlm": short}}
+
+
+def snapshot(root):
+    """Commit and state of every file that differs from it. Taken before a shell command, compared after."""
+    files = {}
+    for line in git(root, "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames").split("\0"):
+        if len(line) > 3:
+            try:
+                info = (root / line[3:]).stat()
+                files[line[3:]] = [info.st_mtime_ns, info.st_size]
+            except OSError:
+                files[line[3:]] = None
+    return {"head": git(root, "rev-parse", "--verify", "-q", "HEAD").strip(), "files": files}
+
+
+def snapshot_file(session, command):
+    return session.file.with_suffix(f".{hashlib.sha256(command.encode('utf-8', 'replace')).hexdigest()[:12]}.before")
+
+
+def note_changed_files(session, command, commands):
+    """A script or `sed -i` can change files without an edit tool: compare with the snapshot taken before."""
+    path = snapshot_file(session, command)
+    try:
+        before = json.loads(path.read_text(encoding="utf-8"))
+        path.unlink()
+    except (OSError, ValueError):
+        return
+    actions = {a for n, args, _ in commands if n == "git" for a in args}
+    if MOVES & actions:
+        return  # these bring in other people's changes
+    now = snapshot(session.root)
+    changed = [p for p, state in now["files"].items() if p not in before["files"] or before["files"][p] != state]
+    if "commit" in actions and before["head"] and now["head"] != before["head"] and not {"checkout", "switch"} & actions:
+        changed += git(session.root, "diff", "--name-only", "--no-renames", before["head"], now["head"]).splitlines()
+    names = {"package.json", "pyproject.toml"}
+    changed = [str(session.root / p) for p in changed if Path(p).suffix.lower() in CODE or Path(p).name.lower() in names
+               or Path(p).name.lower().startswith("requirements")]
+    if changed:
+        session.touch(changed)
 
 
 # ---------------------------------------------------------------- checks before finishing
@@ -649,7 +845,7 @@ if __name__ == "__main__":
     answer = {}
     try:
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8-sig", "replace") or "{}")
-        answer = {"start": start, "guard": guard, "stop": stop, "reviewed": reviewed}[sys.argv[1]](payload)
+        answer = {"start": start, "guard": guard, "after": after, "stop": stop, "reviewed": reviewed}[sys.argv[1]](payload)
     except Exception as exc:  # a broken check must never lock the user out of Copilot
         print(f"eco: check skipped ({type(exc).__name__}: {exc})", file=sys.stderr)
     print(json.dumps(answer))
