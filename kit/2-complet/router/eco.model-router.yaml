@@ -14,7 +14,7 @@ routes:
       - Page 1 of the list skips the first items
       - Add a CSV export with the same filters as the list
   - name: hard
-    model: [opus, sonnet]
+    model: [sonnet, opus]
     when: Architecture decisions, a bug that already resisted a fix, login or data migration changes, or design work across many files.
     guidance: >-
       State root cause or design, evidence, and main risk before editing. Check every other place

@@ -6,6 +6,7 @@ Commencer par **1-leger**. Passer à **2-complet** seulement si le pilote montre
 |---|---|---|
 | `1-leger` | Du texte seulement : routeur, consignes, vérificateur, 2 compétences, règles Azure | L'usage de fichiers de consignes Copilot |
 | `2-complet` | Le léger, plus des contrôles automatiques en Python | L'exécution de scripts sur le poste |
+| `MODELES.md` | Quel modèle choisir, avec les prix | |
 | `3-pilote` | `credits.py` : montre où partent les crédits | L'export du rapport d'usage |
 
 ## Déroulé proposé

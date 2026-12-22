@@ -4,7 +4,7 @@ Un modèle bon marché fait le travail, des contrôles automatiques et un vérif
 
 | Pièce | Rôle | Coût |
 |---|---|---|
-| Routeur **Eco** | Haiku par défaut, Opus pour le difficile | choisi au 1er message |
+| Routeur **Eco** | Haiku par défaut, Sonnet pour le difficile (Opus seulement si Sonnet est indisponible) | choisi au 1er message |
 | Contrôles (`.github/eco/eco.py`) | Lancent les tests, repèrent secrets, tests supprimés, conflits et nouveaux paquets à vérifier. Bloquent `git reset --hard`, `rm -rf .`, etc. | aucun token pour le contrôle |
 | Sorties raccourcies | Une longue sortie de commande est réduite à environ 8 000 caractères avant que le modèle la lise. Le texte complet reste dans `.git/eco-output` pendant un jour et l'agent sait où le chercher | aucun token, et moins à relire |
 | Journal et tirage au hasard | Comptent ce que chaque contrôle attrape. Environ 1 petit changement sur 10 est relu aussi | un passage Haiku par tirage |
