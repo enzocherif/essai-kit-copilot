@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Quillfern.Services\Quillfern.Services.csproj" />
+  </ItemGroup>
+
+</Project>
