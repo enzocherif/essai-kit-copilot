@@ -75,7 +75,7 @@ Un agent externe a cherché des défauts dans les nouveautés : aucun bloquant, 
 Sur une machine Windows de GitHub Actions, avec Python 3.9 et 3.13 :
 
 - Installation et contrôles : tout passe, avec Windows PowerShell et PowerShell 7.
-- Durée d'un contrôle : environ 0,5 s avant chaque action de l'agent, 0,7 à 0,9 s à la fin, sans compter les tests du projet.
+- Durée d'un contrôle : 0,3 à 0,6 s avant chaque action de l'agent, 0,5 à 0,9 s à la fin, sans compter les tests du projet.
 - Suite automatique : tout passe. 4 tests propres à Linux sont ignorés, 5 avec Python 3.9.
 - Avec Python 3.9 et 3.10, un nouveau paquet ajouté dans `pyproject.toml` n'est pas repéré. `requirements.txt` et `package.json` le sont.
 
