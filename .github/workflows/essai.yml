@@ -6,8 +6,15 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.13"]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
       - run: python -m pip install pytest
       - run: python -X utf8 essai.py
       - run: python -c "import sys; t=open('resultat.txt',encoding='utf-8').read(); sys.exit('ECHEC' in t or 'TERMINE' not in t)"

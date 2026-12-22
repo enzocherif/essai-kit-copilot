@@ -223,7 +223,7 @@ def test_install(P):
     s={f:f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f)};assert inst(p,h).returncode==0;assert all(f.read_bytes()==b for f,b in s.items())
 def test_upgrade(P):
     p,h=P;inst(p,h);e=p/".github/eco/eco.py";m=p/".github/eco/manifest.json";d=json.loads(m.read_text());e.write_text("old");import hashlib;d[".github/eco/eco.py"]=hashlib.sha256(b"old").hexdigest();m.write_text(json.dumps(d));a=p/".github/agents/eco.agent.md";a.write_text("custom")
-    inst(p,h);assert e.read_bytes()==S.read_bytes() and a.read_text()=="custom"
+    inst(p,h);assert e.read_bytes()==S.read_bytes().replace(b"\r\n",b"\n") and a.read_text()=="custom"
     d=json.loads(m.read_text());d["vu"]={};m.write_text(json.dumps(d));Path(str(a)+".eco-new").write_text("my notes");assert inst(p,h).returncode!=0 and Path(str(a)+".eco-new").read_text()=="my notes"
 def test_crlf(P):
     p,h=P;inst(p,h)
@@ -274,6 +274,7 @@ def test_new_pkg_req(tmp_path):
 def test_pkg_same(tmp_path): x=R(tmp_path);x.u("requirements.txt","a\nb\n");commit(x);x.w("requirements.txt","b\na==2\n");assert x.stop()==""
 def test_new_pkg_npm_shell(tmp_path):
     x=R(tmp_path,cmd=False);x.u("package.json",'{"dependencies":{"a":"1"}}');commit(x);x.u("package.json",'{"dependencies":{"a":"2","leftpadd":"1"}}');x.ev("guard",toolName="bash",toolArgs={"command":"npm install leftpadd"});assert "leftpadd" in x.stop()
+@pytest.mark.skipif(sys.version_info<(3,11),reason="tomllib absent")
 def test_new_pkg_pyproject(tmp_path): x=R(tmp_path);x.w("pyproject.toml",'[project]\nname="z"\nversion="1"\ndependencies=["Foo_bar>=1"]\n');assert "foo-bar" in x.stop()
 def test_bad_manifest(tmp_path): x=R(tmp_path,cmd=False);x.w("package.json","[1]");assert x.stop()=="";x.w("package.json","{bad");x.w("pyproject.toml","= =");assert x.stop()==""
 def test_check(P):
