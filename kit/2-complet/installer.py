@@ -8,10 +8,13 @@ Aucun fichier modifie par vous n'est ecrase : la version du kit est posee a cote
 """
 import hashlib
 import json
+import posixpath
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -42,23 +45,84 @@ def read_json(path, default):
     return value
 
 
-def find_test_command(project):
-    """Return (command, note). The command is kept only if it passes right now."""
-    scripts = read_json(project / "package.json", {}).get("scripts")
-    options = []
-    if isinstance(scripts, dict) and scripts.get("test") and "no test specified" not in scripts["test"]:
-        options.append("npm test")
-    if list(project.glob("tests/**/test_*.py")) or list(project.glob("test_*.py")) or (project / "pytest.ini").exists():
-        for folder in (".venv", "venv"):
-            for exe in (Path(folder, "Scripts", "python.exe"), Path(folder, "bin", "python")):
-                if (project / exe).exists():
-                    options.append(f'"{exe}" -m pytest -q --tb=short --maxfail=3')
-        options.append(("python" if sys.platform == "win32" else "python3") + " -m pytest -q --tb=short --maxfail=3")
-    for command in options:
-        print(f"Essai de : {command}")
-        if execute(command, project, 240)[0] == 0:
-            return command, "les tests passent"
-    return "", "aucune commande de test qui passe" if options else "aucun test trouve"
+def tracked(project):
+    """Project files as posix paths, without build output or installed packages."""
+    done = subprocess.run(["git", "-C", str(project), "-c", "core.quotepath=off", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                          capture_output=True)
+    skip = {"node_modules", "bin", "obj", ".venv", "venv", "site-packages", "dist", "packages", ".git", ".github"}
+    names = done.stdout.decode("utf-8", "replace").split("\0")
+    return [n for n in names if n and not skip & set(n.split("/")[:-1]) and (project / n).is_file()]
+
+
+def folder_of(name):
+    return name.rpartition("/")[0]
+
+
+def dotnet_groups(project, files):
+    """One group per .NET test project: its folder and those of the projects it uses, directly or not."""
+    projects = {n: (project / n).read_text(encoding="utf-8-sig", errors="replace") for n in files if n.endswith(("csproj", "fsproj", "vbproj"))}
+
+    def used(name, seen):
+        for ref in re.findall(r"<ProjectReference\b[^>]*?Include\s*=\s*\"([^\"]+)\"", projects.get(name, "")):
+            path = posixpath.normpath(posixpath.join(folder_of(name), ref.replace("\\", "/")))
+            if path not in seen:
+                seen.add(path)
+                used(path, seen)
+        return seen
+
+    for name, text in projects.items():
+        if re.search(r"Microsoft\.NET\.Test\.Sdk|MSTest\.Sdk|<IsTestProject>\s*true|\"(?:xunit|nunit)[\w.]*\"", text, re.I):
+            yield {"paths": sorted({folder_of(n) for n in used(name, {name})}), "command": f'dotnet test "{name}" --nologo -v q'}
+
+
+def python_groups(project, files):
+    """One group per Python project that has tests."""
+    marks = {"pytest.ini", "pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "conftest.py", "manage.py"}
+    roots = {folder_of(n) for n in files if n.rpartition("/")[2] in marks or re.match(r"requirements.*\.txt$", n.rpartition("/")[2])}
+    roots = {re.sub(r"(^|/)tests?$", "", x) for x in roots}  # a conftest.py inside tests/ belongs to the folder above
+    found = {}
+    for name in files:
+        if re.match(r"(?:test_.*|.*_test)\.py$", name.rpartition("/")[2]):
+            above = [x for x in roots if not x or name.startswith(x + "/")]
+            top = max(above, key=len) if above else re.sub(r"(^|/)tests?(?:/.*)?$", "", folder_of(name))
+            found.setdefault(top, name)
+    for root in found:
+        base, up = project / root, "../" * len([x for x in root.split("/") if x])
+        python = "python" if sys.platform == "win32" else "python3"
+        for where, prefix in ((base, ""), (project, up)):
+            for folder in (".venv", "venv"):
+                for exe in ("Scripts/python.exe", "bin/python"):
+                    if python in ("python", "python3") and (where / folder / exe).exists():
+                        python = '"' + (prefix + folder + "/" + exe).replace("/", "\\" if sys.platform == "win32" else "/") + '"'
+        yield {"paths": [root], "command": (f'cd "{root}" && ' if root else "") + f"{python} -m pytest -q --tb=short --maxfail=3"}
+
+
+def node_groups(project, files):
+    for name in files:
+        if name.rpartition("/")[2] == "package.json":
+            scripts = read_json(project / name, {}).get("scripts")
+            if isinstance(scripts, dict) and scripts.get("test") and "no test specified" not in scripts["test"]:
+                root = folder_of(name)
+                yield {"paths": [root], "command": f'npm --prefix "{root}" test --silent' if root else "npm test --silent"}
+
+
+def find_tests(project):
+    """Return (general command, groups by folder, note). A command is kept only if it passes right now."""
+    files = tracked(project)
+    groups = [*dotnet_groups(project, files), *python_groups(project, files), *node_groups(project, files)]
+    kept, refused = [], []
+    for group in groups[:15]:
+        command = group["command"]
+        print(f"Essai de : {command}", flush=True)
+        begin = time.time()
+        code = execute(command, project, 270)[0]
+        print(f"    {'reussi' if code == 0 else 'trop long' if code is None else 'ECHOUE, non retenu'} en {time.time() - begin:.0f} s")
+        (kept if code == 0 else refused).append(group)
+    note = f"{len(kept)} retenue(s)" + (f", {len(refused)} a regler a la main" if refused else "") + \
+        (f", {len(groups) - 15} non essayee(s)" if len(groups) > 15 else "") if groups else "aucun test trouve"
+    if len(kept) == 1 and kept[0]["paths"] == [""]:
+        return kept[0]["command"], [], "les tests passent"
+    return "", kept, note
 
 
 def check(project):
@@ -143,11 +207,11 @@ def main():
             writes.append((aside, data, "A COMPARER"))
     merged = {**read_json(HERE / CONFIG, {}), **config}
     note = "deja configuree"
-    if not merged.get("test_command"):
+    if not merged.get("test_command") and not merged.get("tests"):
         if dry:
             note = "sera cherchee a l'installation"
         else:
-            merged["test_command"], note = find_test_command(project)
+            merged["test_command"], merged["tests"], note = find_tests(project)
     if merged != config:
         writes.append((project / CONFIG, (json.dumps(merged, indent=2, ensure_ascii=False) + "\n").encode(), "configure"))
 
@@ -162,9 +226,12 @@ def main():
         return
     (project / MANIFEST).write_text(json.dumps({**manifest, "vu": latest}, indent=2) + "\n", encoding="utf-8")
 
-    print(f"\nTests automatiques : {merged['test_command'] or 'DESACTIVES'} ({note})")
-    if not merged["test_command"]:
-        print(f"  A remplir a la main dans {CONFIG.as_posix()} (test_command).")
+    print(f"\nTests automatiques : {merged['test_command'] or ('par dossier' if merged['tests'] else 'DESACTIVES')} ({note})")
+    for group in merged["tests"]:
+        print(f"  {', '.join(group['paths']) or '(racine)'} -> {group['command']}")
+    if not merged["test_command"] and not merged["tests"]:
+        print(f"  A remplir a la main dans {CONFIG.as_posix()} (test_command ou tests).")
+    print("Consignes par langage dans .github/instructions : supprimer celles qui ne servent pas a ce projet.")
     if compare:
         print("Fichiers a fusionner a la main : " + ", ".join(p.name for p in compare))
     old = [n for n in ("agents/explorer.agent.md", "agents/implementer.agent.md", "eco/guard.py", "eco/gate.py") if (project / ".github" / n).exists()]

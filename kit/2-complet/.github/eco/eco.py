@@ -23,7 +23,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CODE = {".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".html", ".css", ".sql", ".java", ".cs", ".go", ".rb",
-        ".php", ".c", ".cpp", ".h", ".rs", ".vue", ".sh", ".ps1", ".kt", ".swift"}
+        ".php", ".c", ".cpp", ".h", ".rs", ".vue", ".sh", ".ps1", ".kt", ".swift", ".cshtml", ".razor", ".vb", ".fs", ".xaml",
+        ".csproj", ".vbproj", ".fsproj", ".props", ".targets", ".bicep", ".tf", ".jinja", ".j2", ".scss", ".less"}
 MAX_BLOCKS = 3
 
 
@@ -223,6 +224,28 @@ def check_git(args):
     return None
 
 
+def check_cloud(name, args):
+    """Commands that change what runs in the cloud, or print a secret. They stay in the user's hands."""
+    words = [a.lower() for a in args if not a.startswith("-")]
+    has = lambda *wanted: all(w in words for w in wanted)
+    if name == "az":
+        if words[:1] and words[-1:] and {"delete", "purge"} & set(words[:5]):
+            return "deleting an Azure resource"
+        if has("keyvault", "secret", "show") or has("get-access-token") or has("keys", "list") or has("show-connection-string") \
+                or has("list-connection-strings") or has("connection-string", "show"):
+            return "this prints a secret in the conversation"
+        if has("deployment", "create") or has("webapp", "up") or has("webapp", "deploy") or has("deployment", "source") \
+                or has("containerapp", "up") or has("appsettings", "set") or has("connection-string", "set") or has("rest"):
+            return "changing what runs in Azure"
+    elif name == "azd" and {"up", "deploy", "provision", "down"} & set(words[:1]) or name == "func" and has("publish") \
+            or name in {"terraform", "tofu"} and {"apply", "destroy", "import"} & set(words[:1]) \
+            or name in {"kubectl", "helm"} and {"delete", "apply", "uninstall", "upgrade", "install", "scale"} & set(words[:2]):
+        return "changing what runs in the cloud"
+    elif name == "dotnet" and (has("ef", "database", "drop") or has("nuget", "push")):
+        return "deleting a database or publishing a package"
+    return None
+
+
 def check_command(text, protected, depth=0):
     previous = None
     for tokens, piped in split_commands(text):
@@ -237,6 +260,8 @@ def check_command(text, protected, depth=0):
                     why = f"{target} is protected"
         elif name == "git":
             why = check_git(args)
+        elif name in {"az", "azd", "func", "terraform", "tofu", "kubectl", "helm", "dotnet"} and load_config().get("block_cloud_changes", True):
+            why = check_cloud(name, args)
         elif name in DATABASES:
             sql = " ".join(args)
             if re.search(r"\bdrop\s+(?:table|database|schema)\s+(?:if\s+exists\s+)?(?!#|\w*te?mp)", sql, re.I) or \
@@ -267,6 +292,9 @@ def is_protected(path, protected):
     for item in map(str.lower, protected):
         if item.endswith("/"):
             if "/" + item.strip("/") + "/" in path + "/":
+                return True
+        elif item.startswith("*"):
+            if name.endswith(item[1:]):
                 return True
         elif name == item or name.startswith(item + ".") and not name.endswith((".example", ".sample", ".template")):
             return True
@@ -358,12 +386,14 @@ def dirty_files(root, base):
 
 def test_setup(root):
     """What decides which tests run. Compared with the session start before running anything."""
-    script = ""
-    try:
-        script = json.loads(read_text(root / "package.json") or "{}")["scripts"]["test"]
-    except (ValueError, KeyError, TypeError):
-        pass
-    return [load_config().get("test_command") or "", script]
+    scripts = {}
+    for name in git(root, "ls-files", "--", "package.json", "*/package.json").splitlines()[:200]:
+        try:
+            scripts[name] = json.loads(read_text(root / name) or "{}")["scripts"]["test"]
+        except (ValueError, KeyError, TypeError):
+            pass
+    config = load_config()
+    return [config.get("test_command") or "", scripts, config.get("tests") or []]
 
 
 def collect(root, base, only):
@@ -439,6 +469,7 @@ MOVES = {"merge", "rebase", "pull", "stash", "reset", "restore", "cherry-pick", 
 SIGNAL = re.compile(r"error|erreur|fail|echec|\u00e9chec|exception|traceback|assert|fatal|panic|denied|refus|not found|introuvable"
                     r"|undefined|cannot|unable|impossible|warning|avertissement|^E  |^FAILED|^ERROR", re.I)
 CAUSE = re.compile(r"^\W*(?:caused by|root cause|cause racine|cause\b)", re.I)
+CODES = re.compile(r"\b(?:CS|MSB|NU|NETSDK|CA|TS|BCP|FS|BC|AZFD|ORA-|SQL)\d{2,5}\b")
 WEAK = re.compile(r"\b(?:0|no) (?:errors?|failures?|failed|warnings?)\b|\bwarn", re.I)
 
 
@@ -499,6 +530,13 @@ def shorten(text, limit):
         add((i, i + 1), limit * 0.55)
     strong = [i for i, x in enumerate(lines) if SIGNAL.search(x) and not WEAK.search(x)]
     weak = [i for i, x in enumerate(lines) if SIGNAL.search(x) and WEAK.search(x)]
+    codes = {}
+    for i, line in enumerate(lines):  # compilers: one example of each kind of message, warnings included
+        found = CODES.search(line[:400])
+        if found:
+            codes.setdefault(found.group(), i)
+    for i in codes.values():
+        add((i,), limit * 0.65)
     kinds = {}
     for line in lines:
         first = " ".join(shape(line).split()[:5])
@@ -540,7 +578,7 @@ def save_output(session, text):
     purge(folder)
     path = folder / f"{hashlib.sha256(text.encode('utf-8', 'replace')).hexdigest()[:12]}.txt"
     with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="replace") as file:
-        file.write(SECRET.sub("[secret masked]", text))
+        file.write("\n".join("[line with a secret masked]" if CONNECTION.search(x[:2000]) else x for x in SECRET.sub("[secret masked]", text).split("\n")))
     return path
 
 
@@ -621,12 +659,15 @@ def note_changed_files(session, command, commands):
 # ---------------------------------------------------------------- checks before finishing
 
 SECRET = re.compile(
+    r"\b[A-Za-z0-9_~.-]{3}\dQ~[A-Za-z0-9_~.-]{31,34}|\bSharedAccessKey=[A-Za-z0-9+/=]{30,}|[?&]sig=[A-Za-z0-9%]{40,}|"
     r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36,}\b"
     r"|\bgithub_pat_\w{40,}\b|\bsk-[A-Za-z0-9_-]{32,}\b|\bxox[bpars]-[A-Za-z0-9-]{20,}|\bAccountKey=[A-Za-z0-9+/=]{40,}")
+CONNECTION = re.compile(r"^(?=.*\b(?:server|data source|host)=).*\b(?:password|pwd)=(?![{$<*%]|your|example|change|postgres|password)[^;\"'\s]{8,}", re.I)
 SKIP = re.compile(r"@(?:pytest\.mark\.)?(?:skip|xfail)\b|pytest\.skip\(|\b(?:it|test|describe)\.(?:skip|only)\("
-                  r"|@Disabled\b|@Ignore\b|\bSkip\s*=\s*\"")
-TEST_DEF = re.compile(r"^\s*(?:async\s+)?def (test_\w+)|\b(?:it|test)\(\s*['\"`](.+?)['\"`]")
-TEST_FILE = re.compile(r"(^|/)(tests?|specs?|__tests__)/|(^|/)test_|[._](test|spec)\.|Tests?\.\w+$")
+                  r"|@Disabled\b|@Ignore\b|\bSkip\s*=\s*\"|\[Ignore\b|Assert\.(?:Inconclusive|Ignore)\(")
+TEST_DEF = re.compile(r"^\s*(?:async\s+)?def (test_\w+)|\b(?:it|test)\(\s*['\"`](.+?)['\"`]"
+                      r"|^\s*public\s+(?:async\s+)?(?:Task|void|ValueTask)\s+(?!Dispose|Initialize|Set[Uu]p|TearDown|Cleanup)(\w+)\s*\(")
+TEST_FILE = re.compile(r"(^|/)([\w.-]*(\b[Tt]|T)ests?|specs?|__tests__)/|(^|/)test_|[._](test|spec)\.|Tests?\.\w+$")
 
 
 def declared(path, text):
@@ -642,6 +683,10 @@ def declared(path, text):
             return set()
     if re.match(r"requirements.*\.(txt|in)$", name):
         return {clean(x) for x in text.splitlines() if re.match(r"\s*[A-Za-z0-9]", x)}
+    if name.endswith((".csproj", ".fsproj", ".vbproj", ".props", ".targets")):
+        return {n.lower() for n in re.findall(r"<Package(?:Reference|Version)\b[^>]*?\bInclude\s*=\s*\"([^\"$]+)\"", text)}
+    if name == "packages.config":
+        return {n.lower() for n in re.findall(r"<package\b[^>]*?\bid\s*=\s*\"([^\"]+)\"", text)}
     if name == "pyproject.toml":
         try:
             import tomllib
@@ -664,13 +709,13 @@ def new_packages(root, base, paths):
 def static_problems(changes, before):
     problems = []
     for path, (added, _) in changes.items():
-        if any(SECRET.search(line) for line in added):
+        if any(SECRET.search(line) or CONNECTION.search(line) for line in added):
             problems.append(("secret", f"{path} seems to contain a secret or private key. If you put it there, remove it and read it from the environment. If the user did, warn them."))
         if any(re.match(r"^(?:<{7} |>{7} )", line) for line in added):
             problems.append(("conflict", f"{path} still has merge conflict markers."))
     # Files the user had already changed before the session are not the agent's to answer for.
     tests = {p: c for p, c in changes.items() if TEST_FILE.search(p) and p not in before}
-    names = lambda side: {m.group(1) or m.group(2) for c in tests.values() for m in map(TEST_DEF.search, c[side]) if m}
+    names = lambda side: {m.group(1) or m.group(2) or m.group(3) for c in tests.values() for m in map(TEST_DEF.search, c[side]) if m}
     lost = names(1) - names(0)
     if lost and len(names(0) - names(1)) < len(lost):
         problems.append(("tests_removed", "These tests are gone: " + ", ".join(sorted(lost)[:5])
@@ -698,28 +743,53 @@ def execute(command, root, limit):
         return code, output.read().decode("utf-8", "replace").strip()
 
 
-def run_tests(root, config, state):
+def chosen_tests(setup, files):
+    """Commands of the sub-projects touched by `files`, then the general command for the files nobody covers."""
+    general, _, groups = setup
+    commands, covered = [], set()
+    for group in groups if isinstance(groups, list) else []:
+        paths = [str(p).strip("/") + "/" if str(p).strip("/.") else "" for p in group.get("paths", [])]
+        hit = {f for f in files if any(f.lower().startswith(p.lower()) for p in paths)}
+        if hit and group.get("command"):
+            commands.append(group["command"])
+            covered |= hit
+    if general and (not groups or set(files) - covered):
+        commands.append(general)
+    return list(dict.fromkeys(commands))
+
+
+def run_tests(root, config, state, files):
     """Return (kind, message for the agent), or None when the tests pass or none are configured."""
     now, known = test_setup(root), state["setup"]
-    if not known[0]:
-        known[0] = now[0]  # filled in after the session started
-    if not known[0]:
+    if not known[0] and not known[2]:
+        known[0], known[2] = now[0], now[2]  # filled in after the session started
+    commands = chosen_tests(known, files)
+    if not commands:
         return None
     if now != known:
         state["setup"] = now
         return "tests_not_run", ("The test command was changed during this session, so the automatic run was skipped this time. "
                                  "Tell the user about that change.")
-    command, limit = known[0], min(int(config.get("test_timeout_seconds", 240)), 270)
-    code, text = execute(command, root, limit)
-    if code is None:
-        return "tests_not_run", f"`{command}` did not finish within {limit} s. Say so in your report."
-    if code == 0:
-        return None
-    missing = code != 0 and re.search(r"is not recognized as an internal|n'est pas reconnu en tant que|No module named pytest", text)
-    if code in (126, 127, 9009) or missing or code == 5 and "pytest" in command:
-        return "tests_not_run", f"`{command}` could not run, so NOTHING was tested. Say so clearly in your report. Do not install anything for it.\n{text[-400:]}"
-    return "tests_failed", (f"`{command}` failed:\n{text[-1800:]}\nFix the cause if your change created it. If it failed before your change, or if "
-            "you have already tried two fixes, stop and tell the user what fails and what you know.")
+    limit = min(int(config.get("test_timeout_seconds", 240)), 270)
+    end, problems, kind = time.time() + limit, [], "tests_not_run"
+    for command in commands:
+        left = int(end - time.time())
+        code, text = execute(command, root, left) if left >= 1 else (None, "")
+        if code == 0:
+            continue
+        if code is None:
+            problems.append(f"`{command}` did not finish within {limit} s. Say so in your report.")
+            continue
+        missing = re.search(r"is not recognized as an internal|n'est pas reconnu en tant que|No module named pytest", text)
+        if code in (126, 127, 9009) or missing or code == 5 and "pytest" in command:
+            problems.append(f"`{command}` could not run, so NOTHING was tested. Say so clearly in your report. Do not install anything "
+                            f"for it.\n{text[-400:]}")
+            continue
+        kind, short = "tests_failed", tidy(text)[0]
+        problems.append(f"`{command}` failed:\n{shorten(short, 2500) if len(short) > 2500 else short}\nFix the cause if your change created "
+                        "it. If it failed before your change, or if you have already tried two fixes, stop and tell the user what fails "
+                        "and what you know.")
+    return (kind, "\n- ".join(problems)) if problems else None
 
 
 def path_words(path):
@@ -786,7 +856,7 @@ def stop(event):
                             "attackers publish them. Check on the official registry that each one exists, is the well-known package "
                             "you meant, and is really needed. Then tell the user which ones you added and why."))
         if any(Path(p).suffix.lower() in CODE for p in mine):
-            failure = run_tests(root, config, state)
+            failure = run_tests(root, config, state, mine)
             if failure:
                 problems.append(failure)
         state["checked"] = mark

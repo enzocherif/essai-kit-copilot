@@ -380,3 +380,48 @@ def test_saved_output_private(R1):
 def test_hostile_speed(R1): t=time.time();out(R1,"\n".join("".join(random.choices("abcdef",k=590)) for _ in range(1700)));assert time.time()-t<3
 def test_marks_in_budget(R1): assert len(out(R1,"\n".join(f"ERROR {random.random()} {chr(97+i%26)*(i%40)}\n" for i in range(4000))))<10000
 def test_piped_tail_is_not_reading(R1): assert out(R1,"\n".join(noise(600)),"pytest -v 2>&1 | tail -n 700")
+
+def mono(tmp_path,**k):
+    x=R(tmp_path,cmd=False);py=f'"{sys.executable}"'
+    for d in("api","web","shared"): x.u(d+"/a.cs","//\n")
+    x.cfg(test_command=k.get("general",""),tests=[{"paths":["api","shared"],"command":f"{py} -c \"print('T-API');raise SystemExit({k.get('api',0)})\""},{"paths":["web/"],"command":f"{py} -c \"print('T-WEB');raise SystemExit(1)\""}])
+    commit(x);return x
+def test_only_touched_part(tmp_path): x=mono(tmp_path);x.w("api/a.cs","//1\n");assert x.stop()=="";x.w("web/a.cs","//1\n");o=x.stop();assert "T-WEB" in o and "T-API" not in o
+def test_shared_runs_api(tmp_path): x=mono(tmp_path,api=1);x.w("shared/a.cs","//1\n");o=x.stop();assert "T-API" in o and "T-WEB" not in o
+def test_uncovered_uses_general(tmp_path): x=mono(tmp_path,general="exit 1");x.w("api/a.cs","//1\n");assert x.stop()=="";x.w("other/z.cs","//1\n");assert "exit 1" in x.stop()
+def test_groups_swapped(tmp_path): x=mono(tmp_path);x.cfg(tests=[]);x.w("web/a.cs","//1\n");assert "test command was changed" in x.stop()
+def test_sub_package_script_swapped(tmp_path):
+    x=mono(tmp_path);x.u("web/package.json",'{"scripts":{"test":"a"}}');commit(x);x.w("web/package.json",'{"scripts":{"test":"b"}}');x.w("web/a.cs","//2\n");assert "test command was changed" in x.stop()
+@pytest.mark.parametrize("v",[None,"x",[1],[{}],[{"paths":["api"]}]])
+def test_groups_bad_config(tmp_path,v): x=mono(tmp_path);x.cfg(tests=v);commit(x);x.w("api/a.cs","//1\n");x.stop()
+CLOUD=["az group delete -n rg --yes","az webapp deploy --src-path a.zip","az deployment group create -g rg -f main.bicep","azd up","func azure functionapp publish app","terraform apply -auto-approve","az keyvault secret show --name a --vault-name v","az webapp config appsettings set --settings A=1","az storage account keys list -n a","kubectl delete pod x","dotnet ef database drop -f","dotnet nuget push a.nupkg","az account get-access-token","cd infra; az webapp up"]
+FINE=["az group list","az deployment group what-if -g rg -f main.bicep","az webapp log tail -n a","az bicep build -f main.bicep","terraform plan","terraform fmt","dotnet test A.Tests --nologo","dotnet ef migrations add X","dotnet build","kubectl get pods","dotnet publish -c Release","func start","az account show","grep -rn 'az group delete' docs"]
+@pytest.mark.parametrize("c",CLOUD)
+def test_cloud_block(c): assert g(c,"powershell").get("permissionDecision")=="deny"
+@pytest.mark.parametrize("c",FINE)
+def test_cloud_fine(c): assert g(c,"powershell")=={}
+def test_cloud_off(R1): R1.cfg(block_cloud_changes=False);assert R1.ev("guard",toolName="bash",toolArgs={"command":"azd up"})=={}
+@pytest.mark.parametrize("p,d",[("api/local.settings.json",1),("cert.PFX",1),("infra/terraform.tfstate",1),("web/lib/a.min.js",1),("a/B.g.cs",1),("appsettings.json",0),("web/app.js",0),("local.settings.example.json",0)])
+def test_more_paths(p,d): assert bool(run(S,"guard",{"toolName":"edit","toolArgs":{"path":p}})[0])==bool(d)
+@pytest.mark.parametrize("t,d",[('"Default": "Server=tcp:x.database.windows.net;User ID=a;Password=Zk93hhQpl2;"',1),('"Default": "Server=x;Password={0};"',0),('Host=localhost;Password=postgres',0),("Endpoint=sb://x/;SharedAccessKeyName=a;SharedAccessKey="+"A"*43+"=",1),('"Server=x;Password=$(DbPassword);"',0),("ClientSecret = \"abc8Q~"+"a"*34+"\"",1)])
+def test_azure_secrets(R1,t,d): R1.w("appsettings.json",t+"\n");assert ("secret" in R1.stop())==bool(d)
+def test_nuget(tmp_path):
+    x=R(tmp_path,cmd=False);x.u("A/A.csproj",'<Project><ItemGroup><PackageReference Include="Dapper" Version="2.1"/></ItemGroup></Project>');commit(x)
+    x.w("A/A.csproj",'<Project><ItemGroup><PackageReference Include="dapper" Version="2.2"/><PackageReference Version="1" Include="Newtonsft.Jsonn"/></ItemGroup></Project>');o=x.stop();assert "New dependencies: newtonsoft" not in o and "newtonsft.jsonn" in o and "dapper" not in o
+def test_csharp_tests(tmp_path):
+    a="public class T {\n  [Fact]\n  public void Adds() {}\n  [Fact]\n  public async Task Subtracts() {}\n  public void Dispose() {}\n}\n"
+    x=R(tmp_path,cmd=False);x.u("Shop.UnitTests/CalcTests.cs",a);commit(x);x.w("Shop.UnitTests/CalcTests.cs",a.replace("  [Fact]\n  public async Task Subtracts() {}\n",""));assert "Subtracts" in x.stop()
+    x=R(tmp_path/"b",cmd=False);x.u("Shop.UnitTests/CalcTests.cs",a);commit(x);x.w("Shop.UnitTests/CalcTests.cs",a.replace("  public void Dispose() {}\n",""));assert x.stop()=="";x.w("Shop.UnitTests/CalcTests.cs",a.replace("[Fact]",'[Fact(Skip = "later")]'));assert "skipped" in x.stop()
+def test_first_of_each_code(R1):
+    n=noise(2000);n[700]="A.csproj : warning MSB9008: The referenced project B does not exist.";n[900:1500]=[f"X{i}.cs({i},1): error CS0246: type Foo{i} not found" for i in range(600)]
+    o=out(R1,"\n".join(n),"dotnet build");assert "MSB9008" in o and "CS0246" in o
+def inst_config(p): return json.loads((p/".github/eco/config.json").read_text())
+def test_install_monorepo(tmp_path):
+    p=tmp_path/"m";h=tmp_path/"h";h.mkdir();w=lambda n,t:((p/n).parent.mkdir(parents=True,exist_ok=True),(p/n).write_text(t))
+    w("srv/requirements.txt","");w("srv/app.py","X=1\n");w("srv/tests/test_a.py","from app import X\ndef test_a(): assert X\n");w("srv/conftest.py","");w("tools/tests/test_b.py","def test_b(): assert 0\n");w("node_modules/z/package.json",'{"scripts":{"test":"x"}}');w("docs/a.md","x")
+    git(tmp_path,"init","-q",str(p));o=inst(p,h);assert o.returncode==0,o.stderr;c=inst_config(p);assert [t["paths"] for t in c["tests"]]==[["srv"]] and "1 a regler" in o.stdout and c["test_command"]==""
+def test_dotnet_groups(tmp_path):
+    import importlib.util;sp=importlib.util.spec_from_file_location("inst",I);m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m)
+    w=lambda n,t:((tmp_path/n).parent.mkdir(parents=True,exist_ok=True),(tmp_path/n).write_text(t))
+    w("src/Api/Api.csproj",'<ProjectReference Include="..\\Core\\Core.csproj" />');w("src/Core/Core.csproj","<Project/>");w("tests/Api.Tests/Api.Tests.csproj",'<PackageReference Include="Microsoft.NET.Test.Sdk"/><ProjectReference Include="..\\..\\src\\Api\\Api.csproj" />')
+    g_=list(m.dotnet_groups(tmp_path,["src/Api/Api.csproj","src/Core/Core.csproj","tests/Api.Tests/Api.Tests.csproj"]));assert len(g_)==1 and g_[0]["paths"]==["src/Api","src/Core","tests/Api.Tests"]

@@ -1,5 +1,6 @@
 {
   "test_command": "",
+  "tests": [],
   "test_timeout_seconds": 240,
   "review_words": [
     "auth",
@@ -16,7 +17,15 @@
     "credential",
     "payment",
     "migration",
-    "schema"
+    "schema",
+    "identity",
+    "jwt",
+    "oauth",
+    "keyvault",
+    "secret",
+    "cors",
+    "csrf",
+    "claim"
   ],
   "review_min_changed_lines": 80,
   "review_sample_percent": 10,
@@ -26,6 +35,14 @@
     ".env",
     ".github/eco/",
     ".github/hooks/",
-    ".github/agents/"
-  ]
+    ".github/agents/",
+    "local.settings.json",
+    "*.pfx",
+    "*.publishsettings",
+    "*.tfstate",
+    "*.g.cs",
+    "*.min.js",
+    "*.min.css"
+  ],
+  "block_cloud_changes": true
 }

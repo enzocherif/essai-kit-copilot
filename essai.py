@@ -61,7 +61,7 @@ def main():
     check("installation", code == 0 and "ECHEC" not in out and out.count("OK   ") >= 4, f"code {code}")
     config = project / ".github/eco/config.json"
     data = json.loads(config.read_text(encoding="utf-8"))
-    data.update(test_command=f'"{sys.executable}" verif.py', review_sample_percent=0)
+    data.update(tests=[], test_command=f'"{sys.executable}" verif.py', review_sample_percent=0)
     config.write_text(json.dumps(data), encoding="utf-8")
     git(project, "add", "-A")
     git(project, "commit", "-qm", "kit")
