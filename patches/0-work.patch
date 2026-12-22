@@ -1,0 +1,110 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 41e7039..74165bb 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,6 +1,8 @@
+ # Changelog
+ 
+ ## Unreleased
++- Booking: two bookings made at the same moment can no longer take the same last unit; the second one is refused.
++- Booking: the deposit is kept only for a booking that is saved. A booking that fails or is abandoned gives its hold back.
+ 
+ ## 1.6.0
+ - Customer statement by month.
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 07db10c..fdabc2d 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -7,7 +7,9 @@ Life of a hire:
+ 
+ 1. **Quote** (`POST /api/quotes`): nothing is stored.
+ 2. **Booking** (`POST /api/rentals`): checks the stock, takes a deposit through `IDepositGateway`, stores the rental
+-   with the daily rate of that day, and plans the reminder.
++   with the daily rate of that day, and plans the reminder. The stock check and the storing run in one database
++   transaction that takes the write lock first, so two bookings cannot both take the last unit. The deposit is taken
++   inside that transaction; if the booking is not stored, the deposit is released.
+ 3. **Pick-up**, then **return** (`POST /api/rentals/{id}/pickup`, `/return`). The return gives the deposit back.
+ 4. **Invoice** (`POST /api/rentals/{id}/invoice`), once the rental is returned.
+ 
+diff --git a/tests/Quillfern.Tests/BookingTests.cs b/tests/Quillfern.Tests/BookingTests.cs
+index 188d708..fd37a96 100644
+--- a/tests/Quillfern.Tests/BookingTests.cs
++++ b/tests/Quillfern.Tests/BookingTests.cs
+@@ -75,4 +75,50 @@ public sealed class BookingTests : IDisposable
+ 
+         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+     }
++
++    [Fact]
++    public async Task Two_bookings_at_the_same_moment_cannot_both_take_the_last_unit()
++    {
++        var washer = await _api.AddEquipmentAsync(units: 1);
++        var customer = await _api.AddCustomerAsync();
++        _api.Deposits.HoldDelay = TimeSpan.FromMilliseconds(300);
++        var request = new BookRentalRequest(customer.Id, washer.Id, 1, new DateOnly(2024, 5, 8), new DateOnly(2024, 5, 9));
++
++        var first = _api.BackOffice().PostAsJsonAsync("/api/rentals", request);
++        await WaitUntilAsync(() => _api.Deposits.Held.Count == 1);
++        var second = _api.BackOffice().PostAsJsonAsync("/api/rentals", request);
++        var statuses = (await Task.WhenAll(first, second)).Select(r => r.StatusCode).Order().ToList();
++
++        Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], statuses);
++        Assert.Single(_api.Deposits.Held);
++    }
++
++    [Fact]
++    public async Task A_hold_is_given_back_when_the_customer_leaves_before_the_booking_is_saved()
++    {
++        var washer = await _api.AddEquipmentAsync(units: 1);
++        var customer = await _api.AddCustomerAsync();
++        _api.Deposits.HoldDelay = TimeSpan.FromMilliseconds(300);
++        using var leaving = new CancellationTokenSource();
++        var request = new BookRentalRequest(customer.Id, washer.Id, 1, new DateOnly(2024, 5, 8), new DateOnly(2024, 5, 9));
++
++        var booking = _api.BackOffice().PostAsJsonAsync("/api/rentals", request, leaving.Token);
++        await WaitUntilAsync(() => _api.Deposits.Held.Count == 1);
++        leaving.Cancel();
++        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => booking);
++
++        await WaitUntilAsync(() => _api.Deposits.Held.IsEmpty);
++        var rentals = await _api.BackOffice().GetFromJsonAsync<List<RentalDto>>("/api/rentals", ApiFactory.Json);
++        Assert.Empty(rentals!);
++    }
++
++    private static async Task WaitUntilAsync(Func<bool> condition)
++    {
++        for (var attempt = 0; attempt < 200 && !condition(); attempt++)
++        {
++            await Task.Delay(25);
++        }
++
++        Assert.True(condition());
++    }
+ }
+diff --git a/tests/Quillfern.Tests/Support/Recorders.cs b/tests/Quillfern.Tests/Support/Recorders.cs
+index 74e461a..403d135 100644
+--- a/tests/Quillfern.Tests/Support/Recorders.cs
++++ b/tests/Quillfern.Tests/Support/Recorders.cs
+@@ -12,7 +12,10 @@ public sealed class RecordingDepositGateway : IDepositGateway
+     public ConcurrentDictionary<string, decimal> Held { get; } = new();
+     public bool Declines { get; set; }
+ 
+-    public Task<string> AuthorizeAsync(int customerId, decimal amount, string currency, CancellationToken cancellationToken)
++    /// <summary>Time the provider takes to answer after the hold is placed.</summary>
++    public TimeSpan HoldDelay { get; set; }
++
++    public async Task<string> AuthorizeAsync(int customerId, decimal amount, string currency, CancellationToken cancellationToken)
+     {
+         if (Declines)
+         {
+@@ -21,7 +24,9 @@ public sealed class RecordingDepositGateway : IDepositGateway
+ 
+         var reference = $"hold-{Interlocked.Increment(ref _next)}";
+         Held[reference] = amount;
+-        return Task.FromResult(reference);
++        // The hold is placed even if the customer has left meanwhile: the answer is not cancelled.
++        await Task.Delay(HoldDelay, CancellationToken.None);
++        return reference;
+     }
+ 
+     public Task ReleaseAsync(string reference, CancellationToken cancellationToken)
