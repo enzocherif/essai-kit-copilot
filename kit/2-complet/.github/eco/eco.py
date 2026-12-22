@@ -54,7 +54,7 @@ LABELS = {
     "package": "Nouveaux paquets a verifier", "shortened": "Sorties de commandes raccourcies", "tests_failed": "Suite de tests en echec", "tests_not_run": "Suite impossible a lancer, ou partie sans test", "config": "Reglages illisibles",
     "review_sensitive": "Relectures : fichier sensible", "review_size": "Relectures : gros changement",
     "review_sample": "Relectures : tirage au hasard", "verdict_pass": "Verdict : accepte", "verdict_fail": "Verdict : refuse",
-    "verdict_unknown": "Verdict : incertain ou illisible"}
+    "verdict_unknown": "Verdict : incertain ou illisible", "long_chat": "Conversations longues signalees"}
 
 
 def stats():
@@ -624,6 +624,19 @@ def save_output(session, text):
 
 def after(event):
     """Runs after a successful shell command."""
+    answer, session = shell_result(event), Session(event)
+    if session.data.get("long_chat") == "due":
+        session.data["long_chat"] = "told"
+        session.save()
+        record(event, "long_chat")
+        answer["additionalContext"] = (
+            "This conversation looks long (rough estimate), and some models cost several times more above 100,000 tokens. Finish the current request "
+            "normally. In your final answer, add one line: tell the user to look at the context indicator in the chat box and, if it is above "
+            "100,000 tokens, to type /compact or start a new chat for the next request.")
+    return answer
+
+
+def shell_result(event):
     args = tool_args(event)
     command = str(args.get("command") or args.get("script") or "")
     commands = [(*program(t), piped) for t, piped in split_commands(command)]
@@ -889,8 +902,20 @@ def review_reason(changes, config, reviewed):
     return None, sensitive, size
 
 
+def watch_length(event, session):
+    """Hooks do not give the context size: the size of the transcript is the only sign, and a rough one. Tell once per session."""
+    try:
+        size, limit = Path(event["transcriptPath"]).stat().st_size, int(load_config().get("long_chat_characters", 400000) or 0)
+    except (KeyError, TypeError, ValueError, OSError):
+        return
+    if 0 < limit <= size and "long_chat" not in session.data:
+        session.data["long_chat"] = "due"
+        session.save()
+
+
 def stop(event):
     session = Session(event)
+    watch_length(event, session)
     if not session.root:
         return {}
     root, state, config = session.root, session.data, load_config()
@@ -962,7 +987,8 @@ def stop(event):
             since = f" since commit {state['base'][:12]}" if state["base"] else ""
             reason = (f"This change needs an independent review because {why}. Run the Verifier subagent. Give it only the "
                       f"user's original request, word for word, and the changed files: {', '.join(sorted(mine)[:15])}{since}. Do not give it "
-                      "your explanation or your opinion. Fix each MUST FIX defect it proves and rerun the tests. Mention the "
+                      "your explanation or your opinion. Reproduce each MUST FIX defect yourself, fix the real ones with the smallest edit, without "
+                      "redesigning what works, and rerun the tests. Mention the "
                       "MINOR ones without fixing them. Finish with its verdict.")
     if reason:
         state["blocks"] += 1

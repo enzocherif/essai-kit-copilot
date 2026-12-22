@@ -143,3 +143,26 @@ Huit demandes difficiles sur un projet inventé, écrites avec leurs vérificati
 - Haiku a corrigé les trois résultats fautifs à partir des rapports (deux de Sonnet, un de Haiku) : tous les critères passent.
 
 **Limites** : un seul projet, un ou deux essais par demande, écarts trop petits pour classer Sonnet et Opus. Les versions exactes des modèles de notre environnement ne sont pas affichées et peuvent différer de celles de Copilot. Les tokens sont ceux annoncés en fin d'essai, pas une facture. Un premier essai de relecture a été jeté, sa consigne était vide. Les trois consignes ajoutées ensuite au kit (vérifier l'écran nommé, relire les changements sensibles, Expert sur Sonnet d'abord) découlent de ces essais mais n'ont pas été mesurées.
+
+## v4.3 : C# compilé, relecture, effet du kit (22 décembre 2026)
+
+**C#.** Une solution .NET 8 inventée de 87 fichiers (API, EF Core, SQLite, tâche de fond) et six demandes difficiles avec 63 tests cachés, écrites par un agent indépendant : double réservation entre deux serveurs, fuseaux et changement d'heure, contrôle d'accès à ne pas retirer, remise et arrondis, relances en boucle, archivage avec migration. Tout est compilé et testé avec le vrai .NET. Les modèles pouvaient compiler et lancer les tests visibles.
+
+| | Demandes réussies | Tests cachés manqués | Tokens par demande |
+|---|---|---|---|
+| Haiku, sans kit | 6 sur 6 | 1 | 114 000 |
+| Haiku, avec le kit v4.2 | 6 sur 6 | 1 | 117 000 |
+| Sonnet | 6 sur 6 | 0 | 113 000 |
+
+Un test écrit par Sonnet échoue par moments : sa protection contre la double réservation renvoie parfois une erreur 500 au lieu du refus prévu.
+
+**Le kit v4.2 sur les huit demandes de l'étude précédente** : 7 sur 8 (sans kit : 6 et 6), 106 000 tokens au lieu de 103 000. L'écart de réussite est dans le bruit. L'échec est toujours le même ordre d'arrivée rare. Seul gain net : le journal des modifications, demandé par le projet, est tenu 8 fois sur 8 au lieu de 4 fois sur 16. En C#, 6 sur 6 contre 5 sur 6. Les consignes de la v4.2 découlent de ces mêmes huit demandes.
+
+**Consigne du relecteur** : une version plus détaillée a été comparée à l'actuelle, sur 5 résultats fautifs et 5 bons, à l'aveugle. Les deux signalent 5 fautifs sur 5, et 3 bons sur 5. **Aucun gain : l'ancienne est gardée.** Le défaut raté la veille est retrouvé 4 fois sur 4, avec les deux consignes : c'était un hasard.
+
+- Parmi les alertes sur les « bons » résultats, plusieurs sont de vrais défauts des solutions de référence.
+- **Corriger d'après une alerte n'est pas sans risque** : sur trois bons résultats repris par Haiku, un a perdu un critère essentiel parce que Haiku a réécrit une logique qui marchait. La consigne demande maintenant de reproduire le défaut et de corriger au plus petit. Cette phrase n'a pas été mesurée.
+
+**Conversation longue** : le kit conseille une fois `/compact` ou un nouveau chat quand l'enregistrement de la conversation devient long. Copilot ne donne pas le vrai nombre de tokens aux contrôles : c'est une estimation. Testé par simulation, pas encore dans Copilot.
+
+**Limites** : un ou deux essais par demande, projets inventés, versions exactes des modèles non affichées dans notre environnement.

@@ -21,6 +21,8 @@ Prix de GitHub Copilot en dollars par million de tokens, page « Models and pric
 
 Trois passages de Haiku coûtent environ 15 % d'un passage de Sonnet, à volume de tokens égal.
 
+Sur nos 14 demandes difficiles (Python, JavaScript, C#), Haiku a réussi du premier coup 31 essais sur 36, Sonnet 13 sur 14. Un relecteur signale presque toujours quelque chose, même sur un bon travail : **lire ses défauts, pas son verdict**.
+
 ## Sonnet ou GPT-6.2 Sol ?
 
 Même prix par token, mais pas la même consommation. Des mesures publiques indépendantes, faites surtout à l'effort maximal, donnent un niveau proche pour un coût par tâche bien plus bas avec Sol (environ 1 $ contre 11 $). **Nous n'avons pas essayé Sol.** Le routeur garde donc Sonnet : à comparer sur vos vraies demandes pendant le pilote.

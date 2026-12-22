@@ -30,6 +30,7 @@
   "review_min_changed_lines": 80,
   "review_sample_percent": 10,
   "max_output_characters": 8000,
+  "long_chat_characters": 400000,
   "journal": true,
   "protected_paths": [
     ".env",

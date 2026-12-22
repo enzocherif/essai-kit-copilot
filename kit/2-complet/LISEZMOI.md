@@ -1,4 +1,4 @@
-# Version complète, v4.2
+# Version complète, v4.3
 
 Un modèle bon marché fait le travail, des contrôles automatiques et un vérificateur indépendant le surveillent, un modèle fort ne sert que pour le difficile.
 
@@ -50,6 +50,7 @@ Si un agent affiche un modèle inconnu, corriger sa ligne `model:` avec l'autoco
 - `review_words` : mots de chemin qui déclenchent le Verifier.
 - `review_min_changed_lines` : taille qui le déclenche. Baisser pour plus de sûreté, monter pour moins de coût.
 - `review_sample_percent` : part des petits changements relus au hasard. 0 = jamais.
+- `long_chat_characters` : taille de l'enregistrement de la conversation au-delà de laquelle l'agent conseille, une seule fois, `/compact` ou un nouveau chat. 400000 correspond à peu près à 100 000 tokens. Estimation grossière : Copilot ne donne pas le vrai chiffre aux contrôles. Le rond de contexte de VS Code, lui, l'affiche. 0 = jamais.
 - `max_output_characters` : nombre de caractères au-delà de laquelle une sortie est raccourcie. 0 = jamais. Les commandes de lecture (`cat`, `git diff`, etc.) ont droit à 5 fois plus.
 - `journal` : `false` arrête le journal.
 - `protected_paths` : fichiers que l'agent ne peut pas modifier. `*.min.js` et autres fichiers générés, certificats et `local.settings.json` y sont déjà.

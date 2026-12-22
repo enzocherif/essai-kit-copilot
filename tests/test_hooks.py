@@ -452,3 +452,13 @@ def test_node_detection(tmp_path):
     import importlib.util;sp=importlib.util.spec_from_file_location("inst",I);m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m)
     git(tmp_path,"init","-q",".") if False else subprocess.run(["git","init","-q",str(tmp_path)]);w=lambda n,t:((tmp_path/n).parent.mkdir(parents=True,exist_ok=True),(tmp_path/n).write_text(t))
     w("packages/ui/package.json",'{"scripts":{"test":"a"}}');w("fixtures/package.json","{ // no\n}");assert [g_["paths"] for g_ in m.node_groups(tmp_path,m.tracked(tmp_path))]==[["packages/ui"]]
+def told(x,t="ok"): return x.ev("after",toolName="bash",toolArgs={"command":"ls"},toolResult={"textResultForLlm":t})
+def test_long_chat_told_once(R1,tmp_path,J0):
+    f=tmp_path/"t é.jsonl";f.write_text("x"*399000);R1.ev("stop",transcriptPath=str(f));assert told(R1)=={}
+    f.write_text("x"*401000);assert R1.ev("stop",transcriptPath=str(f))=={};o=told(R1,"\n".join(noise(3000)));assert "/compact" in o["additionalContext"] and "modifiedResult" in o
+    assert told(R1)=={};R1.ev("stop",transcriptPath=str(f));assert told(R1)=={} and "long_chat" in kinds()
+@pytest.mark.parametrize("v",[0,None,"x",[1]])
+def test_long_chat_off(R1,tmp_path,v): f=tmp_path/"t";f.write_text("x"*900000);R1.cfg(long_chat_characters=v);R1.ev("stop",transcriptPath=str(f));assert told(R1)=={}
+@pytest.mark.parametrize("v",[None,5,"","/nowhere/x",["a"]])
+def test_odd_transcript(R1,v): assert R1.ev("stop",transcriptPath=v)=={};assert told(R1)=={}
+def test_long_chat_keeps_checks(R1,tmp_path): f=tmp_path/"t";f.write_text("x"*900000);R1.w("m.py","def f():\n    return 2\n");assert "failed" in R1.ev("stop",transcriptPath=str(f)).get("reason","");assert "/compact" in told(R1)["additionalContext"]
