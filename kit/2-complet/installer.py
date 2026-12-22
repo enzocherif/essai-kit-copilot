@@ -72,7 +72,7 @@ def dotnet_groups(project, files):
 
     for name, text in projects.items():
         if re.search(r"Microsoft\.NET\.Test\.Sdk|MSTest\.Sdk|<IsTestProject>\s*true|\"(?:xunit|nunit)[\w.]*\"", text, re.I):
-            yield {"paths": sorted({folder_of(n) for n in used(name, {name})}), "command": f'dotnet test "{name}" --nologo -v q'}
+            yield {"paths": sorted({folder_of(n) for n in used(name, {name})}), "command": f'dotnet test "{name}" --nologo -v m'}
 
 
 def python_groups(project, files):
@@ -231,7 +231,6 @@ def main():
         print(f"  {', '.join(group['paths']) or '(racine)'} -> {group['command']}")
     if not merged["test_command"] and not merged["tests"]:
         print(f"  A remplir a la main dans {CONFIG.as_posix()} (test_command ou tests).")
-    print("Consignes par langage dans .github/instructions : supprimer celles qui ne servent pas a ce projet.")
     if compare:
         print("Fichiers a fusionner a la main : " + ", ".join(p.name for p in compare))
     old = [n for n in ("agents/explorer.agent.md", "agents/implementer.agent.md", "eco/guard.py", "eco/gate.py") if (project / ".github" / n).exists()]

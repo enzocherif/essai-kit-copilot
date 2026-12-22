@@ -1,4 +1,4 @@
-# Version complète, v3.3
+# Version complète, v4
 
 Un modèle bon marché fait le travail, des contrôles automatiques et un vérificateur indépendant le surveillent, un modèle fort ne sert que pour le difficile.
 
@@ -34,13 +34,24 @@ Si un agent affiche un modèle inconnu, corriger sa ligne `model:` avec l'autoco
 
 ## Régler (`.github/eco/config.json`)
 
-- `test_command` : la suite à lancer. Vide = pas de tests automatiques. Garder une commande de moins de 4 minutes.
+- `tests` : les tests de chaque partie du projet. Seules les parties touchées sont testées. L'installateur remplit cette liste tout seul pour .NET, Python et JavaScript, en gardant les commandes qui passent. Exemple :
+
+  ```json
+  "tests": [
+    {"paths": ["src/Api", "src/Commun", "tests/Api.Tests"], "command": "dotnet test \"tests/Api.Tests/Api.Tests.csproj\" --nologo -v m"},
+    {"paths": ["portail"], "command": "cd \"portail\" && python -m pytest -q --tb=short --maxfail=3"}
+  ]
+  ```
+
+- `test_command` : commande générale, pour les fichiers qu'aucune partie ne couvre. Peut rester vide.
+- `test_timeout_seconds` : temps total, 270 s au plus. Au-delà, réduire avec un filtre (`--filter`, `-k`).
+- `block_cloud_changes` : l'agent ne peut pas déployer, modifier ou supprimer dans Azure, ni afficher un secret (`az`, `azd`, `func`, `terraform`, `kubectl`). Il donne la commande, vous la lancez. Consulter reste permis.
 - `review_words` : mots de chemin qui déclenchent le Verifier.
 - `review_min_changed_lines` : taille qui le déclenche. Baisser pour plus de sûreté, monter pour moins de coût.
 - `review_sample_percent` : part des petits changements relus au hasard. 0 = jamais.
 - `max_output_characters` : nombre de caractères au-delà de laquelle une sortie est raccourcie. 0 = jamais. Les commandes de lecture (`cat`, `git diff`, etc.) ont droit à 5 fois plus.
 - `journal` : `false` arrête le journal.
-- `protected_paths` : fichiers que l'agent ne peut pas modifier.
+- `protected_paths` : fichiers que l'agent ne peut pas modifier. `*.min.js` et autres fichiers générés, certificats et `local.settings.json` y sont déjà.
 
 Pour une relecture à la demande : « Lance le sous-agent Verifier sur mes changements, avec cette demande : … ».
 
@@ -54,6 +65,15 @@ Pour une relecture à la demande : « Lance le sous-agent Verifier sur mes chang
 ## Désactiver
 
 Supprimer `.github/hooks/eco.json` arrête tous les contrôles. Le reste n'est que du texte.
+
+## Ce qui est reconnu
+
+| | .NET | Python | JavaScript | Azure |
+|---|---|---|---|---|
+| Tests trouvés à l'installation | projets xUnit, NUnit, MSTest | pytest | script `test` de `package.json` | |
+| Nouveaux paquets signalés | `.csproj`, `Directory.Packages.props`, `packages.config` | `requirements*.txt`, `pyproject.toml` | `package.json` | |
+| Tests supprimés ou ignorés | oui | oui | oui | |
+| Secrets | chaînes de connexion | oui | oui | clés de stockage et Service Bus, jetons SAS, secrets d'application |
 
 ## Limites
 

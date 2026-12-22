@@ -100,3 +100,23 @@ Dix longues sorties (15 000 à 50 000 caractères), avec une question chacune, �
 - Pas encore vu dans Copilot : la documentation de GitHub décrit ce remplacement, reste à le constater dans VS Code.
 
 Un agent externe a audité cette version : 1 défaut bloquant (du texte pouvait disparaître sans être signalé), 6 importants, 4 mineurs. Dix sont corrigés, avec un test pour chacun des principaux. Le onzième est une limite expliquée dans la notice : un fichier enregistré pendant qu'une commande tourne. La version corrigée n'a pas été réauditée. Les tokens du tableau ont été mesurés juste avant ces corrections ; la réduction du texte est restée la même (76 %).
+
+## v4 : gros projets mélangés (22 décembre 2026)
+
+**Contrôles, avec les vrais outils sous Windows** : projet C# + Flask + JavaScript. L'installateur trouve les trois parties. Une erreur dans une partie ne lance que ses tests (3 à 4 s ici). Une erreur de compilation C# est expliquée. Une suppression Azure est refusée.
+
+**Consignes et carte** : projet inventé de 160 fichiers (API C#, bibliothèque partagée, portail Flask, JavaScript, Bicep, pipelines, 26 documents dont certains faux), écrit par un agent qui ne connaissait pas le kit. Six demandes qui touchent plusieurs langages, un essai chacune, avec Haiku.
+
+| | Critères réussis | Tokens pour les 6 demandes |
+|---|---|---|
+| Sans kit | 86 sur 87 | 615 000 |
+| Premières consignes, une par langage | 82 sur 87 | 621 000 |
+| Consignes corrigées (v4) | 85 sur 87 | 594 000 |
+
+- **Les consignes et la carte n'apportent pas de gain mesurable ici.** L'écart est dans le bruit.
+- Les premières faisaient oublier le journal des modifications. Les consignes par langage ont été retirées, sauf Azure, gardée par prudence et non mesurée. La règle « inclure ce que le projet demande à chaque changement » a été ajoutée. La correction a été jugée sur les mêmes demandes.
+- La carte a coûté 121 000 tokens à écrire. Sur un projet de cette taille, elle n'est pas rentable vite. À essayer sur un projet plus gros, sans certitude.
+- Le C# de cet essai n'a pas été compilé : il est jugé par des règles de texte.
+- Haiku a très bien réussi ces demandes sans aide : **c'est le choix du modèle qui économise**.
+
+**Index de la documentation : essayé, retiré.** Près de 900 documents, 10 questions, 2 essais avec et 2 sans : 10 bonnes réponses sur 10 à chaque fois, environ 100 000 tokens dans les deux cas.

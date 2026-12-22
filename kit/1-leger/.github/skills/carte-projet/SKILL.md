@@ -13,9 +13,10 @@ Replace everything under the heading `# Project map` in `.github/copilot-instruc
    - Where to look: for each main feature, its key files, across languages.
    - Rules an agent would break: conventions, access checks, formats, shared helpers, with the file that shows each one.
    - Places that must change together, such as a DTO in C#, the JavaScript that reads it, and its document.
+   - What every change must include: read `CONTRIBUTING.md`, the pull request template, and the last commits (tests, changelog, documents, versions).
    - Which documents are up to date and which are old.
 
-   If the repository has several large parts, keep only the first two and the last two points in this map. For each large part, write `.github/instructions/map-NAME.instructions.md` with `applyTo: 'FOLDER/**'` in its frontmatter and at most 20 lines, so that it is loaded only for work on that part. Show the user the list of parts and ask before writing more than four of these files.
+   If the repository has several large parts, keep only commands, parts, changes that go together, what every change must include, and old documents in this map. For each large part, write `.github/instructions/map-NAME.instructions.md` with `applyTo: 'FOLDER/**'` in its frontmatter and at most 20 lines, so that it is loaded only for work on that part. Show the user the list of parts and ask before writing more than four of these files.
 3. Leave out what a file name already says, history, advice, and anything you did not verify. Never include secrets, personal names, or server addresses.
 4. Check that every path exists. Run the test commands only. Never run a migration, a server, an installation, or a script that sends or changes data: copy those commands from the docs. Delete the lines that fail.
 5. If you find bugs, tell the user. Do not write them in the map.

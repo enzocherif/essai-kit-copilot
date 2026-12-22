@@ -76,7 +76,7 @@ def stop(again):
 hook("sessionStart")
 edit("src/Metier/Calcul.cs", "namespace Metier;\npublic static class Calcul { public static int Double(int x) => x * 3; }\n")
 reason, raw = stop(False)
-check("erreur C# reperee par les tests C# seuls", "dotnet test" in reason and "Double_vaut_quatre" in reason and "npm" not in reason and "pytest" not in reason, raw)
+check("erreur C# reperee par les tests C# seuls", "dotnet test" in reason and "Double_vaut_quatre" in reason and "Expected" in reason and "npm" not in reason and "pytest" not in reason, raw)
 print("\n".join("      | " + x[:200] for x in reason.splitlines()[:25]))
 edit("src/Metier/Calcul.cs", "namespace Metier;\npublic static class Calcul { public static int Double(int x) => Inconnu(x); }\n")
 reason, raw = stop(True)
