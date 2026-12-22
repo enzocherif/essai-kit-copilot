@@ -185,3 +185,25 @@ VS Code 1.151.1 sous Windows, chat Copilot, offre gratuite (« Copilot Fusion »
 - Pas encore vus dans Copilot : Haiku, le routeur, l'alerte de conversation longue, `/carte-projet`.
 
 **Verifier corrigé, même jour, même installation.** Dans un dossier neuf, le Verifier démarre et rend son verdict, compté dans le journal. Le kit a réclamé la relecture deux fois avant de l'obtenir, sans conséquence visible. La notice d'essai était jointe au chat et annonçait la relecture : cela a pu aider l'agent à la lancer, pas le Verifier à démarrer. Un seul essai.
+
+## v5 : ce que Copilot enregistre vraiment (22 décembre 2026)
+
+Copilot écrit chaque conversation dans `~/.copilot/session-state`, avec les tokens et les crédits de chaque appel. Lecture des six conversations de l'essai : **2,43 crédits en tout**. `3-pilote/sessions.py` fait ce relevé.
+
+| Conversation | Crédits | Appels | Dont kit |
+|---|---|---|---|
+| Une commande et une réponse | 0,16 à 0,17 | 2 | rien |
+| Une ligne changée, vérification en échec | 0,40 | 6 | la reprise après échec |
+| Une ligne changée dans `login.py`, relecture réussie | 0,74 | 15 | 0,31, dont 0,15 pour le Verifier |
+
+- **Ouvrir une conversation coûte cher** : environ 18 000 tokens sont envoyés avant toute lecture de code, dont 9 800 pour les outils (121 outils connus sur ce poste). Premier appel sans cache : 0,23 crédit sur 0,74. Regrouper les petites demandes liées, et désactiver les outils et serveurs MCP inutiles.
+- **La relecture ajoute environ 70 % sur un changement d'une ligne.** Elle ne vaut que pour les fichiers sensibles ou les gros changements, ce que fait déjà le kit.
+
+**Défauts trouvés dans ces enregistrements, et corrigés**
+
+- Relecture demandée deux fois : Copilot lance le Verifier en arrière-plan. Le kit voit maintenant qu'il est en cours, et demande une exécution en premier plan.
+- Alerte de conversation longue : elle se fiait à la taille du fichier. Une petite conversation de 22 000 tokens pesait 570 Ko, donc l'alerte se serait déclenchée à tort. Elle utilise maintenant le chiffre exact transmis par Copilot, à partir de 80 000 tokens.
+- Contrôle avant chaque action : 0,6 à 3 s sur ce PC. Il ne tourne plus pour les simples lectures.
+- **Correction d'une explication de la v4.4** : Copilot n'avait pas refusé Haiku. Il avait remplacé la liste de modèles du Verifier par « mai-code-2-flash », refusé par le service. Le Verifier hérite maintenant du modèle du chat, ce qui a marché avec GPT-6 Luna. Non vérifié avec un autre modèle.
+
+Ces corrections passent les tests automatiques mais n'ont pas été revues dans Copilot. Le format de ces fichiers n'est pas documenté et peut changer.

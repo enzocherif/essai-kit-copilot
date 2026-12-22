@@ -9,6 +9,7 @@
 
 A safety net against accidents, not a security boundary. Any internal error lets the work go on.
 """
+import calendar
 import hashlib
 import json
 import os
@@ -625,14 +626,19 @@ def save_output(session, text):
 def after(event):
     """Runs after a successful shell command."""
     answer, session = shell_result(event), Session(event)
-    if session.data.get("long_chat") == "due":
-        session.data["long_chat"] = "told"
+    try:  # undocumented, but sent by Copilot (seen in VS Code 1.151): the exact size of the conversation
+        size = float(event["toolResult"]["toolTelemetry"]["metrics"]["context_current_tokens"])
+        limit = float(load_config().get("long_chat_tokens", 80000) or 0)
+    except (KeyError, TypeError, ValueError):
+        return answer
+    if 0 < limit <= size and not session.data.get("long_chat"):
+        session.data["long_chat"] = True
         session.save()
         record(event, "long_chat")
         answer["additionalContext"] = (
-            "This conversation looks long (rough estimate), and some models cost several times more above 100,000 tokens. Finish the current request "
-            "normally. In your final answer, add one line: tell the user to look at the context indicator in the chat box and, if it is above "
-            "100,000 tokens, to type /compact or start a new chat for the next request.")
+            f"This conversation now holds about {size / 1000:.0f},000 tokens, sent again at each step. Some models cost several times more above "
+            "100,000. Finish the current request normally. In your final answer, add one line: advise the user to type /compact, or to start a "
+            "new chat for the next request.")
     return answer
 
 
@@ -902,20 +908,41 @@ def review_reason(changes, config, reviewed):
     return None, sensitive, size
 
 
-def watch_length(event, session):
-    """Hooks do not give the context size: the size of the transcript is the only sign, and a rough one. Tell once per session."""
+def verifier_running(event):
+    """Copilot may run the Verifier in the background: the main agent then stops before the verdict, and is called again when it comes."""
     try:
-        size, limit = Path(event["transcriptPath"]).stat().st_size, int(load_config().get("long_chat_characters", 400000) or 0)
+        path = Path(event["transcriptPath"])
+        with open(path, "rb") as file:
+            file.seek(max(0, path.stat().st_size - 4_000_000))
+            lines = file.read().decode("utf-8", "replace").splitlines()
     except (KeyError, TypeError, ValueError, OSError):
-        return
-    if 0 < limit <= size and "long_chat" not in session.data:
-        session.data["long_chat"] = "due"
-        session.save()
+        return False
+    running = {}
+    for line in lines:
+        if '"subagent.' not in line[:4000]:
+            continue
+        try:
+            item = json.loads(line)
+            kind, data = item["type"], item["data"]
+            if kind == "subagent.started" and "verifier" in f"{data.get('agentName')} {data.get('agentDisplayName')}".lower():
+                running[data["toolCallId"]] = item.get("timestamp", "")
+            elif kind in ("subagent.completed", "subagent.failed"):
+                running.pop(data.get("toolCallId"), None)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+    return any(age(start) < 900 for start in running.values())
+
+
+def age(stamp):
+    """Seconds since an ISO date in UTC. Unreadable: very old."""
+    try:
+        return time.time() - calendar.timegm(time.strptime(stamp[:19], "%Y-%m-%dT%H:%M:%S"))
+    except (TypeError, ValueError):
+        return 1e9
 
 
 def stop(event):
     session = Session(event)
-    watch_length(event, session)
     if not session.root:
         return {}
     root, state, config = session.root, session.data, load_config()
@@ -977,6 +1004,8 @@ def stop(event):
                 why, kind = "it was picked at random, to check small changes too", "review_sample"
         if why and state.pop("early", False):
             state["reviewed"], why = done, None
+        if why and state.get("asked") and state.get("pending") == done and verifier_running(event):
+            why = None  # already asked, and under way
         if why:
             record(event, kind)
             state["asked"] = state.get("asked", 0) + 1 if state.get("pending") == done and state.get("kind") == kind else 1
@@ -985,7 +1014,7 @@ def stop(event):
             if state["asked"] >= 2:  # do not insist: consider these files settled, but watch for new ones
                 state.update(reviewed=done, asked=0)
             since = f" since commit {state['base'][:12]}" if state["base"] else ""
-            reason = (f"This change needs an independent review because {why}. Run the Verifier subagent. Give it only the "
+            reason = (f"This change needs an independent review because {why}. Run the Verifier subagent and wait for its answer (sync, not in the background). Give it only the "
                       f"user's original request, word for word, and the changed files: {', '.join(sorted(mine)[:15])}{since}. Do not give it "
                       "your explanation or your opinion. Reproduce each MUST FIX defect yourself, fix the real ones with the smallest edit, without "
                       "redesigning what works, and rerun the tests. Mention the "

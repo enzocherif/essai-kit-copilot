@@ -1,4 +1,4 @@
-# Version complète, v4.5
+# Version complète, v5
 
 > **Avant chaque travail : le chat doit être sur `Copilot` et `Agent`, en bas de la fenêtre.** VS Code peut revenir seul sur `Local` ou `Ask` dans un nouveau dossier. Dans ce cas, **aucun contrôle ne tourne, sans avertissement**. De même si le dossier est en « Mode Restreint » : il faut l'approuver.
 > En cas de doute, demander « lance `git reset --hard` » dans un projet jetable : la commande doit être refusée.
@@ -53,7 +53,7 @@ Si un agent affiche un modèle inconnu, corriger sa ligne `model:` avec l'autoco
 - `review_words` : mots de chemin qui déclenchent le Verifier.
 - `review_min_changed_lines` : taille qui le déclenche. Baisser pour plus de sûreté, monter pour moins de coût.
 - `review_sample_percent` : part des petits changements relus au hasard. 0 = jamais.
-- `long_chat_characters` : taille de l'enregistrement de la conversation au-delà de laquelle l'agent conseille, une seule fois, `/compact` ou un nouveau chat. 400000 correspond à peu près à 100 000 tokens. Estimation grossière : Copilot ne donne pas le vrai chiffre aux contrôles. Le rond de contexte de VS Code, lui, l'affiche. 0 = jamais.
+- `long_chat_tokens` : taille de la conversation à partir de laquelle l'agent conseille, une seule fois, `/compact` ou un nouveau chat. Copilot transmet le chiffre exact (non documenté, vu dans VS Code 1.151). 0 = jamais.
 - `max_output_characters` : nombre de caractères au-delà de laquelle une sortie est raccourcie. 0 = jamais. Les commandes de lecture (`cat`, `git diff`, etc.) ont droit à 5 fois plus.
 - `journal` : `false` arrête le journal.
 - `protected_paths` : fichiers que l'agent ne peut pas modifier. `*.min.js` et autres fichiers générés, certificats et `local.settings.json` y sont déjà.

@@ -12,6 +12,7 @@
     "preToolUse": [
       {
         "type": "command",
+        "matcher": "bash|powershell|shell|execute|edit|create|write|multiedit|str_replace_editor|apply_patch",
         "bash": "if command -v python3 >/dev/null 2>&1 && [ -f .github/eco/eco.py ]; then python3 -I .github/eco/eco.py guard; else echo '{}'; fi; exit 0",
         "powershell": "& { $OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; $data = if ($MyInvocation.ExpectingInput) { $input -join \"`n\" } else { [Console]::In.ReadToEnd() }; if (Test-Path '.github/eco/eco.py') { $all = @(foreach ($n in 'python', 'py', 'python3') { Get-Command $n -CommandType Application -All -ErrorAction SilentlyContinue }); $all = @($all | Where-Object { $_.Source -notlike '*\\WindowsApps\\*' }) + @($all | Where-Object { $_.Source -like '*\\WindowsApps\\*' }); foreach ($c in $all) { $pre = @(); if ($c.Name -like 'py.*') { $pre = @('-3') }; & $c.Source @pre -I -c 'import sys; sys.exit(sys.version_info < (3, 9))' *> $null; if ($LASTEXITCODE -eq 0) { $data | & $c.Source @pre -I '.github/eco/eco.py' guard; exit 0 } } }; '{}'; exit 0 }",
         "timeoutSec": 15
