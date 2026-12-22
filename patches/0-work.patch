@@ -1,0 +1,246 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 41e7039..e25296f 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,6 +1,7 @@
+ # Changelog
+ 
+ ## Unreleased
++- Fix: the return depot can see a rental picked up elsewhere and record its return.
+ 
+ ## 1.6.0
+ - Customer statement by month.
+diff --git a/src/Quillfern.Services/Billing/InvoiceService.cs b/src/Quillfern.Services/Billing/InvoiceService.cs
+index eb2ba08..d15aa06 100644
+--- a/src/Quillfern.Services/Billing/InvoiceService.cs
++++ b/src/Quillfern.Services/Billing/InvoiceService.cs
+@@ -22,7 +22,7 @@ public sealed class InvoiceService(QuillfernDbContext db, IAuditLog audit, TimeP
+         var rental = await db.Rentals.Include(r => r.PickupDepot)
+             .SingleOrDefaultAsync(r => r.Id == rentalId, cancellationToken)
+             ?? throw new NotFoundException("Rental", rentalId);
+-        DepotAccess.EnsureAllowed(staff, rental);
++        DepotAccess.EnsurePickupDepot(staff, rental);
+ 
+         if (rental.Status != RentalStatus.Returned)
+         {
+@@ -76,7 +76,7 @@ public sealed class InvoiceService(QuillfernDbContext db, IAuditLog audit, TimeP
+             .Include(i => i.Rental).ThenInclude(r => r.PickupDepot)
+             .SingleOrDefaultAsync(i => i.Id == id, cancellationToken)
+             ?? throw new NotFoundException("Invoice", id);
+-        DepotAccess.EnsureAllowed(staff, invoice.Rental);
++        DepotAccess.EnsurePickupDepot(staff, invoice.Rental);
+         return ToDto(invoice);
+     }
+ 
+diff --git a/src/Quillfern.Services/Rentals/DepotAccess.cs b/src/Quillfern.Services/Rentals/DepotAccess.cs
+index 9a7d4ba..a066662 100644
+--- a/src/Quillfern.Services/Rentals/DepotAccess.cs
++++ b/src/Quillfern.Services/Rentals/DepotAccess.cs
+@@ -7,12 +7,26 @@ namespace Quillfern.Services.Rentals;
+ /// <summary>Keeps the rentals of a depot away from the others, see docs/access.md.</summary>
+ public static class DepotAccess
+ {
++    /// <summary>For what only the pick-up depot may do: pick-up, cancellation, invoice.</summary>
+     /// <remarks>The pick-up depot of the rental must be loaded.</remarks>
+-    public static void EnsureAllowed(StaffMember staff, Rental rental)
++    public static void EnsurePickupDepot(StaffMember staff, Rental rental)
+     {
+         if (!staff.WorksAt(rental.PickupDepot.Code))
+         {
+-            throw new AccessDeniedException($"Rental {rental.Number} belongs to another depot.");
++            throw Refused(rental);
+         }
+     }
++
++    /// <summary>For what the return depot may do too: see the rental and record the return.</summary>
++    /// <remarks>Both depots of the rental must be loaded.</remarks>
++    public static void EnsurePickupOrReturnDepot(StaffMember staff, Rental rental)
++    {
++        if (!staff.WorksAt(rental.PickupDepot.Code) && !staff.WorksAt(rental.ReturnDepot.Code))
++        {
++            throw Refused(rental);
++        }
++    }
++
++    private static AccessDeniedException Refused(Rental rental) =>
++        new($"Rental {rental.Number} belongs to another depot.");
+ }
+diff --git a/src/Quillfern.Services/Rentals/RentalService.cs b/src/Quillfern.Services/Rentals/RentalService.cs
+index 477bff9..6ee0612 100644
+--- a/src/Quillfern.Services/Rentals/RentalService.cs
++++ b/src/Quillfern.Services/Rentals/RentalService.cs
+@@ -25,15 +25,26 @@ public sealed class RentalService(
+         var query = WithDetails().AsNoTracking();
+         if (!staff.IsBackOffice)
+         {
+-            query = query.Where(r => r.PickupDepot.Code == staff.DepotCode);
++            query = query.Where(r => r.PickupDepot.Code == staff.DepotCode || r.ReturnDepot.Code == staff.DepotCode);
+         }
+ 
+         var rentals = await query.OrderByDescending(r => r.Id).ToListAsync(cancellationToken);
+         return rentals.Select(ToDto).ToList();
+     }
+ 
+-    public async Task<RentalDto> GetAsync(int id, StaffMember staff, CancellationToken cancellationToken) =>
+-        ToDto(await LoadAsync(id, staff, cancellationToken));
++    public async Task<RentalDto> GetAsync(int id, StaffMember staff, CancellationToken cancellationToken)
++    {
++        var rental = await LoadAsync(id, cancellationToken);
++        DepotAccess.EnsurePickupOrReturnDepot(staff, rental);
++        if (!staff.WorksAt(rental.PickupDepot.Code))
++        {
++            // The auditor asks for these entries, see docs/access.md.
++            audit.Record(staff, "rental.viewed-by-return-depot", rental.Number);
++            await db.SaveChangesAsync(cancellationToken);
++        }
++
++        return ToDto(rental);
++    }
+ 
+     public async Task<RentalDto> BookAsync(BookRentalRequest request, StaffMember staff, CancellationToken cancellationToken)
+     {
+@@ -107,7 +118,8 @@ public sealed class RentalService(
+ 
+     public async Task<RentalDto> PickUpAsync(int id, StaffMember staff, CancellationToken cancellationToken)
+     {
+-        var rental = await LoadAsync(id, staff, cancellationToken);
++        var rental = await LoadAsync(id, cancellationToken);
++        DepotAccess.EnsurePickupDepot(staff, rental);
+         EnsureStatus(rental, RentalStatus.Reserved);
+         rental.Status = RentalStatus.Out;
+         rental.PickedUpAtUtc = time.GetUtcNow().UtcDateTime;
+@@ -118,7 +130,8 @@ public sealed class RentalService(
+ 
+     public async Task<RentalDto> ReturnAsync(int id, StaffMember staff, CancellationToken cancellationToken)
+     {
+-        var rental = await LoadAsync(id, staff, cancellationToken);
++        var rental = await LoadAsync(id, cancellationToken);
++        DepotAccess.EnsurePickupOrReturnDepot(staff, rental);
+         EnsureStatus(rental, RentalStatus.Out);
+         rental.Status = RentalStatus.Returned;
+         rental.ReturnedAtUtc = time.GetUtcNow().UtcDateTime;
+@@ -130,7 +143,8 @@ public sealed class RentalService(
+ 
+     public async Task<RentalDto> CancelAsync(int id, StaffMember staff, CancellationToken cancellationToken)
+     {
+-        var rental = await LoadAsync(id, staff, cancellationToken);
++        var rental = await LoadAsync(id, cancellationToken);
++        DepotAccess.EnsurePickupDepot(staff, rental);
+         EnsureStatus(rental, RentalStatus.Reserved);
+         rental.Status = RentalStatus.Cancelled;
+         audit.Record(staff, "rental.cancelled", rental.Number);
+@@ -139,13 +153,9 @@ public sealed class RentalService(
+         return ToDto(rental);
+     }
+ 
+-    private async Task<Rental> LoadAsync(int id, StaffMember staff, CancellationToken cancellationToken)
+-    {
+-        var rental = await WithDetails().SingleOrDefaultAsync(r => r.Id == id, cancellationToken)
+-            ?? throw new NotFoundException("Rental", id);
+-        DepotAccess.EnsureAllowed(staff, rental);
+-        return rental;
+-    }
++    private async Task<Rental> LoadAsync(int id, CancellationToken cancellationToken) =>
++        await WithDetails().SingleOrDefaultAsync(r => r.Id == id, cancellationToken)
++        ?? throw new NotFoundException("Rental", id);
+ 
+     private IQueryable<Rental> WithDetails() => db.Rentals
+         .Include(r => r.Customer)
+diff --git a/tests/Quillfern.Tests/ReturnDepotTests.cs b/tests/Quillfern.Tests/ReturnDepotTests.cs
+new file mode 100644
+index 0000000..667df67
+--- /dev/null
++++ b/tests/Quillfern.Tests/ReturnDepotTests.cs
+@@ -0,0 +1,92 @@
++using System.Net;
++using System.Net.Http.Json;
++using Microsoft.EntityFrameworkCore;
++using Microsoft.Extensions.DependencyInjection;
++using Quillfern.Services.Data;
++using Quillfern.Services.Rentals;
++using Quillfern.Tests.Support;
++
++namespace Quillfern.Tests;
++
++/// <summary>The "Return depot" and "Any other depot" columns of docs/access.md.</summary>
++public sealed class ReturnDepotTests : IDisposable
++{
++    private readonly ApiFactory _api = new();
++
++    public void Dispose() => _api.Dispose();
++
++    [Fact]
++    public async Task Return_depot_sees_the_rental_and_records_the_return()
++    {
++        var rental = await BookOneWayAsync();
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        var clerk = _api.As("clerk", "LIS");
++
++        Assert.Single((await clerk.GetFromJsonAsync<List<RentalDto>>("/api/rentals", ApiFactory.Json))!);
++        Assert.Equal(HttpStatusCode.OK, (await clerk.GetAsync($"/api/rentals/{rental.Id}")).StatusCode);
++        Assert.Equal(HttpStatusCode.OK, (await clerk.PostAsync($"/api/rentals/{rental.Id}/return", null)).StatusCode);
++        Assert.Equal([rental.Number], await ViewsByReturnDepotAsync());
++    }
++
++    [Fact]
++    public async Task Return_depot_does_not_pick_up_cancel_or_invoice()
++    {
++        var rental = await BookOneWayAsync();
++        var clerk = _api.As("clerk", "LIS");
++
++        await AssertForbiddenAsync(clerk, $"/api/rentals/{rental.Id}/pickup");
++        await AssertForbiddenAsync(clerk, $"/api/rentals/{rental.Id}/cancel");
++
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        await _api.PostAsync($"/api/rentals/{rental.Id}/return");
++        await AssertForbiddenAsync(clerk, $"/api/rentals/{rental.Id}/invoice");
++
++        var issued = await _api.BackOffice().PostAsync($"/api/rentals/{rental.Id}/invoice", null);
++        Assert.Equal(HttpStatusCode.Forbidden, (await clerk.GetAsync(issued.Headers.Location)).StatusCode);
++    }
++
++    [Fact]
++    public async Task Any_other_depot_sees_and_does_nothing()
++    {
++        var rental = await BookOneWayAsync();
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        var clerk = _api.As("clerk", "SCL");
++
++        Assert.Empty((await clerk.GetFromJsonAsync<List<RentalDto>>("/api/rentals", ApiFactory.Json))!);
++        Assert.Equal(HttpStatusCode.Forbidden, (await clerk.GetAsync($"/api/rentals/{rental.Id}")).StatusCode);
++        await AssertForbiddenAsync(clerk, $"/api/rentals/{rental.Id}/return");
++        Assert.Empty(await ViewsByReturnDepotAsync());
++    }
++
++    [Fact]
++    public async Task Views_by_the_pickup_depot_and_back_office_are_not_logged_as_return_depot_views()
++    {
++        var rental = await BookOneWayAsync();
++
++        (await _api.As("clerk", "BLD").GetAsync($"/api/rentals/{rental.Id}")).EnsureSuccessStatusCode();
++        (await _api.BackOffice().GetAsync($"/api/rentals/{rental.Id}")).EnsureSuccessStatusCode();
++
++        Assert.Empty(await ViewsByReturnDepotAsync());
++    }
++
++    private async Task<RentalDto> BookOneWayAsync()
++    {
++        var equipment = await _api.AddEquipmentAsync("BLD");
++        var customer = await _api.AddCustomerAsync();
++        var response = await _api.BackOffice().PostAsJsonAsync("/api/rentals", new BookRentalRequest(
++            customer.Id, equipment.Id, 1, new DateOnly(2024, 5, 6), new DateOnly(2024, 5, 8), "LIS"));
++        response.EnsureSuccessStatusCode();
++        return (await response.Content.ReadFromJsonAsync<RentalDto>(ApiFactory.Json))!;
++    }
++
++    private static async Task AssertForbiddenAsync(HttpClient client, string path) =>
++        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(path, null)).StatusCode);
++
++    private async Task<List<string>> ViewsByReturnDepotAsync()
++    {
++        using var scope = _api.Services.CreateScope();
++        var db = scope.ServiceProvider.GetRequiredService<QuillfernDbContext>();
++        return await db.AuditEntries.Where(a => a.Action == "rental.viewed-by-return-depot")
++            .Select(a => a.Subject).ToListAsync();
++    }
++}
