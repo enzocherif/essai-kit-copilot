@@ -1,0 +1,19 @@
+CREATE TABLE Reminders (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    RentalId INTEGER NOT NULL REFERENCES Rentals (Id),
+    DueAtUtc TEXT NOT NULL,
+    Status TEXT NOT NULL,
+    Attempts INTEGER NOT NULL DEFAULT 0,
+    LastError TEXT NULL,
+    SentAtUtc TEXT NULL
+);
+
+CREATE INDEX IX_Reminders_Due ON Reminders (Status, DueAtUtc);
+
+CREATE TABLE AuditEntries (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Actor TEXT NOT NULL,
+    Action TEXT NOT NULL,
+    Subject TEXT NOT NULL,
+    AtUtc TEXT NOT NULL
+);
