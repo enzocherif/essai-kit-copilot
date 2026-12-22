@@ -1,0 +1,30 @@
+{
+  "test_command": "",
+  "test_timeout_seconds": 240,
+  "review_words": [
+    "auth",
+    "authentication",
+    "authorization",
+    "login",
+    "permission",
+    "role",
+    "admin",
+    "security",
+    "session",
+    "token",
+    "password",
+    "credential",
+    "payment",
+    "migration",
+    "schema"
+  ],
+  "review_min_changed_lines": 80,
+  "review_sample_percent": 10,
+  "journal": true,
+  "protected_paths": [
+    ".env",
+    ".github/eco/",
+    ".github/hooks/",
+    ".github/agents/"
+  ]
+}

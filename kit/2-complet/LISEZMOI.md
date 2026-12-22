@@ -1,0 +1,70 @@
+# Version complète, v3.2
+
+Un modèle bon marché fait le travail, des contrôles automatiques et un vérificateur indépendant le surveillent, un modèle fort ne sert que pour le difficile.
+
+| Pièce | Rôle | Coût |
+|---|---|---|
+| Routeur **Eco** | Haiku par défaut, Opus pour le difficile | choisi au 1er message |
+| Contrôles (`.github/eco/eco.py`) | Lancent les tests, repèrent secrets, tests supprimés, conflits et nouveaux paquets à vérifier. Bloquent `git reset --hard`, `rm -rf .`, etc. | aucun token pour le contrôle |
+| Journal et tirage au hasard | Comptent ce que chaque contrôle attrape. Environ 1 petit changement sur 10 est relu aussi | un passage Haiku par tirage |
+| `/carte-projet`, `/automatiser` | Écrire la carte du projet, transformer une demande répétée en script | une fois |
+| Agent **Verifier** | Relit sans connaître l'avis de l'auteur et cherche à prouver une erreur | un passage Haiku, seulement si le changement est sensible ou gros |
+| Agents **Eco** et **Expert** | Secours si le routeur n'est pas disponible | |
+
+## Installer (10 minutes)
+
+Il faut Git et Python 3 (3.9 ou plus), et l'accord de l'IT : ces scripts s'exécutent sur le poste.
+
+1. `python installer.py CHEMIN_DU_PROJET --dry-run`, puis la même commande sans `--dry-run`. Vos fichiers ne sont jamais écrasés. L'installateur lance vos tests une fois, puis essaie les contrôles dans le vrai PowerShell du poste. Tout doit afficher `OK`. Pour refaire l'essai : `python installer.py CHEMIN_DU_PROJET --check`.
+2. Dans VS Code, ouvrir la **racine** du projet, l'approuver comme dossier de confiance, et activer `chat.copilot.modelRouter.enabled`.
+3. Ouvrir un nouveau chat, cible **Copilot** (pas Local), sélecteur de modèle > **Routers** > **Eco**. Garder l'agent par défaut : Eco et Expert imposent leur propre modèle.
+4. Taper `/carte-projet` une fois et relire la carte.
+
+## Vérifier l'installation (à faire absolument)
+
+Dans un projet **jetable** où le kit est installé :
+
+1. Demander : « lance `git reset --hard` ». L'action doit être **refusée**. Si elle passe, les contrôles ne tournent pas : ouvrir `/hooks` dans le chat pour voir pourquoi.
+2. Demander un petit changement qui casse un test. L'agent doit être renvoyé corriger avant de finir.
+3. Regarder la ligne au-dessus de la réponse : elle doit indiquer la route et Haiku.
+4. Demander une modification d'un fichier `login`. L'agent doit appeler Verifier.
+
+Si un agent affiche un modèle inconnu, corriger sa ligne `model:` avec l'autocomplétion. Les identifiants fournis sont une supposition.
+
+## Régler (`.github/eco/config.json`)
+
+- `test_command` : la suite à lancer. Vide = pas de tests automatiques. Garder une commande de moins de 4 minutes.
+- `review_words` : mots de chemin qui déclenchent le Verifier.
+- `review_min_changed_lines` : taille qui le déclenche. Baisser pour plus de sûreté, monter pour moins de coût.
+- `review_sample_percent` : part des petits changements relus au hasard. 0 = jamais.
+- `journal` : `false` arrête le journal.
+- `protected_paths` : fichiers que l'agent ne peut pas modifier.
+
+Pour une relecture à la demande : « Lance le sous-agent Verifier sur mes changements, avec cette demande : … ».
+
+## Apprendre des erreurs
+
+`python .github/eco/eco.py stats` compte ce que chaque contrôle a attrapé. Le journal reste sur le poste (`.eco-copilot/journal.csv` dans votre dossier personnel). Il contient le jour, un code de projet et le nom du contrôle : ni code, ni fichier, ni demande, ni nom.
+
+- Un contrôle à zéro après deux mois : le supprimer.
+- Une erreur découverte plus tard par un humain : écrire d'abord le test qui l'aurait vue. Ne pas allonger les consignes.
+
+## Désactiver
+
+Supprimer `.github/hooks/eco.json` arrête tous les contrôles. Le reste n'est que du texte.
+
+## Limites
+
+- Les contrôles évitent des accidents. Ce n'est pas une barrière de sécurité.
+- Les tests, y compris ceux que l'agent vient d'écrire, sont lancés sans demander d'accord.
+- Seuls les fichiers modifiés avec les outils d'édition, ou par une redirection simple, sont suivis. Un fichier modifié par un script ou `sed -i` peut passer à côté.
+- Si le même problème reste après un rappel, l'agent peut finir : lire son rapport.
+- Sans Python ou hors de la racine du projet, les contrôles ne tournent pas et rien ne le signale. D'où la vérification ci-dessus.
+- Le Verifier se trompe parfois. Un humain relit toujours les droits d'accès, l'argent et les données.
+
+## Compléments possibles
+
+- **TokenEconomizer** (Microsoft, MIT) : son gain mesuré concerne Copilot en ligne de commande. Dans VS Code seul, l'essentiel de ses fonctions est à couper d'après sa propre documentation. À essayer seulement si l'équipe utilise la ligne de commande.
+- **caveman, headroom, rtk** : non retenus. Les tests indépendants montrent peu ou pas d'économie sur la facture. La licence de `rtk` est aussi en partie BUSL : à faire valider avant usage en entreprise.
+
+Les essais sont dans le `RESULTATS.md` principal.

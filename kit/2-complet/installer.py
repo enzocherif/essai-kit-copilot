@@ -1,0 +1,182 @@
+"""Installe ou met a jour le kit dans un projet git.
+
+  python installer.py CHEMIN_DU_PROJET             installe
+  python installer.py CHEMIN_DU_PROJET --dry-run   montre ce qui serait fait
+  python installer.py CHEMIN_DU_PROJET --check     verifie que les controles repondent sur ce PC
+
+Aucun fichier modifie par vous n'est ecrase : la version du kit est posee a cote, en *.eco-new.
+"""
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE / ".github" / "eco"))
+from eco import execute  # noqa: E402
+MANIFEST = Path(".github/eco/manifest.json")
+CONFIG = Path(".github/eco/config.json")
+
+
+def content(path):
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_json(path, default):
+    if not path.exists():
+        return default
+    try:
+        value = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        sys.exit(f"{path} n'est pas un JSON valide ({exc}). Rien n'a ete installe.")
+    if not isinstance(value, dict):
+        sys.exit(f"{path} n'a pas le format attendu. Rien n'a ete installe.")
+    return value
+
+
+def find_test_command(project):
+    """Return (command, note). The command is kept only if it passes right now."""
+    scripts = read_json(project / "package.json", {}).get("scripts")
+    options = []
+    if isinstance(scripts, dict) and scripts.get("test") and "no test specified" not in scripts["test"]:
+        options.append("npm test")
+    if list(project.glob("tests/**/test_*.py")) or list(project.glob("test_*.py")) or (project / "pytest.ini").exists():
+        for folder in (".venv", "venv"):
+            for exe in (Path(folder, "Scripts", "python.exe"), Path(folder, "bin", "python")):
+                if (project / exe).exists():
+                    options.append(f'"{exe}" -m pytest -q --tb=short --maxfail=3')
+        options.append(("python" if sys.platform == "win32" else "python3") + " -m pytest -q --tb=short --maxfail=3")
+    for command in options:
+        print(f"Essai de : {command}")
+        if execute(command, project, 240)[0] == 0:
+            return command, "les tests passent"
+    return "", "aucune commande de test qui passe" if options else "aucun test trouve"
+
+
+def check(project):
+    """Run the real hook commands, in the shell Copilot uses, with harmless simulated events."""
+    try:
+        hooks = json.loads((project / ".github/hooks/eco.json").read_text(encoding="utf-8-sig"))["hooks"]
+    except (OSError, ValueError, KeyError):
+        print("ECHEC : .github/hooks/eco.json est absent ou illisible.")
+        return False
+    if sys.platform == "win32":
+        shells = [(n, [p, "-NoProfile", "-Command"], "powershell") for n in ("powershell", "pwsh") if (p := shutil.which(n))]
+    else:
+        shells = [("bash", [shutil.which("bash") or "/bin/sh", "-c"], "bash")]
+    good = True
+    for name, prefix, key in shells:
+        for label, tool, args, denied in (
+            ("commande dangereuse refusee", "powershell", {"command": "git reset --hard"}, True),
+            ("accents compris", "powershell", {"command": "echo '\u00e9\u201d'; git reset --hard"}, True),
+            ("commande normale acceptee", "powershell", {"command": "git status"}, False),
+            ("fichier .env protege", "edit", {"path": ".env"}, True),
+        ):
+            event = json.dumps({"sessionId": "eco-check", "cwd": tempfile.gettempdir(), "toolName": tool, "toolArgs": args}, ensure_ascii=False)
+            try:
+                done = subprocess.run(prefix + [hooks["preToolUse"][0][key]], input=event.encode("utf-8"), cwd=project,
+                                      capture_output=True, timeout=60)
+                answer = json.loads(done.stdout.decode("utf-8-sig", "replace").strip() or "null")
+                ok = done.returncode == 0 and isinstance(answer, dict) and (answer.get("permissionDecision") == "deny") == denied
+                detail = "" if ok else f"\n    sortie : {done.stdout[:300]!r}\n    erreur : {done.stderr[:500]!r}"
+            except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                ok, detail = False, f"\n    {type(exc).__name__}: {exc}"
+            good &= ok
+            print(f"{'OK   ' if ok else 'ECHEC'} [{name}] {label}{detail}")
+    print("Les controles repondent sur ce PC. Reste a verifier que Copilot les appelle : voir LISEZMOI.md."
+          if good else "Les controles ne marchent PAS sur ce PC. Copiez ce texte pour obtenir de l'aide.")
+    return good
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a not in ("--dry-run", "--check")]
+    dry = "--dry-run" in sys.argv
+    if len(args) != 1 or not Path(args[0]).is_dir():
+        sys.exit(__doc__)
+    project = Path(args[0]).resolve()
+    if "--check" in sys.argv:
+        sys.exit(0 if check(project) else 1)
+    if not (project / ".git").exists():
+        sys.exit("Ce dossier n'est pas la racine d'un projet git. Rien n'a ete installe.")
+    if not shutil.which("git"):
+        sys.exit("Il manque `git` dans le PATH. Rien n'a ete installe.")
+
+    # 1. Decide everything before writing anything.
+    known = read_json(project / MANIFEST, {})
+    config = read_json(project / CONFIG, {})
+    pairs = [(s, project / s.relative_to(HERE), s.relative_to(HERE).as_posix())
+             for s in sorted((HERE / ".github").rglob("*")) if s.is_file() and "__pycache__" not in s.parts]
+    router = HERE / "router" / "eco.model-router.yaml"
+    pairs.append((router, Path.home() / ".agents" / "model-routers" / router.name, "router"))
+    writes, manifest, compare, seen, latest = [], {}, [], known.get("vu", {}), {}
+    for source, target, key in pairs:
+        parent = next(p for p in target.parents if p.exists())
+        if not parent.is_dir():
+            sys.exit(f"{parent} est un fichier, pas un dossier. Rien n'a ete installe.")
+        data = content(source)
+        if key == CONFIG.as_posix():
+            continue
+        manifest[key] = latest[key] = sha(data)
+        if not target.exists():
+            writes.append((target, data, "ajoute"))
+        elif content(target) == data:
+            print(f"deja a jour  {target}")
+        elif known.get(key) == sha(content(target)):
+            writes.append((target, data, "mis a jour"))
+        elif seen.get(key) == sha(data):
+            manifest[key] = known.get(key, "")
+            print(f"garde le votre  {target}")
+        else:
+            aside = target.with_name(target.name + ".eco-new")
+            if aside.exists() and content(aside) != data:
+                sys.exit(f"{aside} existe deja. Comparez-le et supprimez-le, puis relancez. Rien n'a ete installe.")
+            manifest[key] = known.get(key, "")
+            compare.append(aside)
+            writes.append((aside, data, "A COMPARER"))
+    merged = {**read_json(HERE / CONFIG, {}), **config}
+    note = "deja configuree"
+    if not merged.get("test_command"):
+        if dry:
+            note = "sera cherchee a l'installation"
+        else:
+            merged["test_command"], note = find_test_command(project)
+    if merged != config:
+        writes.append((project / CONFIG, (json.dumps(merged, indent=2, ensure_ascii=False) + "\n").encode(), "configure"))
+
+    # 2. Write.
+    for target, data, label in writes:
+        print(f"{label:<12} {target}")
+        if not dry:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+    if dry:
+        print("\nSimulation : rien n'a ete ecrit.")
+        return
+    (project / MANIFEST).write_text(json.dumps({**manifest, "vu": latest}, indent=2) + "\n", encoding="utf-8")
+
+    print(f"\nTests automatiques : {merged['test_command'] or 'DESACTIVES'} ({note})")
+    if not merged["test_command"]:
+        print(f"  A remplir a la main dans {CONFIG.as_posix()} (test_command).")
+    if compare:
+        print("Fichiers a fusionner a la main : " + ", ".join(p.name for p in compare))
+    old = [n for n in ("agents/explorer.agent.md", "agents/implementer.agent.md", "eco/guard.py", "eco/gate.py") if (project / ".github" / n).exists()]
+    if old:
+        print("Restes d'une ancienne version, a supprimer : " + ", ".join(old))
+    print("\nVerification des controles :")
+    check(project)
+    print("\nDans VS Code : activer le reglage chat.copilot.modelRouter.enabled, puis choisir le routeur Eco.")
+    print("Lancer /carte-projet une fois dans le chat pour ecrire la carte du projet. La suite est dans LISEZMOI.md.")
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    main()
