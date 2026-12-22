@@ -68,4 +68,15 @@ Sorties de tests raccourcies (`-q --tb=short --maxfail=3`) : 1 683 caractères a
 
 ## v3.2 : audit externe
 
-Un agent externe a cherché des défauts dans les nouveautés : aucun bloquant, 7 importants, 10 mineurs. Tous sont corrigés, y compris une compétence `/carte-projet` qui aurait pu lancer une migration. Cette consigne a donc un peu changé après l'essai de la carte. La version corrigée n'a pas été réauditée. 235 tests automatiques passent sous Linux (dont 16 pour `credits.py`). Rien n'a été exécuté sous Windows ni dans VS Code.
+Un agent externe a cherché des défauts dans les nouveautés : aucun bloquant, 7 importants, 10 mineurs. Tous sont corrigés, y compris une compétence `/carte-projet` qui aurait pu lancer une migration. Cette consigne a donc un peu changé après l'essai de la carte. La version corrigée n'a pas été réauditée. 235 tests automatiques passent sous Linux (dont 16 pour `credits.py`). 
+
+## Essai sous Windows (22 décembre 2026)
+
+Sur une machine Windows de GitHub Actions, avec Python 3.9 et 3.13 :
+
+- Installation et contrôles : tout passe, avec Windows PowerShell et PowerShell 7.
+- Durée d'un contrôle : environ 0,5 s avant chaque action de l'agent, 0,7 à 0,9 s à la fin, sans compter les tests du projet.
+- Suite automatique : tout passe. 4 tests propres à Linux sont ignorés, 5 avec Python 3.9.
+- Avec Python 3.9 et 3.10, un nouveau paquet ajouté dans `pyproject.toml` n'est pas repéré. `requirements.txt` et `package.json` le sont.
+
+Reste à essayer : VS Code avec Copilot. Cet essai simule les appels de Copilot, il ne prouve pas que Copilot les lance.

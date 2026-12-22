@@ -148,7 +148,7 @@ class R:
         if commit: git(s.r,"add","-A");git(s.r,"commit","-qm","x")
         s.id=uuid.uuid4().hex
     def cfg(s,**k): f=s.r/".github/eco/config.json";c=json.loads(f.read_text());c.update(k);f.write_text(json.dumps(c))
-    def u(s,n,t): f=s.r/n;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(t,encoding="utf-8",newline="\n")
+    def u(s,n,t): f=s.r/n;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(t.encode("utf-8"))
     def w(s,n,t):
         s.u(n,t)
         if hasattr(s,"id"): s.t(n)
