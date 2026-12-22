@@ -1,0 +1,12 @@
+name: CSharp
+on: push
+permissions: {contents: read}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: 8.0.x}
+      - run: python3 run_ci.py
