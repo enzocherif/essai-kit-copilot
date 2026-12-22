@@ -6,8 +6,9 @@ HERE = Path(__file__).resolve().parent
 PROJECT = HERE / "projet-vscode"
 if (HERE / "contenu.zip").exists():
     zipfile.ZipFile(HERE / "contenu.zip").extractall(HERE)
-if PROJECT.exists():
-    sys.exit(f"{PROJECT} existe deja. Supprime ce dossier pour recommencer.")
+number = 2
+while PROJECT.exists():  # un essai precedent n'est jamais touche
+    PROJECT, number = HERE / f"projet-vscode-{number}", number + 1
 PROJECT.mkdir()
 files = {
     "calc.py": "def f():\n    return 1\n",

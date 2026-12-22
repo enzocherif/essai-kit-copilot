@@ -1,7 +1,6 @@
 ---
 name: Verifier
 description: Independent reviewer that never saw the work being done. Tries to prove a change wrong with real runs. Use after a risky or large change, with only the user's request and the list of changed files.
-model: ['claude-haiku-5.5', 'Claude Haiku 5.5 (copilot)']
 tools: ['read', 'search', 'execute']
 user-invocable: false
 ---

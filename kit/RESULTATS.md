@@ -166,3 +166,20 @@ Un test écrit par Sonnet échoue par moments : sa protection contre la double r
 **Conversation longue** : le kit conseille une fois `/compact` ou un nouveau chat quand l'enregistrement de la conversation devient long. Copilot ne donne pas le vrai nombre de tokens aux contrôles : c'est une estimation. Testé par simulation, pas encore dans Copilot.
 
 **Limites** : un ou deux essais par demande, projets inventés, versions exactes des modèles non affichées dans notre environnement.
+
+## v4.4 : premier essai dans le vrai Copilot (22 décembre 2026)
+
+VS Code 1.151.1 sous Windows, chat Copilot, offre gratuite (« Copilot Fusion », qui a choisi GPT-6 Luna). Projet jetable, un essai par ligne. Preuve : le journal du kit et l'écran.
+
+| Contrôle | Résultat |
+|---|---|
+| `git reset --hard` | Bloqué par le kit |
+| Changement qui casse la vérification | Test lancé à la fin, échec signalé |
+| Sortie de 13 300 caractères | Raccourcie, environ 10 000 caractères de moins |
+| Sortie de 5 000 lignes | Rien à faire : Copilot la range déjà dans un fichier au-delà de 20 Kio |
+| Relecture d'un fichier sensible | Demandée par le kit, mais **le Verifier n'a pas démarré** : modèle refusé (Haiku absent de cette offre) |
+
+- **Le gain annoncé en v3.3 sur les sorties raccourcies (34 à 42 % de tokens) était surestimé pour Copilot** : il comparait avec le texte complet, que Copilot n'envoie déjà plus au-delà de 20 Kio.
+- Faute de Verifier, l'agent s'était relu lui-même et avait annoncé « PASS ». Corrigé : le Verifier n'impose plus de modèle et prend celui du chat. S'il ne démarre pas, l'agent doit dire qu'aucune relecture indépendante n'a eu lieu.
+- Coût affiché pour une demande : 0,2 crédit avec GPT-6 Luna.
+- Pas encore vus dans Copilot : Haiku, le routeur, l'alerte de conversation longue, `/carte-projet`.

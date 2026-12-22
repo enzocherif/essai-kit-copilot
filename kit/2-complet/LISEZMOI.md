@@ -1,4 +1,4 @@
-# Version complète, v4.3
+# Version complète, v4.4
 
 Un modèle bon marché fait le travail, des contrôles automatiques et un vérificateur indépendant le surveillent, un modèle fort ne sert que pour le difficile.
 
@@ -6,10 +6,10 @@ Un modèle bon marché fait le travail, des contrôles automatiques et un vérif
 |---|---|---|
 | Routeur **Eco** | Haiku par défaut, Sonnet pour le difficile (Opus seulement si Sonnet est indisponible) | choisi au 1er message |
 | Contrôles (`.github/eco/eco.py`) | Lancent les tests, repèrent secrets, tests supprimés, conflits et nouveaux paquets à vérifier. Bloquent `git reset --hard`, `rm -rf .`, etc. | aucun token pour le contrôle |
-| Sorties raccourcies | Une longue sortie de commande est réduite à environ 8 000 caractères avant que le modèle la lise. Le texte complet reste dans `.git/eco-output` pendant un jour et l'agent sait où le chercher | aucun token, et moins à relire |
-| Journal et tirage au hasard | Comptent ce que chaque contrôle attrape. Environ 1 petit changement sur 10 est relu aussi | un passage Haiku par tirage |
+| Sorties raccourcies | Une sortie de commande de 8 000 à 20 000 caractères est réduite avant que le modèle la lise (au-delà, Copilot le fait lui-même). Le texte complet reste dans `.git/eco-output` pendant un jour et l'agent sait où le chercher | aucun token, et moins à relire |
+| Journal et tirage au hasard | Comptent ce que chaque contrôle attrape. Environ 1 petit changement sur 10 est relu aussi | un passage du Verifier par tirage |
 | `/carte-projet`, `/automatiser` | Écrire la carte du projet, transformer une demande répétée en script | une fois |
-| Agent **Verifier** | Relit sans connaître l'avis de l'auteur et cherche à prouver une erreur | un passage Haiku, seulement si le changement est sensible ou gros |
+| Agent **Verifier** | Relit sans connaître l'avis de l'auteur et cherche à prouver une erreur | un passage du modèle choisi dans le chat, seulement si le changement est sensible ou gros |
 | Agents **Eco** et **Expert** | Secours si le routeur n'est pas disponible | |
 
 ## Installer (10 minutes)

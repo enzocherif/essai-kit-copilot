@@ -989,7 +989,8 @@ def stop(event):
                       f"user's original request, word for word, and the changed files: {', '.join(sorted(mine)[:15])}{since}. Do not give it "
                       "your explanation or your opinion. Reproduce each MUST FIX defect yourself, fix the real ones with the smallest edit, without "
                       "redesigning what works, and rerun the tests. Mention the "
-                      "MINOR ones without fixing them. Finish with its verdict.")
+                      "MINOR ones without fixing them. Finish with its verdict. If the Verifier cannot start, do not review your own work and "
+                      "do not give a verdict: tell the user, in the first line of your answer, that no independent review took place, and why.")
     if reason:
         state["blocks"] += 1
     session.save()
