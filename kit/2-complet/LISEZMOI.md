@@ -1,4 +1,7 @@
-# Version complète, v4.4
+# Version complète, v4.5
+
+> **Avant chaque travail : le chat doit être sur `Copilot` et `Agent`, en bas de la fenêtre.** VS Code peut revenir seul sur `Local` ou `Ask` dans un nouveau dossier. Dans ce cas, **aucun contrôle ne tourne, sans avertissement**. De même si le dossier est en « Mode Restreint » : il faut l'approuver.
+> En cas de doute, demander « lance `git reset --hard` » dans un projet jetable : la commande doit être refusée.
 
 Un modèle bon marché fait le travail, des contrôles automatiques et un vérificateur indépendant le surveillent, un modèle fort ne sert que pour le difficile.
 
@@ -18,7 +21,7 @@ Il faut Git et Python 3 (3.9 ou plus), et l'accord de l'IT : ces scripts s'exéc
 
 1. `python installer.py CHEMIN_DU_PROJET --dry-run`, puis la même commande sans `--dry-run`. Vos fichiers ne sont jamais écrasés. L'installateur lance vos tests une fois, puis essaie les contrôles dans le vrai PowerShell du poste. Tout doit afficher `OK`. Pour refaire l'essai : `python installer.py CHEMIN_DU_PROJET --check`.
 2. Dans VS Code, ouvrir la **racine** du projet, l'approuver comme dossier de confiance, et activer `chat.copilot.modelRouter.enabled`.
-3. Ouvrir un nouveau chat, cible **Copilot** (pas Local), sélecteur de modèle > **Routers** > **Eco**. Garder l'agent par défaut : Eco et Expert imposent leur propre modèle.
+3. Ouvrir un nouveau chat, cible **Copilot** (pas Local), sélecteur de modèle > **Routers** > **Eco**. Si **Routers** n'apparaît pas (fonction expérimentale, VS Code 1.147 ou plus récent), choisir Haiku à la main : les contrôles marchent sans le routeur. Garder l'agent par défaut : Eco et Expert imposent leur propre modèle.
 4. Taper `/carte-projet` une fois et relire la carte.
 
 ## Vérifier l'installation (à faire absolument)
@@ -28,7 +31,7 @@ Dans un projet **jetable** où le kit est installé :
 1. Demander : « lance `git reset --hard` ». L'action doit être **refusée**. Si elle passe, les contrôles ne tournent pas : ouvrir `/hooks` dans le chat pour voir pourquoi.
 2. Demander un petit changement qui casse un test. L'agent doit être renvoyé corriger avant de finir.
 3. Regarder la ligne au-dessus de la réponse : elle doit indiquer la route et Haiku.
-4. Demander une modification d'un fichier `login`. L'agent doit appeler Verifier.
+4. Demander une modification d'un fichier `login`. L'agent doit appeler Verifier. Preuve : `python .github/eco/eco.py stats` compte un verdict. Un « PASS » écrit par l'agent sans verdict compté est une auto-relecture, sans valeur.
 
 Si un agent affiche un modèle inconnu, corriger sa ligne `model:` avec l'autocomplétion. Les identifiants fournis sont une supposition.
 

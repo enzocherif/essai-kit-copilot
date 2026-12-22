@@ -183,3 +183,5 @@ VS Code 1.151.1 sous Windows, chat Copilot, offre gratuite (« Copilot Fusion »
 - Faute de Verifier, l'agent s'était relu lui-même et avait annoncé « PASS ». Corrigé : le Verifier n'impose plus de modèle et prend celui du chat. S'il ne démarre pas, l'agent doit dire qu'aucune relecture indépendante n'a eu lieu.
 - Coût affiché pour une demande : 0,2 crédit avec GPT-6 Luna.
 - Pas encore vus dans Copilot : Haiku, le routeur, l'alerte de conversation longue, `/carte-projet`.
+
+**Verifier corrigé, même jour, même installation.** Dans un dossier neuf, le Verifier démarre et rend son verdict, compté dans le journal. Le kit a réclamé la relecture deux fois avant de l'obtenir, sans conséquence visible. La notice d'essai était jointe au chat et annonçait la relecture : cela a pu aider l'agent à la lancer, pas le Verifier à démarrer. Un seul essai.

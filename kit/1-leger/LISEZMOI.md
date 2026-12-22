@@ -1,5 +1,7 @@
 # Version légère (texte seulement)
 
+> **Le chat doit être sur `Copilot` et `Agent`** (en bas de la fenêtre), pas sur `Local` ou `Ask`, et le dossier doit être approuvé.
+
 ## Installer
 
 1. Copier `.github` à la racine du projet. Si le projet a déjà un `copilot-instructions.md`, ajouter le contenu à la main, sans écraser.
@@ -37,6 +39,6 @@
 
 - La ligne au-dessus de la réponse indique la route et Haiku.
 - `/carte-projet` et `/automatiser` apparaissent quand on tape `/`.
-- Si un modèle est inconnu, corriger `model:` dans `verifier.agent.md` avec l'autocomplétion. L'identifiant fourni est une supposition.
+- Le Verifier prend le modèle choisi dans le chat.
 
 Pour désactiver : supprimer ces fichiers.
