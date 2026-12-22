@@ -6,7 +6,8 @@ routes:
     model: haiku
     when: Bug fixes, tests, docs, explanations, small edits, and features that follow an existing pattern. Default when unsure.
     guidance: >-
-      Read the project conventions first. Before editing, search for every other place with the
+      Read the project conventions first. Confirm that the code you change is the code behind the
+      exact screen or command the user named. Before editing, search for every other place with the
       same cause or rule and fix them all. Reuse existing helpers and access checks. If the
       request would remove a protection, say so and solve the real need. Run the tests. After two
       failed fixes, stop and summarise goal, evidence, attempts, and the open question.

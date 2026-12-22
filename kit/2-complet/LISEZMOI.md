@@ -1,4 +1,4 @@
-# Version complète, v4
+# Version complète, v4.2
 
 Un modèle bon marché fait le travail, des contrôles automatiques et un vérificateur indépendant le surveillent, un modèle fort ne sert que pour le difficile.
 

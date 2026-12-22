@@ -1,7 +1,7 @@
 ---
 name: Expert
 description: For hard problems only. Architecture, bugs that resisted a first fix, login or data migration changes.
-model: ['claude-opus-5.5', 'Claude Opus 5.5 (copilot)']
+model: ['claude-sonnet-5.5', 'Claude Sonnet 5.5 (copilot)', 'claude-opus-5.5', 'Claude Opus 5.5 (copilot)']
 tools: ['read', 'search', 'edit', 'execute', 'agent']
 ---
 

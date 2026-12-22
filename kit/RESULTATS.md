@@ -122,3 +122,24 @@ Un agent externe a audité cette version : 1 défaut bloquant (du texte pouvait 
 **Index de la documentation : essayé, retiré.** Près de 900 documents, 10 questions, 2 essais avec et 2 sans : 10 bonnes réponses sur 10 à chaque fois, environ 100 000 tokens dans les deux cas.
 
 **Audit externe de la v4** : 3 défauts bloquants (commandes Azure dangereuses ou affichant un secret qui passaient, parties non testées sans le dire), 9 importants, 3 mineurs. Tous corrigés, avec des tests. La version corrigée n'a pas été réauditée. La liste des commandes Azure est large, pas complète : les droits du compte restent la vraie protection.
+
+## v4.2 : jusqu'où Haiku suffit-il ? (22 décembre 2026)
+
+Huit demandes difficiles sur un projet inventé, écrites avec leurs vérifications par un agent indépendant : données périmées, bug à chercher sur trois couches, rapport faux pour deux raisons, performance, envoi quotidien avec changement d'heure, partage de documents piégé, refonte des droits, fichiers sales. « Réussi » veut dire : aucun critère essentiel manqué. Essais sans kit.
+
+| | Demandes réussies | Tokens par demande | Prix du token par rapport à Haiku |
+|---|---|---|---|
+| Haiku, 1er essai | 6 sur 8 | 103 000 | 1 |
+| Haiku, 2e essai | 6 sur 8 | 103 000 | 1 |
+| Sonnet | 7 sur 8 | 107 000 | 20 |
+| Opus | 8 sur 8 | 107 000 | 40 |
+
+- Échecs de Haiku : un ordre d'arrivée rare (deux fois), un droit oublié, et **une fois le mauvais écran réparé, avec un rapport sûr de lui**. Échec de Sonnet : une ligne de total classée comme erreur.
+
+**Relecture à l'aveugle, puis correction par Haiku**
+
+- Trois des quatre résultats fautifs, relus : Haiku relecteur en signale 2, Sonnet 3. Haiku en a raté un, l'ordre d'arrivée rare.
+- Sur les six autres résultats de Haiku : 3 validés, 1 vrai défaut que notre grille ne voyait pas (un guillemet oublié avale la suite du fichier), 1 remarque discutable, 1 fausse alerte.
+- Haiku a corrigé les trois résultats fautifs à partir des rapports (deux de Sonnet, un de Haiku) : tous les critères passent.
+
+**Limites** : un seul projet, un ou deux essais par demande, écarts trop petits pour classer Sonnet et Opus. Les versions exactes des modèles de notre environnement ne sont pas affichées et peuvent différer de celles de Copilot. Les tokens sont ceux annoncés en fin d'essai, pas une facture. Un premier essai de relecture a été jeté, sa consigne était vide. Les trois consignes ajoutées ensuite au kit (vérifier l'écran nommé, relire les changements sensibles, Expert sur Sonnet d'abord) découlent de ces essais mais n'ont pas été mesurées.
