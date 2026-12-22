@@ -1,0 +1,67 @@
+CREATE TABLE Depots (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Code TEXT NOT NULL UNIQUE,
+    Name TEXT NOT NULL,
+    TimeZoneId TEXT NOT NULL,
+    Currency TEXT NOT NULL,
+    TaxRate TEXT NOT NULL
+);
+
+CREATE TABLE Equipment (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Sku TEXT NOT NULL UNIQUE,
+    Name TEXT NOT NULL,
+    Category TEXT NOT NULL,
+    DepotId INTEGER NOT NULL REFERENCES Depots (Id),
+    DailyRate TEXT NOT NULL,
+    UnitsOwned INTEGER NOT NULL
+);
+
+CREATE TABLE Customers (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Name TEXT NOT NULL,
+    Email TEXT NOT NULL,
+    Phone TEXT NULL
+);
+
+CREATE TABLE Rentals (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Number TEXT NOT NULL UNIQUE,
+    CustomerId INTEGER NOT NULL REFERENCES Customers (Id),
+    EquipmentId INTEGER NOT NULL REFERENCES Equipment (Id),
+    Quantity INTEGER NOT NULL,
+    PickupDepotId INTEGER NOT NULL REFERENCES Depots (Id),
+    ReturnDepotId INTEGER NOT NULL REFERENCES Depots (Id),
+    StartDate TEXT NOT NULL,
+    EndDate TEXT NOT NULL,
+    DailyRate TEXT NOT NULL,
+    Currency TEXT NOT NULL,
+    DamageWaiver INTEGER NOT NULL,
+    Status TEXT NOT NULL,
+    DepositReference TEXT NOT NULL,
+    DepositAmount TEXT NOT NULL,
+    CreatedAtUtc TEXT NOT NULL,
+    PickedUpAtUtc TEXT NULL,
+    ReturnedAtUtc TEXT NULL
+);
+
+CREATE INDEX IX_Rentals_Equipment ON Rentals (EquipmentId, StartDate, EndDate);
+
+CREATE TABLE Invoices (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Number TEXT NOT NULL UNIQUE,
+    RentalId INTEGER NOT NULL UNIQUE REFERENCES Rentals (Id),
+    IssuedAtUtc TEXT NOT NULL,
+    Currency TEXT NOT NULL,
+    Net TEXT NOT NULL,
+    Tax TEXT NOT NULL,
+    Total TEXT NOT NULL
+);
+
+CREATE TABLE InvoiceLines (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    InvoiceId INTEGER NOT NULL REFERENCES Invoices (Id) ON DELETE CASCADE,
+    Position INTEGER NOT NULL,
+    Description TEXT NOT NULL,
+    Amount TEXT NOT NULL
+);
