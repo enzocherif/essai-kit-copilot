@@ -394,8 +394,8 @@ def test_sub_package_script_swapped(tmp_path):
     x=mono(tmp_path);x.u("web/package.json",'{"scripts":{"test":"a"}}');commit(x);x.w("web/package.json",'{"scripts":{"test":"b"}}');x.w("web/a.cs","//2\n");assert "test command was changed" in x.stop()
 @pytest.mark.parametrize("v",[None,"x",[1],[{}],[{"paths":["api"]}]])
 def test_groups_bad_config(tmp_path,v): x=mono(tmp_path);x.cfg(tests=v);commit(x);x.w("api/a.cs","//1\n");x.stop()
-CLOUD=["az group delete -n rg --yes","az webapp deploy --src-path a.zip","az deployment group create -g rg -f main.bicep","azd up","func azure functionapp publish app","terraform apply -auto-approve","az keyvault secret show --name a --vault-name v","az webapp config appsettings set --settings A=1","az storage account keys list -n a","kubectl delete pod x","dotnet ef database drop -f","dotnet nuget push a.nupkg","az account get-access-token","cd infra; az webapp up"]
-FINE=["az group list","az deployment group what-if -g rg -f main.bicep","az webapp log tail -n a","az bicep build -f main.bicep","terraform plan","terraform fmt","dotnet test A.Tests --nologo","dotnet ef migrations add X","dotnet build","kubectl get pods","dotnet publish -c Release","func start","az account show","grep -rn 'az group delete' docs"]
+CLOUD=["az group delete -n rg --yes","az webapp deploy --src-path a.zip","az deployment group create -g rg -f main.bicep","azd up","func azure functionapp publish app","terraform apply -auto-approve","az keyvault secret show --name a --vault-name v","az webapp config appsettings set --settings A=1","az storage account keys list -n a","kubectl delete pod x","dotnet ef database drop -f","dotnet nuget push a.nupkg","az account get-access-token","cd infra; az webapp up","az webapp config connection-string list -n a","az functionapp config appsettings list","az webapp deployment list-publishing-profiles","az acr credential show","az redis list-keys","az ad sp create-for-rbac","kubectl get secret s -o yaml","az functionapp deploy","az vm deallocate","az webapp restart","az role assignment create","az stack group create","az storage blob delete-batch","kubectl --context prod -n app delete pod x","helm --kube-context prod -n app uninstall x","azd -e prod up","azd --environment prod down --force","terraform workspace delete a","az webapp `\n  deploy -n a","az rest --method delete --url u","azd env get-values"]
+FINE=["az group list","az deployment group what-if -g rg -f main.bicep","az webapp log tail -n a","az bicep build -f main.bicep","terraform plan","terraform fmt","dotnet test A.Tests --nologo","dotnet ef migrations add X","dotnet build","kubectl get pods","dotnet publish -c Release","func start","az account show","az group show -n delete","az rest --method get --url u","az webapp deployment source show -n a","az deployment operation group list","az bicep install","az aks get-credentials -n a","kubectl get secrets","kubectl -n app get pods","kubectl apply -f a.yaml --dry-run=client","az webapp deploy --help","az monitor log-analytics query -w a","grep -rn 'az group delete' docs"]
 @pytest.mark.parametrize("c",CLOUD)
 def test_cloud_block(c): assert g(c,"powershell").get("permissionDecision")=="deny"
 @pytest.mark.parametrize("c",FINE)
@@ -403,7 +403,7 @@ def test_cloud_fine(c): assert g(c,"powershell")=={}
 def test_cloud_off(R1): R1.cfg(block_cloud_changes=False);assert R1.ev("guard",toolName="bash",toolArgs={"command":"azd up"})=={}
 @pytest.mark.parametrize("p,d",[("api/local.settings.json",1),("cert.PFX",1),("infra/terraform.tfstate",1),("web/lib/a.min.js",1),("a/B.g.cs",1),("appsettings.json",0),("web/app.js",0),("local.settings.example.json",0)])
 def test_more_paths(p,d): assert bool(run(S,"guard",{"toolName":"edit","toolArgs":{"path":p}})[0])==bool(d)
-@pytest.mark.parametrize("t,d",[('"Default": "Server=tcp:x.database.windows.net;User ID=a;Password=Zk93hhQpl2;"',1),('"Default": "Server=x;Password={0};"',0),('Host=localhost;Password=postgres',0),("Endpoint=sb://x/;SharedAccessKeyName=a;SharedAccessKey="+"A"*43+"=",1),('"Server=x;Password=$(DbPassword);"',0),("ClientSecret = \"abc8Q~"+"a"*34+"\"",1)])
+@pytest.mark.parametrize("t,d",[('"Default": "Server=tcp:x.database.windows.net;User ID=a;Password=Zk93hhQpl2;"',1),('"Default": "Server=x;Password={0};"',0),('Host=localhost;Password=postgres',0),("Endpoint=sb://x/;SharedAccessKeyName=a;SharedAccessKey="+"A"*43+"=",1),('"Server=x;Password=$(DbPassword);"',0),('Server=x;Password="Sup3rS3cretPw1";',1),('Server = x; Password = Sup3rS3cretPw1;',1),('Server=x;Password=PasswordReal99x',1),('u="postgresql://app:Zk93hhQp@db.example.net/x"',1),('u="postgresql://app:Zk93hhQp@localhost/x"',0),('u="postgresql://app:${PW}@db/x"',0),('Server=x;Password=#{DbPassword}#;',0),('Server=x;Password=__DB_PASSWORD__;',0),('var c = "Server=x;Password=" + motDePasse + ";";',0),("ClientSecret = \"abc8Q~"+"a"*34+"\"",1)])
 def test_azure_secrets(R1,t,d): R1.w("appsettings.json",t+"\n");assert ("secret" in R1.stop())==bool(d)
 def test_nuget(tmp_path):
     x=R(tmp_path,cmd=False);x.u("A/A.csproj",'<Project><ItemGroup><PackageReference Include="Dapper" Version="2.1"/></ItemGroup></Project>');commit(x)
@@ -425,3 +425,30 @@ def test_dotnet_groups(tmp_path):
     w=lambda n,t:((tmp_path/n).parent.mkdir(parents=True,exist_ok=True),(tmp_path/n).write_text(t))
     w("src/Api/Api.csproj",'<ProjectReference Include="..\\Core\\Core.csproj" />');w("src/Core/Core.csproj","<Project/>");w("tests/Api.Tests/Api.Tests.csproj",'<PackageReference Include="Microsoft.NET.Test.Sdk"/><ProjectReference Include="..\\..\\src\\Api\\Api.csproj" />')
     g_=list(m.dotnet_groups(tmp_path,["src/Api/Api.csproj","src/Core/Core.csproj","tests/Api.Tests/Api.Tests.csproj"]));assert len(g_)==1 and g_[0]["paths"]==["src/Api","src/Core","tests/Api.Tests"]
+
+@pytest.mark.parametrize("paths",[["src\\\\api"],["./src/api/"],["src/api/*"],"src/api",["SRC/Api"]])
+def test_paths_as_typed(tmp_path,paths):
+    x=R(tmp_path,cmd=False);x.u("src/api/a.cs","//\n");x.cfg(tests=[{"paths":paths,"command":"exit 1"}]);commit(x);x.w("src/api/a.cs","//1\n");assert "exit 1" in x.stop()
+def test_uncovered_said_once(tmp_path):
+    x=mono(tmp_path);x.w("other/z.cs","//1\n");o=x.stop();assert "No working test covers other/z.cs" in o;x.w("other/z.cs","//2\n");assert x.stop()=="";x.w("n.md","a\n");assert x.stop()==""
+def test_to_fix_said(tmp_path):
+    x=R(tmp_path,cmd=False);x.u("api/a.cs","//\n");x.cfg(tests=[{"paths":[""],"command":"exit 0"}],tests_to_fix=[{"paths":["api"],"command":"dotnet test"}]);commit(x);x.w("api/a.cs","//1\n");assert "No working test covers api/a.cs" in x.stop()
+def test_bad_groups_keep_other_findings(tmp_path): x=R(tmp_path,cmd=False);x.cfg(tests=["pytest -q",5]);commit(x);x.w("a.py","K='ghp_"+"a"*36+"'\n");assert "secret" in x.stop()
+def test_broken_config_said(tmp_path):
+    x=R(tmp_path,cmd=False);(x.r/".github/eco/config.json").write_text('{"tests":[{"paths":["src\\api"]}]}');commit(x);x.w("a.py","x=1\n");assert "cannot be read" in x.stop();assert x.ev("guard",toolName="edit",toolArgs={"path":"a.pfx"})
+def test_kit_updated_in_session(R1):
+    import glob
+    for f in Path(tempfile.gettempdir()).glob("eco-*.json"):
+        d=json.loads(f.read_text())
+        if "setup" in d: d["setup"]=d["setup"][:2];f.write_text(json.dumps(d))
+    R1.w("m.py","def f():\n    return 9\n");assert "failed" in R1.stop()
+def test_csharp_helper_not_test(tmp_path):
+    a="public class T {\n  public void Prepare() {}\n  [Fact]\n  public void Adds() {}\n}\n";x=R(tmp_path,cmd=False);x.u("A.Tests/T.cs",a);commit(x);x.w("A.Tests/T.cs",a.replace("  public void Prepare() {}\n",""));assert x.stop()==""
+def test_upgrade_old_config(tmp_path):
+    p=tmp_path/"m";h=tmp_path/"h";h.mkdir();(p/".github/eco").mkdir(parents=True);git(tmp_path,"init","-q",str(p));(p/".github/eco/config.json").write_text('{"test_command":"exit 0","protected_paths":[".env","mine/"]}')
+    o=inst(p,h);c=inst_config(p);assert o.returncode==0 and c["protected_paths"][:2]==[".env","mine/"] and "*.pfx" in c["protected_paths"] and c["test_command"]=="exit 0" and "vider test_command" in o.stdout
+    c["protected_paths"]=[".env"];(p/".github/eco/config.json").write_text(json.dumps(c));inst(p,h);assert inst_config(p)["protected_paths"]==[".env"]
+def test_node_detection(tmp_path):
+    import importlib.util;sp=importlib.util.spec_from_file_location("inst",I);m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m)
+    git(tmp_path,"init","-q",".") if False else subprocess.run(["git","init","-q",str(tmp_path)]);w=lambda n,t:((tmp_path/n).parent.mkdir(parents=True,exist_ok=True),(tmp_path/n).write_text(t))
+    w("packages/ui/package.json",'{"scripts":{"test":"a"}}');w("fixtures/package.json","{ // no\n}");assert [g_["paths"] for g_ in m.node_groups(tmp_path,m.tracked(tmp_path))]==[["packages/ui"]]

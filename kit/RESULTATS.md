@@ -120,3 +120,5 @@ Un agent externe a audité cette version : 1 défaut bloquant (du texte pouvait 
 - Haiku a très bien réussi ces demandes sans aide : **c'est le choix du modèle qui économise**.
 
 **Index de la documentation : essayé, retiré.** Près de 900 documents, 10 questions, 2 essais avec et 2 sans : 10 bonnes réponses sur 10 à chaque fois, environ 100 000 tokens dans les deux cas.
+
+**Audit externe de la v4** : 3 défauts bloquants (commandes Azure dangereuses ou affichant un secret qui passaient, parties non testées sans le dire), 9 importants, 3 mineurs. Tous corrigés, avec des tests. La version corrigée n'a pas été réauditée. La liste des commandes Azure est large, pas complète : les droits du compte restent la vraie protection.

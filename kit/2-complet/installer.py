@@ -7,6 +7,7 @@
 Aucun fichier modifie par vous n'est ecrase : la version du kit est posee a cote, en *.eco-new.
 """
 import hashlib
+import itertools
 import json
 import posixpath
 import re
@@ -49,7 +50,7 @@ def tracked(project):
     """Project files as posix paths, without build output or installed packages."""
     done = subprocess.run(["git", "-C", str(project), "-c", "core.quotepath=off", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                           capture_output=True)
-    skip = {"node_modules", "bin", "obj", ".venv", "venv", "site-packages", "dist", "packages", ".git", ".github"}
+    skip = {"node_modules", "bin", "obj", ".venv", "venv", "site-packages", "dist", ".git", ".github"}
     names = done.stdout.decode("utf-8", "replace").split("\0")
     return [n for n in names if n and not skip & set(n.split("/")[:-1]) and (project / n).is_file()]
 
@@ -100,29 +101,35 @@ def python_groups(project, files):
 def node_groups(project, files):
     for name in files:
         if name.rpartition("/")[2] == "package.json":
-            scripts = read_json(project / name, {}).get("scripts")
+            try:
+                scripts = json.loads((project / name).read_text(encoding="utf-8-sig"))["scripts"]
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
             if isinstance(scripts, dict) and scripts.get("test") and "no test specified" not in scripts["test"]:
                 root = folder_of(name)
                 yield {"paths": [root], "command": f'npm --prefix "{root}" test --silent' if root else "npm test --silent"}
 
 
 def find_tests(project):
-    """Return (general command, groups by folder, note). A command is kept only if it passes right now."""
+    """Return (general command, working groups, groups to fix by hand, note). A command is kept only if it passes right now."""
     files = tracked(project)
-    groups = [*dotnet_groups(project, files), *python_groups(project, files), *node_groups(project, files)]
-    kept, refused = [], []
-    for group in groups[:15]:
+    kinds = [list(k(project, files)) for k in (python_groups, node_groups, dotnet_groups)]
+    groups = [g for row in itertools.zip_longest(*kinds) for g in row if g]  # one of each language in turn
+    kept, refused, end = [], [], time.time() + 1200
+    for group in groups:
         command = group["command"]
+        if time.time() > end:
+            refused.append(group)
+            continue
         print(f"Essai de : {command}", flush=True)
         begin = time.time()
         code = execute(command, project, 270)[0]
         print(f"    {'reussi' if code == 0 else 'trop long' if code is None else 'ECHOUE, non retenu'} en {time.time() - begin:.0f} s")
         (kept if code == 0 else refused).append(group)
-    note = f"{len(kept)} retenue(s)" + (f", {len(refused)} a regler a la main" if refused else "") + \
-        (f", {len(groups) - 15} non essayee(s)" if len(groups) > 15 else "") if groups else "aucun test trouve"
-    if len(kept) == 1 and kept[0]["paths"] == [""]:
-        return kept[0]["command"], [], "les tests passent"
-    return "", kept, note
+    note = f"{len(kept)} retenue(s)" + (f", {len(refused)} a regler a la main" if refused else "") if groups else "aucun test trouve"
+    if len(kept) == 1 and kept[0]["paths"] == [""] and not refused:
+        return kept[0]["command"], [], [], "les tests passent"
+    return "", kept, refused, note
 
 
 def check(project):
@@ -207,11 +214,18 @@ def main():
             writes.append((aside, data, "A COMPARER"))
     merged = {**read_json(HERE / CONFIG, {}), **config}
     note = "deja configuree"
+    if config and "tests" not in config:  # settings from a version before 4: add the new protections, keep the rest
+        fresh = read_json(HERE / CONFIG, {})
+        for key in ("protected_paths", "review_words"):
+            if isinstance(config.get(key), list):
+                merged[key] = config[key] + [x for x in fresh[key] if x not in config[key]]
+        if config.get("test_command"):
+            note += " ; pour des tests par partie, vider test_command dans config.json et relancer"
     if not merged.get("test_command") and not merged.get("tests"):
         if dry:
             note = "sera cherchee a l'installation"
         else:
-            merged["test_command"], merged["tests"], note = find_tests(project)
+            merged["test_command"], merged["tests"], merged["tests_to_fix"], note = find_tests(project)
     if merged != config:
         writes.append((project / CONFIG, (json.dumps(merged, indent=2, ensure_ascii=False) + "\n").encode(), "configure"))
 
@@ -229,6 +243,8 @@ def main():
     print(f"\nTests automatiques : {merged['test_command'] or ('par dossier' if merged['tests'] else 'DESACTIVES')} ({note})")
     for group in merged["tests"]:
         print(f"  {', '.join(group['paths']) or '(racine)'} -> {group['command']}")
+    for group in merged.get("tests_to_fix") or []:
+        print(f"  A REGLER {', '.join(group['paths']) or '(racine)'} : {group['command']} ne passe pas. L'agent le signalera.")
     if not merged["test_command"] and not merged["tests"]:
         print(f"  A remplir a la main dans {CONFIG.as_posix()} (test_command ou tests).")
     if compare:

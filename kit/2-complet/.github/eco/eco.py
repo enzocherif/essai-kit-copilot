@@ -51,7 +51,7 @@ def record(event, *kinds):
 LABELS = {
     "changed": "Changements termines par l'agent", "blocked": "Commandes ou fichiers bloques", "secret": "Secrets reperes",
     "conflict": "Marqueurs de conflit", "tests_removed": "Tests supprimes", "test_skipped": "Tests desactives",
-    "package": "Nouveaux paquets a verifier", "shortened": "Sorties de commandes raccourcies", "tests_failed": "Suite de tests en echec", "tests_not_run": "Suite impossible a lancer",
+    "package": "Nouveaux paquets a verifier", "shortened": "Sorties de commandes raccourcies", "tests_failed": "Suite de tests en echec", "tests_not_run": "Suite impossible a lancer, ou partie sans test", "config": "Reglages illisibles",
     "review_sensitive": "Relectures : fichier sensible", "review_size": "Relectures : gros changement",
     "review_sample": "Relectures : tirage au hasard", "verdict_pass": "Verdict : accepte", "verdict_fail": "Verdict : refuse",
     "verdict_unknown": "Verdict : incertain ou illisible"}
@@ -90,6 +90,7 @@ BROAD = re.compile(r"^(?:|\.|(?:\.\./?)+|~|\$\{?home\}?|\$env:userprofile|%userp
 def split_commands(text):
     """Split a shell line into (tokens, piped_from_previous), respecting quotes."""
     text = re.sub(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?^\s*\2\s*$", r"\3", text, flags=re.S | re.M)
+    text = re.sub(r"`\r?\n", " ", text)  # PowerShell line continuation
     text = re.sub(r"@(['\"])\r?\n.*?^\1@", "''", text, flags=re.S | re.M)  # PowerShell here-strings
     commands, tokens, word, quote, piped, started = [], [], "", "", False, False
 
@@ -224,24 +225,56 @@ def check_git(args):
     return None
 
 
+AZ_LOCAL = {"bicep", "login", "logout", "account", "config", "extension", "version", "find", "upgrade", "repos", "boards", "feedback"}
+AZ_READ = re.compile(r"(?:list|show|get|check)(?:-.*)?|what-if.*|validate|tail|exists|query|wait|download|browse")
+AZ_SECRET = re.compile(r"\b(?:secret (?:show|download|list-versions)|keys? (?:list|show)|list-?keys|admin-key show|query-key list|get-access-token"
+                       r"|show-connection-string|list-connection-strings?|connection-string (?:list|show)|appsettings list|settings list"
+                       r"|list-publishing-\w+|credentials? (?:show|list)|create-for-rbac|generate-sas)\b")
+VALUED = {"-n", "--namespace", "--context", "--kube-context", "--kubeconfig", "--cluster", "-e", "--environment", "-c", "--cwd", "--user", "-s"}
+
+
 def check_cloud(name, args):
     """Commands that change what runs in the cloud, or print a secret. They stay in the user's hands."""
-    words = [a.lower() for a in args if not a.startswith("-")]
-    has = lambda *wanted: all(w in words for w in wanted)
+    low = [a.lower() for a in args]
+    if {"--help", "-h"} & set(low) or any(a.startswith("--dry-run") for a in low):
+        return None
+    changes, secret = "changing what runs in the cloud", "this prints a secret in the conversation"
     if name == "az":
-        if words[:1] and words[-1:] and {"delete", "purge"} & set(words[:5]):
-            return "deleting an Azure resource"
-        if has("keyvault", "secret", "show") or has("get-access-token") or has("keys", "list") or has("show-connection-string") \
-                or has("list-connection-strings") or has("connection-string", "show"):
-            return "this prints a secret in the conversation"
-        if has("deployment", "create") or has("webapp", "up") or has("webapp", "deploy") or has("deployment", "source") \
-                or has("containerapp", "up") or has("appsettings", "set") or has("connection-string", "set") or has("rest"):
-            return "changing what runs in Azure"
-    elif name == "azd" and {"up", "deploy", "provision", "down"} & set(words[:1]) or name == "func" and has("publish") \
-            or name in {"terraform", "tofu"} and {"apply", "destroy", "import"} & set(words[:1]) \
-            or name in {"kubectl", "helm"} and {"delete", "apply", "uninstall", "upgrade", "install", "scale"} & set(words[:2]):
-        return "changing what runs in the cloud"
-    elif name == "dotnet" and (has("ef", "database", "drop") or has("nuget", "push")):
+        words = []
+        for a in low:
+            if a.startswith("-"):
+                break
+            words.append(a)
+        if AZ_SECRET.search(" ".join(words)):
+            return secret
+        if not words or words[0] in AZ_LOCAL and "delete" not in words:
+            return None
+        if words[0] == "rest":
+            method = next((low[i + 1] for i, a in enumerate(low[:-1]) if a in {"--method", "-m"}), "get")
+            return None if method == "get" else changes
+        return None if AZ_READ.fullmatch(words[-1]) else changes
+    words, skip = [], False
+    for a in low:
+        if skip or a.startswith("-"):
+            skip = not skip and a in VALUED
+            continue
+        words.append(a)
+    first, second = (words + ["", ""])[:2]
+    if name == "azd":
+        return changes if first in {"up", "deploy", "provision", "down"} else secret if first == "env" and second.startswith("get-value") else None
+    if name == "func":
+        return changes if "publish" in words else None
+    if name in {"terraform", "tofu"}:
+        return changes if first in {"apply", "destroy", "import", "taint"} or first == "state" and second in {"rm", "mv", "push"} \
+            or first == "workspace" and second == "delete" else None
+    if name == "kubectl":
+        if first in {"get", "describe"} and re.match(r"secrets?(?:/|$)", second) and any(a.startswith(("-o", "--output")) for a in low):
+            return secret
+        return changes if first in {"delete", "apply", "create", "replace", "patch", "scale", "edit", "drain", "cordon", "set", "autoscale"} \
+            or first == "rollout" and second in {"restart", "undo"} else None
+    if name == "helm":
+        return changes if first in {"uninstall", "upgrade", "install", "rollback", "delete"} else None
+    if name == "dotnet" and (words[:3] == ["ef", "database", "drop"] or words[:2] == ["nuget", "push"]):
         return "deleting a database or publishing a package"
     return None
 
@@ -345,12 +378,19 @@ def guard(event):
 
 # ---------------------------------------------------------------- project state
 
+DEFAULT_PROTECTED = [".env", ".github/eco/", ".github/hooks/", ".github/agents/", "local.settings.json", "*.pfx", "*.tfstate"]
+
+
 def load_config():
+    """Settings. A broken file gives safe defaults and says so under "broken"."""
     try:
-        return json.loads((HERE / "config.json").read_text(encoding="utf-8-sig"))
+        config = json.loads((HERE / "config.json").read_text(encoding="utf-8-sig"))
+        if isinstance(config, dict):
+            return config
+        raise ValueError("an object is expected")
     except (OSError, ValueError) as exc:
         print(f"eco: config.json ignored ({exc})", file=sys.stderr)
-        return {"protected_paths": [".env", ".github/eco/", ".github/hooks/"]}
+        return {"protected_paths": DEFAULT_PROTECTED, "broken": str(exc)}
 
 
 def git(root, *args):
@@ -393,7 +433,7 @@ def test_setup(root):
         except (ValueError, KeyError, TypeError):
             pass
     config = load_config()
-    return [config.get("test_command") or "", scripts, config.get("tests") or []]
+    return [str(config.get("test_command") or ""), scripts, config.get("tests") or [], config.get("tests_to_fix") or []]
 
 
 def collect(root, base, only):
@@ -662,7 +702,9 @@ SECRET = re.compile(
     r"\b[A-Za-z0-9_~.-]{3}\dQ~[A-Za-z0-9_~.-]{31,34}|\bSharedAccessKey=[A-Za-z0-9+/=]{30,}|[?&]sig=[A-Za-z0-9%]{40,}|"
     r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36,}\b"
     r"|\bgithub_pat_\w{40,}\b|\bsk-[A-Za-z0-9_-]{32,}\b|\bxox[bpars]-[A-Za-z0-9-]{20,}|\bAccountKey=[A-Za-z0-9+/=]{40,}")
-CONNECTION = re.compile(r"^(?=.*\b(?:server|data source|host)=).*\b(?:password|pwd)=(?![{$<*%]|your|example|change|postgres|password)[^;\"'\s]{8,}", re.I)
+FAKE = r"(?![{$<*%#(]|__|(?:your\w*|example\w*|change\w*|postgres|password|secret|admin|root|test\w*|x+|\.+)(?:[;\"'\s@]|$))"
+CONNECTION = re.compile(r"^(?=.*\b(?:server|data source|host)\s*=).*\b(?:password|pwd)\s*=\s*[\"']?" + FAKE + r"[^;\"'\s]{8,}"
+                        r"|\b(?:postgres(?:ql)?|mysql|mariadb|mssql|mongodb|rediss?|amqps?)(?:\+\w+)?://[^\s:/@]*:" + FAKE + r"[^\s:/@]{6,}@(?!localhost|127\.)", re.I)
 SKIP = re.compile(r"@(?:pytest\.mark\.)?(?:skip|xfail)\b|pytest\.skip\(|\b(?:it|test|describe)\.(?:skip|only)\("
                   r"|@Disabled\b|@Ignore\b|\bSkip\s*=\s*\"|\[Ignore\b|Assert\.(?:Inconclusive|Ignore)\(")
 TEST_DEF = re.compile(r"^\s*(?:async\s+)?def (test_\w+)|\b(?:it|test)\(\s*['\"`](.+?)['\"`]"
@@ -715,7 +757,16 @@ def static_problems(changes, before):
             problems.append(("conflict", f"{path} still has merge conflict markers."))
     # Files the user had already changed before the session are not the agent's to answer for.
     tests = {p: c for p, c in changes.items() if TEST_FILE.search(p) and p not in before}
-    names = lambda side: {m.group(1) or m.group(2) or m.group(3) for c in tests.values() for m in map(TEST_DEF.search, c[side]) if m}
+
+    def names(side):
+        found = set()
+        for change in tests.values():
+            for i, line in enumerate(change[side]):
+                m = TEST_DEF.search(line)
+                if m and (not m.group(3) or any(re.search(r"\[(?:\w+\.)*(?:Fact|Theory|Test\w*|DataTestMethod)\b", x) for x in change[side][max(0, i - 4):i + 1])):
+                    found.add(m.group(1) or m.group(2) or m.group(3))
+        return found
+
     lost = names(1) - names(0)
     if lost and len(names(0) - names(1)) < len(lost):
         problems.append(("tests_removed", "These tests are gone: " + ", ".join(sorted(lost)[:5])
@@ -743,35 +794,55 @@ def execute(command, root, limit):
         return code, output.read().decode("utf-8", "replace").strip()
 
 
+def groups_of(value):
+    """[(folders, command)] from the settings, whatever way the folders were typed."""
+    for group in value if isinstance(value, list) else []:
+        if isinstance(group, dict):
+            paths = group.get("paths") or []
+            paths = [paths] if isinstance(paths, str) else paths if isinstance(paths, list) else []
+            clean = [re.sub(r"^(?:\./)+|/\*+$", "", re.sub(r"[\\/]+", "/", str(p).strip())).strip("/").lower() for p in paths]
+            yield ["" if p in {"", ".", "*", "**"} else p + "/" for p in clean], str(group.get("command") or "")
+
+
 def chosen_tests(setup, files):
-    """Commands of the sub-projects touched by `files`, then the general command for the files nobody covers."""
-    general, _, groups = setup
+    """(commands to run for these files, code files that no working test covers)."""
+    general, groups, broken = setup[0], list(groups_of(setup[2])), list(groups_of(setup[3]))
+    inside = lambda paths: {f for f in files if any(f.lower().startswith(p) for p in paths)}
     commands, covered = [], set()
-    for group in groups if isinstance(groups, list) else []:
-        paths = [str(p).strip("/") + "/" if str(p).strip("/.") else "" for p in group.get("paths", [])]
-        hit = {f for f in files if any(f.lower().startswith(p.lower()) for p in paths)}
-        if hit and group.get("command"):
-            commands.append(group["command"])
-            covered |= hit
-    if general and (not groups or set(files) - covered):
+    for paths, command in groups:
+        if command and inside(paths):
+            commands.append(command)
+            covered |= inside(paths)
+    rest = set(files) - covered
+    if general and (rest or not groups):
         commands.append(general)
-    return list(dict.fromkeys(commands))
+        rest = set()
+    for paths, _ in broken:
+        rest |= inside(paths) if any(paths) else set()
+    return list(dict.fromkeys(commands)), sorted(f for f in rest if Path(f).suffix.lower() in CODE) if groups or broken else []
 
 
 def run_tests(root, config, state, files):
     """Return (kind, message for the agent), or None when the tests pass or none are configured."""
     now, known = test_setup(root), state["setup"]
+    if not isinstance(known, list) or len(known) != len(now):
+        known = state["setup"] = now  # the kit was updated during the session
     if not known[0] and not known[2]:
-        known[0], known[2] = now[0], now[2]  # filled in after the session started
-    commands = chosen_tests(known, files)
+        known[0], known[2], known[3] = now[0], now[2], now[3]  # filled in after the session started
+    commands, uncovered = chosen_tests(known, files)
+    problems, kind = [], "tests_not_run"
+    if uncovered and not state.get("told_uncovered"):
+        state["told_uncovered"] = True
+        problems.append(f"No working test covers {', '.join(uncovered[:5])}. Check it another way if you can, and say in your report that "
+                        "no automatic test ran for it.")
     if not commands:
-        return None
+        return (kind, problems[0]) if problems else None
     if now != known:
         state["setup"] = now
         return "tests_not_run", ("The test command was changed during this session, so the automatic run was skipped this time. "
                                  "Tell the user about that change.")
     limit = min(int(config.get("test_timeout_seconds", 240)), 270)
-    end, problems, kind = time.time() + limit, [], "tests_not_run"
+    end = time.time() + limit
     for command in commands:
         left = int(end - time.time())
         code, text = execute(command, root, left) if left >= 1 else (None, "")
@@ -849,6 +920,9 @@ def stop(event):
     reason = None
     if state.get("checked") != mark:
         problems = static_problems(changes, before)
+        if config.get("broken"):
+            problems.append(("config", f"The settings file .github/eco/config.json cannot be read ({config['broken']}), so NO test ran. Tell the user. "
+                             "In JSON, write folders with / and never with a single backslash."))
         packages = new_packages(root, state["base"], [p for p in mine if p not in before])
         if set(packages) - set(state.get("packages", [])):
             state["packages"] = packages
@@ -856,7 +930,10 @@ def stop(event):
                             "attackers publish them. Check on the official registry that each one exists, is the well-known package "
                             "you meant, and is really needed. Then tell the user which ones you added and why."))
         if any(Path(p).suffix.lower() in CODE for p in mine):
-            failure = run_tests(root, config, state, mine)
+            try:
+                failure = run_tests(root, config, state, mine)
+            except Exception as exc:  # keep the other findings
+                failure = "tests_not_run", f"The automatic tests could not start ({type(exc).__name__}: {exc}). Tell the user to check .github/eco/config.json."
             if failure:
                 problems.append(failure)
         state["checked"] = mark

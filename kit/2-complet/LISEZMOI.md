@@ -43,6 +43,7 @@ Si un agent affiche un modèle inconnu, corriger sa ligne `model:` avec l'autoco
   ]
   ```
 
+- `tests_to_fix` : tests trouvés mais en échec à l'installation. L'agent signale que ces parties ne sont pas testées. Une fois réparés, déplacer la ligne dans `tests`.
 - `test_command` : commande générale, pour les fichiers qu'aucune partie ne couvre. Peut rester vide.
 - `test_timeout_seconds` : temps total, 270 s au plus. Au-delà, réduire avec un filtre (`--filter`, `-k`).
 - `block_cloud_changes` : l'agent ne peut pas déployer, modifier ou supprimer dans Azure, ni afficher un secret (`az`, `azd`, `func`, `terraform`, `kubectl`). Il donne la commande, vous la lancez. Consulter reste permis.
