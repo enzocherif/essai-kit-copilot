@@ -1,0 +1,442 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 41e7039..e36a0db 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,6 +1,10 @@
+ # Changelog
+ 
+ ## Unreleased
++- Long-hire discount: 10 % from 7 hire days, 20 % from 28, on the hire line only, on quotes, invoices and statements.
++- One calculation for quotes, invoices and statements, rounded to the currency's decimals: same amount everywhere.
++- Statement shows the stored lines and total of an invoiced hire.
++- Invoice and closing report exports write amounts with the decimals of their currency (no decimals for CLP).
+ 
+ ## 1.6.0
+ - Customer statement by month.
+diff --git a/docs/exports.md b/docs/exports.md
+index 08ea8ad..56b7484 100644
+--- a/docs/exports.md
++++ b/docs/exports.md
+@@ -4,6 +4,7 @@ CSV files are read by programs and by spreadsheets in all our countries, so ever
+ downloads it, whatever the language of the browser:
+ 
+ - comma between the fields, dot in decimal numbers, no thousands separator;
++- amounts have the decimals of their currency: `120.00` for USD, `4760` for CLP;
+ - dates as `yyyy-MM-dd`, dates with a time as `yyyy-MM-dd HH:mm`;
+ - a field holding a comma, a double quote or a line break is put between double quotes, and its double quotes are
+   doubled;
+diff --git a/docs/pricing.md b/docs/pricing.md
+index 4ac1ad7..3cb07b2 100644
+--- a/docs/pricing.md
++++ b/docs/pricing.md
+@@ -5,18 +5,22 @@ An amount is made of lines, in this order:
+ | Line | Amount |
+ | --- | --- |
+ | `Hire` | daily rate x units x hire days |
++| `Long-hire discount` | negative: 10 % of the `Hire` line from 7 hire days, 20 % from 28 hire days; no line below 7 days |
+ | `Damage waiver` | 8 % of the `Hire` line, when the customer takes it |
+ | `Late return` | daily rate x units x late days x 1.25, when there are late days |
+ 
+ - Hire days include the first and the last day: Monday to Wednesday is 3 days.
++- Late days do not count towards the 7 or 28 days of the discount.
++- The discount is on the `Hire` line only. It does not reduce the damage waiver or the late return.
+ - The waiver is always charged on the full `Hire` line. The insurer does not take part in our commercial gestures.
+ - Each line is rounded, then **net** is the sum of the lines, **tax** is net x the tax rate of the pick-up depot,
+   rounded, and **total** is net + tax.
+ - Rounding is to the smallest unit of the currency (2 decimals for USD and EUR, none for CLP), halves away from zero.
++- Quotes, invoices and the statement all use the same calculation (`HirePricing`), so one hire gives one amount everywhere.
+ 
+ An issued invoice is never recalculated: wherever it appears, the stored amounts are shown.
+ 
+-The monthly statement lists the hires which start in the month. An invoiced hire shows the total of its invoice, any
+-other the total its invoice would have if it were issued now (`estimated`).
++The monthly statement lists the hires which start in the month. An invoiced hire shows the lines and total of its invoice,
++any other the lines and total its invoice would have if it were issued now (`estimated`).
+ 
+ The deposit is two days of hire, without tax or waiver.
+diff --git a/src/Quillfern.Domain/Money/Money.cs b/src/Quillfern.Domain/Money/Money.cs
+index dca4f6b..7b8d81e 100644
+--- a/src/Quillfern.Domain/Money/Money.cs
++++ b/src/Quillfern.Domain/Money/Money.cs
+@@ -12,4 +12,8 @@ public static class MoneyRules
+ 
+     public static decimal Round(decimal amount, string currency) =>
+         Math.Round(amount, Decimals(currency), MidpointRounding.AwayFromZero);
++
++    /// <summary>An amount with exactly the decimals of its currency: <c>4760</c> for CLP, <c>120.00</c> for USD.</summary>
++    public static string Format(decimal amount, string currency) =>
++        Round(amount, currency).ToString("F" + Decimals(currency), System.Globalization.CultureInfo.InvariantCulture);
+ }
+diff --git a/src/Quillfern.Services/Billing/BillingDtos.cs b/src/Quillfern.Services/Billing/BillingDtos.cs
+index 42ef183..c85e1e8 100644
+--- a/src/Quillfern.Services/Billing/BillingDtos.cs
++++ b/src/Quillfern.Services/Billing/BillingDtos.cs
+@@ -12,6 +12,7 @@ public sealed record InvoiceDto(
+     IReadOnlyList<PriceLineDto> Lines, decimal Net, decimal Tax, decimal Total);
+ 
+ public sealed record StatementEntryDto(
+-    string RentalNumber, string Equipment, int Days, string Currency, bool Estimated, decimal Total);
++    string RentalNumber, string Equipment, int Days, string Currency, bool Estimated,
++    IReadOnlyList<PriceLineDto> Lines, decimal Total);
+ 
+ public sealed record StatementDto(int CustomerId, string Month, IReadOnlyList<StatementEntryDto> Entries);
+diff --git a/src/Quillfern.Services/Billing/HirePricing.cs b/src/Quillfern.Services/Billing/HirePricing.cs
+new file mode 100644
+index 0000000..debe6d9
+--- /dev/null
++++ b/src/Quillfern.Services/Billing/HirePricing.cs
+@@ -0,0 +1,54 @@
++using Quillfern.Domain.Money;
++
++namespace Quillfern.Services.Billing;
++
++public sealed record PriceBreakdown(IReadOnlyList<PriceLineDto> Lines, decimal Net, decimal Tax, decimal Total);
++
++/// <summary>
++/// The one calculation of what a hire costs. Quotes, invoices and statements all use it, see docs/pricing.md.
++/// </summary>
++public static class HirePricing
++{
++    private const string DiscountLine = "Long-hire discount";
++
++    public static PriceBreakdown Calculate(
++        string currency, decimal dailyRate, int quantity, int hireDays, int lateDays, bool damageWaiver, decimal taxRate)
++    {
++        var hire = MoneyRules.Round(dailyRate * quantity * hireDays, currency);
++        var lines = new List<PriceLineDto> { new("Hire", hire) };
++        var net = hire;
++
++        // The discount is on the hire only: the waiver and late days are not reduced by it.
++        var discount = MoneyRules.Round(hire * LongHireDiscountRate(hireDays), currency);
++        if (discount > 0)
++        {
++            lines.Add(new PriceLineDto(DiscountLine, -discount));
++            net -= discount;
++        }
++
++        if (damageWaiver)
++        {
++            var waiver = MoneyRules.Round(hire * 0.08m, currency);
++            lines.Add(new PriceLineDto("Damage waiver", waiver));
++            net += waiver;
++        }
++
++        if (lateDays > 0)
++        {
++            var late = MoneyRules.Round(dailyRate * quantity * lateDays * 1.25m, currency);
++            lines.Add(new PriceLineDto("Late return", late));
++            net += late;
++        }
++
++        var tax = MoneyRules.Round(net * taxRate, currency);
++        return new PriceBreakdown(lines, net, tax, net + tax);
++    }
++
++    /// <summary>10 % from 7 hire days, 20 % from 28 hire days, none before. Late days do not count.</summary>
++    public static decimal LongHireDiscountRate(int hireDays) => hireDays switch
++    {
++        >= 28 => 0.20m,
++        >= 7 => 0.10m,
++        _ => 0m
++    };
++}
+diff --git a/src/Quillfern.Services/Billing/InvoiceService.cs b/src/Quillfern.Services/Billing/InvoiceService.cs
+index eb2ba08..f59b24a 100644
+--- a/src/Quillfern.Services/Billing/InvoiceService.cs
++++ b/src/Quillfern.Services/Billing/InvoiceService.cs
+@@ -34,23 +34,17 @@ public sealed class InvoiceService(QuillfernDbContext db, IAuditLog audit, TimeP
+             throw new ConflictException($"Rental {rental.Number} is already invoiced.");
+         }
+ 
+-        var lines = new List<InvoiceLine>();
+-        var hire = Math.Round(rental.DailyRate * rental.Quantity * HirePeriod.Days(rental.StartDate, rental.EndDate), 2);
+-        lines.Add(new InvoiceLine { Position = 1, Description = "Hire", Amount = hire });
+-        if (rental.DamageWaiver)
+-        {
+-            lines.Add(new InvoiceLine { Position = 2, Description = "Damage waiver", Amount = Math.Round(hire * 0.08m, 2) });
+-        }
+-
+-        var lateDays = HirePeriod.LateDays(rental);
+-        if (lateDays > 0)
+-        {
+-            var late = Math.Round(rental.DailyRate * rental.Quantity * lateDays * 1.25m, 2);
+-            lines.Add(new InvoiceLine { Position = 3, Description = "Late return", Amount = late });
+-        }
++        var price = HirePricing.Calculate(
++            rental.Currency, rental.DailyRate, rental.Quantity,
++            HirePeriod.Days(rental.StartDate, rental.EndDate), HirePeriod.LateDays(rental),
++            rental.DamageWaiver, rental.PickupDepot.TaxRate);
++        var lines = price.Lines
++            .Select((line, index) => new InvoiceLine
++            {
++                Position = index + 1, Description = line.Description, Amount = line.Amount
++            })
++            .ToList();
+ 
+-        var net = lines.Sum(l => l.Amount);
+-        var tax = Math.Round(net * rental.PickupDepot.TaxRate, 2);
+         var now = time.GetUtcNow().UtcDateTime;
+         var invoice = new Invoice
+         {
+@@ -58,9 +52,9 @@ public sealed class InvoiceService(QuillfernDbContext db, IAuditLog audit, TimeP
+             Rental = rental,
+             IssuedAtUtc = now,
+             Currency = rental.Currency,
+-            Net = net,
+-            Tax = tax,
+-            Total = net + tax,
++            Net = price.Net,
++            Tax = price.Tax,
++            Total = price.Total,
+             Lines = lines
+         };
+         db.Invoices.Add(invoice);
+diff --git a/src/Quillfern.Services/Billing/QuoteService.cs b/src/Quillfern.Services/Billing/QuoteService.cs
+index 58f040a..b80cecb 100644
+--- a/src/Quillfern.Services/Billing/QuoteService.cs
++++ b/src/Quillfern.Services/Billing/QuoteService.cs
+@@ -24,19 +24,8 @@ public sealed class QuoteService(QuillfernDbContext db) : IQuoteService
+             ?? throw new NotFoundException("Equipment", request.EquipmentId);
+ 
+         var days = HirePeriod.Days(request.StartDate, request.EndDate);
+-        var hire = equipment.DailyRate * request.Quantity * days;
+-        var lines = new List<PriceLineDto> { new("Hire", Math.Round(hire, 2)) };
+-        var net = hire;
+-        if (request.DamageWaiver)
+-        {
+-            var waiver = hire * 0.08m;
+-            net += waiver;
+-            lines.Add(new PriceLineDto("Damage waiver", Math.Round(waiver, 2)));
+-        }
+-
+-        var tax = net * equipment.Depot.TaxRate;
+-        return new QuoteDto(
+-            equipment.Depot.Currency, days, lines,
+-            Math.Round(net, 2), Math.Round(tax, 2), Math.Round(net + tax, 2));
++        var price = HirePricing.Calculate(
++            equipment.Depot.Currency, equipment.DailyRate, request.Quantity, days, 0, request.DamageWaiver, equipment.Depot.TaxRate);
++        return new QuoteDto(equipment.Depot.Currency, days, price.Lines, price.Net, price.Tax, price.Total);
+     }
+ }
+diff --git a/src/Quillfern.Services/Billing/StatementService.cs b/src/Quillfern.Services/Billing/StatementService.cs
+index 79f6807..4074a2d 100644
+--- a/src/Quillfern.Services/Billing/StatementService.cs
++++ b/src/Quillfern.Services/Billing/StatementService.cs
+@@ -36,29 +36,31 @@ public sealed class StatementService(QuillfernDbContext db) : IStatementService
+             .OrderBy(r => r.StartDate).ThenBy(r => r.Id)
+             .ToListAsync(cancellationToken);
+         var ids = rentals.Select(r => r.Id).ToList();
+-        var invoiced = await db.Invoices
++        var invoices = await db.Invoices.AsNoTracking()
++            .Include(i => i.Lines)
+             .Where(i => ids.Contains(i.RentalId))
+-            .Select(i => i.RentalId)
+             .ToListAsync(cancellationToken);
++        var invoiceByRental = invoices.ToDictionary(i => i.RentalId);
+ 
+-        var entries = rentals
+-            .Select(r => new StatementEntryDto(
+-                r.Number, r.Equipment.Name, HirePeriod.Days(r.StartDate, r.EndDate), r.Currency,
+-                !invoiced.Contains(r.Id), Total(r)))
+-            .ToList();
+-        return new StatementDto(customerId, month, entries);
+-    }
+-
+-    private static decimal Total(Rental rental)
+-    {
+-        var perDay = (double)rental.DailyRate * rental.Quantity;
+-        var net = perDay * HirePeriod.Days(rental.StartDate, rental.EndDate);
+-        if (rental.DamageWaiver)
++        var entries = new List<StatementEntryDto>();
++        foreach (var r in rentals)
+         {
+-            net *= 1.08;
++            var days = HirePeriod.Days(r.StartDate, r.EndDate);
++            if (invoiceByRental.TryGetValue(r.Id, out var invoice))
++            {
++                // An issued invoice is never recalculated: its stored amounts are shown.
++                var stored = invoice.Lines.OrderBy(l => l.Position)
++                    .Select(l => new PriceLineDto(l.Description, l.Amount)).ToList();
++                entries.Add(new StatementEntryDto(r.Number, r.Equipment.Name, days, r.Currency, false, stored, invoice.Total));
++            }
++            else
++            {
++                var price = HirePricing.Calculate(
++                    r.Currency, r.DailyRate, r.Quantity, days, HirePeriod.LateDays(r), r.DamageWaiver, r.PickupDepot.TaxRate);
++                entries.Add(new StatementEntryDto(r.Number, r.Equipment.Name, days, r.Currency, true, price.Lines, price.Total));
++            }
+         }
+ 
+-        net += perDay * HirePeriod.LateDays(rental) * 1.25;
+-        return (decimal)Math.Round(net * (1 + (double)rental.PickupDepot.TaxRate), 2);
++        return new StatementDto(customerId, month, entries);
+     }
+ }
+diff --git a/src/Quillfern.Services/Exports/ClosingReportService.cs b/src/Quillfern.Services/Exports/ClosingReportService.cs
+index 8fd356a..433b7b8 100644
+--- a/src/Quillfern.Services/Exports/ClosingReportService.cs
++++ b/src/Quillfern.Services/Exports/ClosingReportService.cs
+@@ -1,5 +1,6 @@
+ using Microsoft.EntityFrameworkCore;
+ using Quillfern.Domain.Exceptions;
++using Quillfern.Domain.Money;
+ using Quillfern.Domain.Staff;
+ using Quillfern.Domain.Time;
+ using Quillfern.Services.Data;
+@@ -7,7 +8,8 @@ using Quillfern.Services.Data;
+ namespace Quillfern.Services.Exports;
+ 
+ public sealed record ClosingReportLineDto(
+-    string RentalNumber, string Customer, string Equipment, int Quantity, DateTime ReturnedAt, int DaysLate, decimal DepositReleased);
++    string RentalNumber, string Customer, string Equipment, int Quantity, DateTime ReturnedAt, int DaysLate,
++    decimal DepositReleased, string Currency);
+ 
+ public sealed record ClosingReportDto(string Depot, DateOnly Date, IReadOnlyList<ClosingReportLineDto> Returns);
+ 
+@@ -42,7 +44,7 @@ public sealed class ClosingReportService(QuillfernDbContext db) : IClosingReport
+         var lines = rentals
+             .Select(r => new ClosingReportLineDto(
+                 r.Number, r.Customer.Name, r.Equipment.Name, r.Quantity,
+-                r.ReturnedAtUtc!.Value, HirePeriod.LateDays(r), r.DepositAmount))
++                r.ReturnedAtUtc!.Value, HirePeriod.LateDays(r), r.DepositAmount, r.Currency))
+             .ToList();
+         return new ClosingReportDto(depot.Code, date, lines);
+     }
+@@ -53,7 +55,8 @@ public sealed class ClosingReportService(QuillfernDbContext db) : IClosingReport
+         var csv = new CsvBuilder("rental", "customer", "equipment", "quantity", "returned_at", "days_late", "deposit_released");
+         foreach (var line in report.Returns)
+         {
+-            csv.Row(line.RentalNumber, line.Customer, line.Equipment, line.Quantity, line.ReturnedAt, line.DaysLate, line.DepositReleased);
++            csv.Row(line.RentalNumber, line.Customer, line.Equipment, line.Quantity, line.ReturnedAt, line.DaysLate,
++                MoneyRules.Format(line.DepositReleased, line.Currency));
+         }
+ 
+         return csv.ToString();
+diff --git a/src/Quillfern.Services/Exports/InvoiceExportService.cs b/src/Quillfern.Services/Exports/InvoiceExportService.cs
+index 3453e3c..6334385 100644
+--- a/src/Quillfern.Services/Exports/InvoiceExportService.cs
++++ b/src/Quillfern.Services/Exports/InvoiceExportService.cs
+@@ -1,4 +1,5 @@
+ using Microsoft.EntityFrameworkCore;
++using Quillfern.Domain.Money;
+ using Quillfern.Services.Data;
+ 
+ namespace Quillfern.Services.Exports;
+@@ -24,7 +25,8 @@ public sealed class InvoiceExportService(QuillfernDbContext db) : IInvoiceExport
+         var csv = new CsvBuilder("number", "issued_on", "customer", "currency", "net", "tax", "total");
+         foreach (var i in invoices)
+         {
+-            csv.Row(i.Number, DateOnly.FromDateTime(i.IssuedAtUtc), i.Customer, i.Currency, i.Net, i.Tax, i.Total);
++            csv.Row(i.Number, DateOnly.FromDateTime(i.IssuedAtUtc), i.Customer, i.Currency,
++                MoneyRules.Format(i.Net, i.Currency), MoneyRules.Format(i.Tax, i.Currency), MoneyRules.Format(i.Total, i.Currency));
+         }
+ 
+         return csv.ToString();
+diff --git a/tests/Quillfern.Tests/LongHireTests.cs b/tests/Quillfern.Tests/LongHireTests.cs
+new file mode 100644
+index 0000000..6572d61
+--- /dev/null
++++ b/tests/Quillfern.Tests/LongHireTests.cs
+@@ -0,0 +1,102 @@
++using System.Net.Http.Json;
++using Quillfern.Services.Billing;
++using Quillfern.Tests.Support;
++
++namespace Quillfern.Tests;
++
++public sealed class LongHireTests : IDisposable
++{
++    private readonly ApiFactory _api = new();
++
++    public void Dispose() => _api.Dispose();
++
++    [Fact]
++    public async Task Seven_days_get_ten_percent_on_the_hire_only()
++    {
++        var washer = await _api.AddEquipmentAsync("BLD", rate: 40m);
++        var response = await _api.As("clerk", "BLD").PostAsJsonAsync("/api/quotes",
++            new QuoteRequest(washer.Id, 2, new DateOnly(2024, 5, 6), new DateOnly(2024, 5, 12), true));
++
++        var quote = await response.Content.ReadFromJsonAsync<QuoteDto>();
++        Assert.Equal(
++            [new PriceLineDto("Hire", 560m), new PriceLineDto("Long-hire discount", -56m), new PriceLineDto("Damage waiver", 44.80m)],
++            quote!.Lines);
++        Assert.Equal((548.80m, 26.07m, 574.87m), (quote.Net, quote.Tax, quote.Total));
++    }
++
++    [Fact]
++    public async Task Twenty_eight_days_get_twenty_percent()
++    {
++        var washer = await _api.AddEquipmentAsync("BLD", rate: 40m);
++        var response = await _api.As("clerk", "BLD").PostAsJsonAsync("/api/quotes",
++            new QuoteRequest(washer.Id, 1, new DateOnly(2024, 5, 6), new DateOnly(2024, 6, 2)));
++
++        var quote = await response.Content.ReadFromJsonAsync<QuoteDto>();
++        Assert.Equal([new PriceLineDto("Hire", 1120m), new PriceLineDto("Long-hire discount", -224m)], quote!.Lines);
++        Assert.Equal((896m, 42.56m, 938.56m), (quote.Net, quote.Tax, quote.Total));
++    }
++
++    [Fact]
++    public async Task Late_days_do_not_count_towards_the_seven_days()
++    {
++        var washer = await _api.AddEquipmentAsync("BLD", rate: 40m);
++        var customer = await _api.AddCustomerAsync();
++        var rental = await _api.BookAsync(washer, customer, "2024-05-06", "2024-05-11");
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        _api.Clock.Now = new DateTimeOffset(2024, 5, 13, 17, 0, 0, TimeSpan.Zero);
++        await _api.PostAsync($"/api/rentals/{rental.Id}/return");
++
++        var invoice = await (await _api.BackOffice().PostAsync($"/api/rentals/{rental.Id}/invoice", null))
++            .Content.ReadFromJsonAsync<InvoiceDto>();
++
++        Assert.Equal([new PriceLineDto("Hire", 240m), new PriceLineDto("Late return", 100m)], invoice!.Lines);
++        Assert.Equal(356.15m, invoice.Total);
++    }
++
++    [Fact]
++    public async Task Pesos_are_whole_and_the_same_amount_on_quote_invoice_and_statement()
++    {
++        var washer = await _api.AddEquipmentAsync("SCL", rate: 1234.5m);
++        var customer = await _api.AddCustomerAsync();
++        var rental = await _api.BookAsync(washer, customer, "2024-05-06", "2024-05-08", waiver: true);
++        var quote = await (await _api.As("clerk", "SCL").PostAsJsonAsync("/api/quotes",
++            new QuoteRequest(washer.Id, 1, new DateOnly(2024, 5, 6), new DateOnly(2024, 5, 8), true)))
++            .Content.ReadFromJsonAsync<QuoteDto>();
++
++        var estimated = await _api.BackOffice().GetFromJsonAsync<StatementDto>(
++            $"/api/customers/{customer.Id}/statement?month=2024-05");
++
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        _api.Clock.Now = new DateTimeOffset(2024, 5, 8, 12, 0, 0, TimeSpan.Zero);
++        await _api.PostAsync($"/api/rentals/{rental.Id}/return");
++        var invoice = await (await _api.BackOffice().PostAsync($"/api/rentals/{rental.Id}/invoice", null))
++            .Content.ReadFromJsonAsync<InvoiceDto>();
++
++        var issued = await _api.BackOffice().GetFromJsonAsync<StatementDto>(
++            $"/api/customers/{customer.Id}/statement?month=2024-05");
++        var csv = await _api.BackOffice().GetStringAsync("/api/invoices/export.csv?from=2024-05-01&to=2024-05-31");
++
++        // Hire 3 703.5 rounds to 3 704, waiver 296.32 to 296, net 4 000, tax 760.
++        Assert.Equal(4760m, quote!.Total);
++        Assert.Equal(4760m, estimated!.Entries.Single().Total);
++        Assert.Equal(4760m, invoice!.Total);
++        Assert.Equal((false, 4760m), (issued!.Entries.Single().Estimated, issued.Entries.Single().Total));
++        Assert.Equal(
++            "number,issued_on,customer,currency,net,tax,total\nINV-2024-00001,2024-05-08,Ada Fenwick,CLP,4000,760,4760\n",
++            csv);
++    }
++
++    [Fact]
++    public async Task Pesos_long_hire_discount_is_rounded_to_the_peso()
++    {
++        var washer = await _api.AddEquipmentAsync("SCL", rate: 1500m);
++        var response = await _api.As("clerk", "SCL").PostAsJsonAsync("/api/quotes",
++            new QuoteRequest(washer.Id, 1, new DateOnly(2024, 5, 6), new DateOnly(2024, 5, 12), true));
++
++        var quote = await response.Content.ReadFromJsonAsync<QuoteDto>();
++        Assert.Equal(
++            [new PriceLineDto("Hire", 10500m), new PriceLineDto("Long-hire discount", -1050m), new PriceLineDto("Damage waiver", 840m)],
++            quote!.Lines);
++        Assert.Equal((10290m, 1955m, 12245m), (quote.Net, quote.Tax, quote.Total));
++    }
++}

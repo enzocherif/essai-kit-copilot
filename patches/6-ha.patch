@@ -1,0 +1,322 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 41e7039..0228e49 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,6 +1,8 @@
+ # Changelog
+ 
+ ## Unreleased
++- Archive and restore equipment (`POST /api/equipment/{id}/archive`, `/restore`). An archived machine leaves the
++  catalogue and cannot be quoted or booked; past rentals and invoices keep it.
+ 
+ ## 1.6.0
+ - Customer statement by month.
+diff --git a/docs/access.md b/docs/access.md
+index a350871..3c333e0 100644
+--- a/docs/access.md
++++ b/docs/access.md
+@@ -16,5 +16,5 @@ Roles: `clerk` and `manager` work for one depot; `backoffice` works for the netw
+ - When the return depot opens a rental picked up elsewhere, the audit log gets an entry `rental.viewed-by-return-depot`
+   with the rental number as subject. The auditor asks for these entries.
+ - Closing reports: the depot itself.
+-- Creating or changing equipment: managers of the depot that owns it.
++- Creating, changing, archiving or restoring equipment: managers of the depot that owns it.
+ - Customer cards, statements and the invoice export: back office. Any staff member may create a customer.
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 07db10c..8476e4c 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -19,4 +19,7 @@ A machine type (`Equipment`) belongs to one depot, which owns `UnitsOwned` of it
+ lowest number free on any single day of the period, first and last day included. Rentals that are reserved or out count;
+ cancelled and returned ones do not. A depot never promises more units than it owns.
+ 
++An archived machine (`ArchivedAtUtc` set) leaves the catalogue search, the categories and the depot counts. It cannot be
++quoted or booked, and it cannot be archived while reserved or out. Its rentals, invoices and statements are unchanged.
++
+ A booking that cannot be served is answered with 409, a deposit refused by the payment provider with 402.
+diff --git a/src/Quillfern.Api/Controllers/EquipmentController.cs b/src/Quillfern.Api/Controllers/EquipmentController.cs
+index f5c45f7..9290d82 100644
+--- a/src/Quillfern.Api/Controllers/EquipmentController.cs
++++ b/src/Quillfern.Api/Controllers/EquipmentController.cs
+@@ -32,4 +32,18 @@ public sealed class EquipmentController(IEquipmentService equipment, IAvailabili
+         var created = await equipment.CreateAsync(request, User.ToStaff(), cancellationToken);
+         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+     }
++
++    [HttpPost("{id:int}/archive")]
++    public async Task<IActionResult> Archive(int id, CancellationToken cancellationToken)
++    {
++        await equipment.ArchiveAsync(id, User.ToStaff(), cancellationToken);
++        return NoContent();
++    }
++
++    [HttpPost("{id:int}/restore")]
++    public async Task<IActionResult> Restore(int id, CancellationToken cancellationToken)
++    {
++        await equipment.RestoreAsync(id, User.ToStaff(), cancellationToken);
++        return NoContent();
++    }
+ }
+diff --git a/src/Quillfern.Domain/Entities/Equipment.cs b/src/Quillfern.Domain/Entities/Equipment.cs
+index 4928879..c5f6740 100644
+--- a/src/Quillfern.Domain/Entities/Equipment.cs
++++ b/src/Quillfern.Domain/Entities/Equipment.cs
+@@ -11,4 +11,7 @@ public class Equipment
+     public Depot Depot { get; set; } = null!;
+     public decimal DailyRate { get; set; }
+     public int UnitsOwned { get; set; }
++
++    /// <summary>Set when the machine leaves the catalogue. Rentals and invoices keep showing it.</summary>
++    public DateTime? ArchivedAtUtc { get; set; }
+ }
+diff --git a/src/Quillfern.Services/Billing/QuoteService.cs b/src/Quillfern.Services/Billing/QuoteService.cs
+index 58f040a..97d2e42 100644
+--- a/src/Quillfern.Services/Billing/QuoteService.cs
++++ b/src/Quillfern.Services/Billing/QuoteService.cs
+@@ -22,6 +22,10 @@ public sealed class QuoteService(QuillfernDbContext db) : IQuoteService
+         var equipment = await db.Equipment.AsNoTracking().Include(e => e.Depot)
+             .SingleOrDefaultAsync(e => e.Id == request.EquipmentId, cancellationToken)
+             ?? throw new NotFoundException("Equipment", request.EquipmentId);
++        if (equipment.ArchivedAtUtc is not null)
++        {
++            throw new ConflictException($"{equipment.Sku} is archived and cannot be quoted.");
++        }
+ 
+         var days = HirePeriod.Days(request.StartDate, request.EndDate);
+         var hire = equipment.DailyRate * request.Quantity * days;
+diff --git a/src/Quillfern.Services/Catalogue/CategoryCache.cs b/src/Quillfern.Services/Catalogue/CategoryCache.cs
+index ee87a81..fa9be52 100644
+--- a/src/Quillfern.Services/Catalogue/CategoryCache.cs
++++ b/src/Quillfern.Services/Catalogue/CategoryCache.cs
+@@ -17,6 +17,7 @@ public sealed class CategoryCache(QuillfernDbContext db, IMemoryCache cache)
+         }
+ 
+         var categories = await db.Equipment
++            .Where(e => e.ArchivedAtUtc == null)
+             .GroupBy(e => e.Category)
+             .Select(g => new { Name = g.Key, Count = g.Count() })
+             .OrderBy(c => c.Name)
+diff --git a/src/Quillfern.Services/Catalogue/DepotService.cs b/src/Quillfern.Services/Catalogue/DepotService.cs
+index 2583a6d..0d0b785 100644
+--- a/src/Quillfern.Services/Catalogue/DepotService.cs
++++ b/src/Quillfern.Services/Catalogue/DepotService.cs
+@@ -26,5 +26,5 @@ public sealed class DepotService(QuillfernDbContext db) : IDepotService
+     private IQueryable<DepotDto> Query() => db.Depots
+         .OrderBy(d => d.Code)
+         .Select(d => new DepotDto(
+-            d.Code, d.Name, d.TimeZoneId, d.Currency, db.Equipment.Count(e => e.DepotId == d.Id)));
++            d.Code, d.Name, d.TimeZoneId, d.Currency, db.Equipment.Count(e => e.DepotId == d.Id && e.ArchivedAtUtc == null)));
+ }
+diff --git a/src/Quillfern.Services/Catalogue/EquipmentService.cs b/src/Quillfern.Services/Catalogue/EquipmentService.cs
+index 67ecd1e..63cc4b9 100644
+--- a/src/Quillfern.Services/Catalogue/EquipmentService.cs
++++ b/src/Quillfern.Services/Catalogue/EquipmentService.cs
+@@ -13,9 +13,11 @@ public interface IEquipmentService
+     Task<EquipmentDto> GetAsync(int id, CancellationToken cancellationToken);
+     Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken);
+     Task<EquipmentDto> CreateAsync(CreateEquipmentRequest request, StaffMember staff, CancellationToken cancellationToken);
++    Task ArchiveAsync(int id, StaffMember staff, CancellationToken cancellationToken);
++    Task RestoreAsync(int id, StaffMember staff, CancellationToken cancellationToken);
+ }
+ 
+-public sealed class EquipmentService(QuillfernDbContext db, CategoryCache categories, IAuditLog audit) : IEquipmentService
++public sealed class EquipmentService(QuillfernDbContext db, CategoryCache categories, IAuditLog audit, TimeProvider time) : IEquipmentService
+ {
+     public async Task<PageDto<EquipmentDto>> SearchAsync(
+         string? depot, string? category, string? text, int page, int pageSize, CancellationToken cancellationToken)
+@@ -25,7 +27,7 @@ public sealed class EquipmentService(QuillfernDbContext db, CategoryCache catego
+             throw new InvalidRequestException("The page starts at 1 and holds 1 to 100 items.");
+         }
+ 
+-        var query = db.Equipment.AsNoTracking();
++        var query = db.Equipment.AsNoTracking().Where(e => e.ArchivedAtUtc == null);
+         if (!string.IsNullOrWhiteSpace(depot))
+         {
+             query = query.Where(e => e.Depot.Code == depot);
+@@ -100,6 +102,50 @@ public sealed class EquipmentService(QuillfernDbContext db, CategoryCache catego
+         return ToDto(equipment);
+     }
+ 
++    public async Task ArchiveAsync(int id, StaffMember staff, CancellationToken cancellationToken)
++    {
++        var equipment = await LoadForEditAsync(id, staff, cancellationToken);
++        if (equipment.ArchivedAtUtc is not null)
++        {
++            return;
++        }
++
++        var busy = await db.Rentals.AnyAsync(
++            r => r.EquipmentId == id && (r.Status == RentalStatus.Reserved || r.Status == RentalStatus.Out), cancellationToken);
++        if (busy)
++        {
++            throw new ConflictException($"{equipment.Sku} is still reserved or out, it can be archived once it is back or the hire is cancelled.");
++        }
++
++        equipment.ArchivedAtUtc = time.GetUtcNow().UtcDateTime;
++        audit.Record(staff, "equipment.archived", equipment.Sku);
++        await db.SaveChangesAsync(cancellationToken);
++        categories.Invalidate();
++    }
++
++    public async Task RestoreAsync(int id, StaffMember staff, CancellationToken cancellationToken)
++    {
++        var equipment = await LoadForEditAsync(id, staff, cancellationToken);
++        if (equipment.ArchivedAtUtc is null)
++        {
++            return;
++        }
++
++        equipment.ArchivedAtUtc = null;
++        audit.Record(staff, "equipment.restored", equipment.Sku);
++        await db.SaveChangesAsync(cancellationToken);
++        categories.Invalidate();
++    }
++
++    private async Task<Equipment> LoadForEditAsync(int id, StaffMember staff, CancellationToken cancellationToken)
++    {
++        var equipment = await db.Equipment.Include(e => e.Depot)
++            .SingleOrDefaultAsync(e => e.Id == id, cancellationToken)
++            ?? throw new NotFoundException("Equipment", id);
++        EnsureMayEdit(staff, equipment.Depot);
++        return equipment;
++    }
++
+     private static void EnsureMayEdit(StaffMember staff, Depot depot)
+     {
+         if (staff.Role == StaffRole.Clerk || !staff.WorksAt(depot.Code))
+diff --git a/src/Quillfern.Services/Rentals/RentalService.cs b/src/Quillfern.Services/Rentals/RentalService.cs
+index 477bff9..91ff3d8 100644
+--- a/src/Quillfern.Services/Rentals/RentalService.cs
++++ b/src/Quillfern.Services/Rentals/RentalService.cs
+@@ -55,6 +55,11 @@ public sealed class RentalService(
+             throw new AccessDeniedException($"This equipment is hired out by {equipment.Depot.Code}.");
+         }
+ 
++        if (equipment.ArchivedAtUtc is not null)
++        {
++            throw new ConflictException($"{equipment.Sku} is archived and cannot be booked.");
++        }
++
+         var customer = await db.Customers.FindAsync([request.CustomerId], cancellationToken)
+             ?? throw new NotFoundException("Customer", request.CustomerId);
+ 
+diff --git a/src/Quillfern.Services/Schema/0004_equipment_archive.sql b/src/Quillfern.Services/Schema/0004_equipment_archive.sql
+new file mode 100644
+index 0000000..4b75b05
+--- /dev/null
++++ b/src/Quillfern.Services/Schema/0004_equipment_archive.sql
+@@ -0,0 +1 @@
++ALTER TABLE Equipment ADD COLUMN ArchivedAtUtc TEXT NULL;
+diff --git a/tests/Quillfern.Tests/ArchiveTests.cs b/tests/Quillfern.Tests/ArchiveTests.cs
+new file mode 100644
+index 0000000..a4b9e95
+--- /dev/null
++++ b/tests/Quillfern.Tests/ArchiveTests.cs
+@@ -0,0 +1,107 @@
++using System.Net;
++using System.Net.Http.Json;
++using Quillfern.Services.Billing;
++using Quillfern.Services.Catalogue;
++using Quillfern.Services.Rentals;
++using Quillfern.Tests.Support;
++
++namespace Quillfern.Tests;
++
++public sealed class ArchiveTests : IDisposable
++{
++    private readonly ApiFactory _api = new();
++
++    public void Dispose() => _api.Dispose();
++
++    [Fact]
++    public async Task Archived_equipment_leaves_search_and_categories_until_restored()
++    {
++        var client = _api.BackOffice();
++        var mixer = await _api.AddEquipmentAsync(name: "Mixer", category: "Concrete");
++        await _api.AddEquipmentAsync(name: "Blower", category: "Garden");
++
++        (await client.PostAsync($"/api/equipment/{mixer.Id}/archive", null)).EnsureSuccessStatusCode();
++
++        var search = await client.GetFromJsonAsync<PageDto<EquipmentDto>>("/api/equipment?text=Mixer", ApiFactory.Json);
++        Assert.Empty(search!.Items);
++        Assert.Equal([new CategoryDto("Garden", 1)], await client.GetFromJsonAsync<List<CategoryDto>>("/api/equipment/categories"));
++
++        (await client.PostAsync($"/api/equipment/{mixer.Id}/restore", null)).EnsureSuccessStatusCode();
++
++        search = await client.GetFromJsonAsync<PageDto<EquipmentDto>>("/api/equipment?text=Mixer", ApiFactory.Json);
++        Assert.Equal(mixer.Id, Assert.Single(search!.Items).Id);
++        Assert.Equal(2, (await client.GetFromJsonAsync<List<CategoryDto>>("/api/equipment/categories")).Count);
++    }
++
++    [Fact]
++    public async Task Only_managers_of_the_owning_depot_may_archive_and_restore()
++    {
++        var washer = await _api.AddEquipmentAsync(depot: "BLD");
++
++        Assert.Equal(HttpStatusCode.Forbidden,
++            (await _api.As("clerk", "BLD").PostAsync($"/api/equipment/{washer.Id}/archive", null)).StatusCode);
++        Assert.Equal(HttpStatusCode.Forbidden,
++            (await _api.As("manager", "LIS").PostAsync($"/api/equipment/{washer.Id}/archive", null)).StatusCode);
++        Assert.Equal(HttpStatusCode.NoContent,
++            (await _api.As("manager", "BLD").PostAsync($"/api/equipment/{washer.Id}/archive", null)).StatusCode);
++        Assert.Equal(HttpStatusCode.Forbidden,
++            (await _api.As("manager", "LIS").PostAsync($"/api/equipment/{washer.Id}/restore", null)).StatusCode);
++        Assert.Equal(HttpStatusCode.NoContent,
++            (await _api.As("manager", "BLD").PostAsync($"/api/equipment/{washer.Id}/restore", null)).StatusCode);
++    }
++
++    [Fact]
++    public async Task Equipment_still_reserved_or_out_cannot_be_archived()
++    {
++        var customer = await _api.AddCustomerAsync();
++        var reserved = await _api.AddEquipmentAsync();
++        await _api.BookAsync(reserved, customer);
++        Assert.Equal(HttpStatusCode.Conflict,
++            (await _api.BackOffice().PostAsync($"/api/equipment/{reserved.Id}/archive", null)).StatusCode);
++
++        var out_ = await _api.AddEquipmentAsync();
++        var rental = await _api.BookAsync(out_, customer);
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        Assert.Equal(HttpStatusCode.Conflict,
++            (await _api.BackOffice().PostAsync($"/api/equipment/{out_.Id}/archive", null)).StatusCode);
++    }
++
++    [Fact]
++    public async Task Archived_equipment_cannot_be_quoted_or_booked()
++    {
++        var customer = await _api.AddCustomerAsync();
++        var mixer = await _api.AddEquipmentAsync();
++        (await _api.BackOffice().PostAsync($"/api/equipment/{mixer.Id}/archive", null)).EnsureSuccessStatusCode();
++
++        var quote = await _api.BackOffice().PostAsJsonAsync("/api/quotes",
++            new QuoteRequest(mixer.Id, 1, new DateOnly(2024, 5, 6), new DateOnly(2024, 5, 8)));
++        Assert.Equal(HttpStatusCode.Conflict, quote.StatusCode);
++
++        var booking = await _api.BackOffice().PostAsJsonAsync("/api/rentals", new BookRentalRequest(
++            customer.Id, mixer.Id, 1, new DateOnly(2024, 5, 6), new DateOnly(2024, 5, 8), null, false));
++        Assert.Equal(HttpStatusCode.Conflict, booking.StatusCode);
++    }
++
++    [Fact]
++    public async Task Past_rentals_keep_their_machine_and_a_returned_hire_can_still_be_invoiced()
++    {
++        var customer = await _api.AddCustomerAsync();
++        var mixer = await _api.AddEquipmentAsync(name: "Mixer");
++        var rental = await _api.BookAsync(mixer, customer);
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        await _api.PostAsync($"/api/rentals/{rental.Id}/return");
++
++        (await _api.BackOffice().PostAsync($"/api/equipment/{mixer.Id}/archive", null)).EnsureSuccessStatusCode();
++
++        var shown = await _api.BackOffice().GetFromJsonAsync<RentalDto>($"/api/rentals/{rental.Id}", ApiFactory.Json);
++        Assert.Equal("Mixer", shown!.Equipment);
++        await _api.PostAsync($"/api/rentals/{rental.Id}/invoice");
++    }
++
++    [Fact]
++    public async Task Unknown_equipment_is_not_found()
++    {
++        Assert.Equal(HttpStatusCode.NotFound,
++            (await _api.BackOffice().PostAsync("/api/equipment/999999/archive", null)).StatusCode);
++    }
++}

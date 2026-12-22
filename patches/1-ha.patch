@@ -1,0 +1,263 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 41e7039..7d7981e 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,6 +1,8 @@
+ # Changelog
+ 
+ ## Unreleased
++- Two bookings at the same time can no longer both take the last units; the second gets the "not enough units" refusal.
++- A booking which is not stored gives its deposit back, whatever the reason (refused, error, closed browser).
+ 
+ ## 1.6.0
+ - Customer statement by month.
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 07db10c..570b1cf 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -20,3 +20,7 @@ lowest number free on any single day of the period, first and last day included.
+ cancelled and returned ones do not. A depot never promises more units than it owns.
+ 
+ A booking that cannot be served is answered with 409, a deposit refused by the payment provider with 402.
++
++Bookings are made one at a time for the whole database (the first write takes SQLite's write lock, shared by both API
++instances), so the stock checked is the stock really free. The deposit is taken inside that step. If the booking is not
++stored after the deposit was taken, the deposit is released before the error is returned.
+diff --git a/src/Quillfern.Services/Rentals/RentalService.cs b/src/Quillfern.Services/Rentals/RentalService.cs
+index 477bff9..2f96e39 100644
+--- a/src/Quillfern.Services/Rentals/RentalService.cs
++++ b/src/Quillfern.Services/Rentals/RentalService.cs
+@@ -65,6 +65,13 @@ public sealed class RentalService(
+                 ?? throw new NotFoundException("Depot", request.ReturnDepot);
+         }
+ 
++        // One booking at a time across the whole database: SQLite admits a single writer, and both API instances share
++        // the file. The first write takes that write lock, so the stock read after it sees every booking already stored,
++        // and no other booking can read the same free units until this one has committed or rolled back.
++        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
++        await db.Database.ExecuteSqlInterpolatedAsync(
++            $"UPDATE Equipment SET UnitsOwned = UnitsOwned WHERE Id = {equipment.Id}", cancellationToken);
++
+         var stock = await availability.GetAsync(equipment.Id, request.StartDate, request.EndDate, cancellationToken);
+         if (stock.UnitsFree < request.Quantity)
+         {
+@@ -73,36 +80,51 @@ public sealed class RentalService(
+ 
+         var currency = equipment.Depot.Currency;
+         var deposit = MoneyRules.Round(equipment.DailyRate * request.Quantity * DepositDays, currency);
+-        var reference = await deposits.AuthorizeAsync(customer.Id, deposit, currency, cancellationToken);
+ 
+-        var rental = new Rental
++        // A refused card throws here, before any money has moved, and the transaction rolls back.
++        cancellationToken.ThrowIfCancellationRequested();
++
++        // Once the provider has blocked the deposit, storing the booking or undoing the hold must not be cancelled
++        // (a closed browser must not leave a deposit kept without a booking). So the hold is taken without the request's token.
++        var reference = await deposits.AuthorizeAsync(customer.Id, deposit, currency, CancellationToken.None);
++        try
+         {
+-            Number = $"R-{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}",
+-            Customer = customer,
+-            Equipment = equipment,
+-            Quantity = request.Quantity,
+-            PickupDepot = equipment.Depot,
+-            ReturnDepot = returnDepot,
+-            StartDate = request.StartDate,
+-            EndDate = request.EndDate,
+-            DailyRate = equipment.DailyRate,
+-            Currency = currency,
+-            DamageWaiver = request.DamageWaiver,
+-            Status = RentalStatus.Reserved,
+-            DepositReference = reference,
+-            DepositAmount = deposit,
+-            CreatedAtUtc = time.GetUtcNow().UtcDateTime
+-        };
+-        db.Rentals.Add(rental);
+-        db.Reminders.Add(new Reminder
++            var rental = new Rental
++            {
++                Number = $"R-{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}",
++                Customer = customer,
++                Equipment = equipment,
++                Quantity = request.Quantity,
++                PickupDepot = equipment.Depot,
++                ReturnDepot = returnDepot,
++                StartDate = request.StartDate,
++                EndDate = request.EndDate,
++                DailyRate = equipment.DailyRate,
++                Currency = currency,
++                DamageWaiver = request.DamageWaiver,
++                Status = RentalStatus.Reserved,
++                DepositReference = reference,
++                DepositAmount = deposit,
++                CreatedAtUtc = time.GetUtcNow().UtcDateTime
++            };
++            db.Rentals.Add(rental);
++            db.Reminders.Add(new Reminder
++            {
++                Rental = rental,
++                DueAtUtc = DepotTime.ToUtc(rental.EndDate, ReminderTime, returnDepot),
++                Status = ReminderStatus.Pending
++            });
++            audit.Record(staff, "rental.booked", rental.Number);
++            await db.SaveChangesAsync(CancellationToken.None);
++            await transaction.CommitAsync(CancellationToken.None);
++            return ToDto(rental);
++        }
++        catch
+         {
+-            Rental = rental,
+-            DueAtUtc = DepotTime.ToUtc(rental.EndDate, ReminderTime, returnDepot),
+-            Status = ReminderStatus.Pending
+-        });
+-        audit.Record(staff, "rental.booked", rental.Number);
+-        await db.SaveChangesAsync(cancellationToken);
+-        return ToDto(rental);
++            // No booking was stored, so the deposit must not stay blocked.
++            await deposits.ReleaseAsync(reference, CancellationToken.None);
++            throw;
++        }
+     }
+ 
+     public async Task<RentalDto> PickUpAsync(int id, StaffMember staff, CancellationToken cancellationToken)
+diff --git a/tests/Quillfern.Tests/BookingRaceTests.cs b/tests/Quillfern.Tests/BookingRaceTests.cs
+new file mode 100644
+index 0000000..285f5b5
+--- /dev/null
++++ b/tests/Quillfern.Tests/BookingRaceTests.cs
+@@ -0,0 +1,90 @@
++using System.Net;
++using System.Net.Http.Json;
++using Microsoft.Data.Sqlite;
++using Quillfern.Services.Catalogue;
++using Quillfern.Services.Customers;
++using Quillfern.Services.Rentals;
++using Quillfern.Tests.Support;
++
++namespace Quillfern.Tests;
++
++public sealed class BookingRaceTests : IDisposable
++{
++    private readonly ApiFactory _api = new();
++
++    public void Dispose() => _api.Dispose();
++
++    [Fact]
++    public async Task Two_bookings_at_the_same_time_for_the_last_unit_only_one_is_kept()
++    {
++        var mixer = await _api.AddEquipmentAsync(name: "Concrete mixer", units: 1);
++        var first = await _api.AddCustomerAsync("First counter", "first@example.test");
++        var second = await _api.AddCustomerAsync("Second counter", "second@example.test");
++        _api.Deposits.Delay = TimeSpan.FromMilliseconds(300);
++
++        var responses = await Task.WhenAll(
++            BookOneUnit(mixer, first),
++            BookOneUnit(mixer, second));
++
++        Assert.Equal(1, responses.Count(r => r.IsSuccessStatusCode));
++        var refused = responses.Single(r => r.StatusCode == HttpStatusCode.Conflict);
++        var problem = await refused.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>();
++        Assert.Contains("free", problem!.Title);
++        Assert.Single(_api.Deposits.Held);
++    }
++
++    [Fact]
++    public async Task Many_bookings_at_the_same_time_never_exceed_the_stock()
++    {
++        var washer = await _api.AddEquipmentAsync(units: 3);
++        _api.Deposits.Delay = TimeSpan.FromMilliseconds(50);
++        var customers = new List<CustomerDto>();
++        for (var i = 0; i < 8; i++)
++        {
++            customers.Add(await _api.AddCustomerAsync($"Counter {i}", $"counter{i}@example.test"));
++        }
++
++        var responses = await Task.WhenAll(customers.Select(c => BookOneUnit(washer, c)));
++
++        Assert.Equal(3, responses.Count(r => r.IsSuccessStatusCode));
++        Assert.Equal(5, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
++        Assert.Equal(3, _api.Deposits.Held.Count);
++    }
++
++    [Fact]
++    public async Task A_booking_that_cannot_be_stored_gives_its_deposit_back()
++    {
++        var mixer = await _api.AddEquipmentAsync(units: 1);
++        var customer = await _api.AddCustomerAsync();
++        await BlockReminders(fail: true);
++
++        HttpResponseMessage? response = null;
++        var error = await Record.ExceptionAsync(async () => response = await BookOneUnit(mixer, customer));
++
++        Assert.True(error is not null || response!.StatusCode == HttpStatusCode.InternalServerError);
++        Assert.Empty(_api.Deposits.Held);
++        var free = await _api.BackOffice().GetFromJsonAsync<AvailabilityDto>(
++            $"/api/equipment/{mixer.Id}/availability?from=2024-05-06&to=2024-05-08");
++        Assert.Equal(1, free!.UnitsFree);
++
++        await BlockReminders(fail: false);
++        await _api.BookAsync(mixer, customer);
++        Assert.Single(_api.Deposits.Held);
++    }
++
++    private Task<HttpResponseMessage> BookOneUnit(EquipmentDto equipment, CustomerDto customer) =>
++        _api.BackOffice().PostAsJsonAsync("/api/rentals", new BookRentalRequest(
++            customer.Id, equipment.Id, 1, new DateOnly(2024, 5, 6), new DateOnly(2024, 5, 8)));
++
++    /// <summary>Makes every write to the reminders table fail, as a broken disk would, while the booking is being stored.</summary>
++    private async Task BlockReminders(bool fail)
++    {
++        await using var connection = new SqliteConnection($"Data Source={_api.DatabasePath}");
++        await connection.OpenAsync();
++        using var command = connection.CreateCommand();
++        command.CommandText = fail
++            ? "CREATE TRIGGER block_reminders BEFORE INSERT ON Reminders BEGIN SELECT RAISE(ABORT, 'disk full'); END;"
++            : "DROP TRIGGER block_reminders;";
++        await command.ExecuteNonQueryAsync();
++    }
++}
+diff --git a/tests/Quillfern.Tests/Support/ApiFactory.cs b/tests/Quillfern.Tests/Support/ApiFactory.cs
+index b16b412..8019bd4 100644
+--- a/tests/Quillfern.Tests/Support/ApiFactory.cs
++++ b/tests/Quillfern.Tests/Support/ApiFactory.cs
+@@ -24,6 +24,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
+ 
+     private readonly string _file = Path.Combine(Path.GetTempPath(), $"quillfern-{Guid.NewGuid():N}.db");
+ 
++    /// <summary>The SQLite file the API runs on, for tests which need to look at or break the database directly.</summary>
++    public string DatabasePath => _file;
++
+     public TestClock Clock { get; } = new(new DateTimeOffset(2024, 5, 6, 15, 0, 0, TimeSpan.Zero));
+     public RecordingDepositGateway Deposits { get; } = new();
+     public RecordingSender Sender { get; } = new();
+diff --git a/tests/Quillfern.Tests/Support/Recorders.cs b/tests/Quillfern.Tests/Support/Recorders.cs
+index 74e461a..dd3c947 100644
+--- a/tests/Quillfern.Tests/Support/Recorders.cs
++++ b/tests/Quillfern.Tests/Support/Recorders.cs
+@@ -12,16 +12,24 @@ public sealed class RecordingDepositGateway : IDepositGateway
+     public ConcurrentDictionary<string, decimal> Held { get; } = new();
+     public bool Declines { get; set; }
+ 
+-    public Task<string> AuthorizeAsync(int customerId, decimal amount, string currency, CancellationToken cancellationToken)
++    /// <summary>Time the provider takes to answer, to make races between bookings easy to hit.</summary>
++    public TimeSpan Delay { get; set; }
++
++    public async Task<string> AuthorizeAsync(int customerId, decimal amount, string currency, CancellationToken cancellationToken)
+     {
+         if (Declines)
+         {
+             throw new DepositDeclinedException("The card was refused.");
+         }
+ 
++        if (Delay > TimeSpan.Zero)
++        {
++            await Task.Delay(Delay, cancellationToken);
++        }
++
+         var reference = $"hold-{Interlocked.Increment(ref _next)}";
+         Held[reference] = amount;
+-        return Task.FromResult(reference);
++        return reference;
+     }
+ 
+     public Task ReleaseAsync(string reference, CancellationToken cancellationToken)

@@ -1,0 +1,306 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 41e7039..02f7953 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,6 +1,10 @@
+ # Changelog
+ 
+ ## Unreleased
++- Closing report: days and hours are those of the depot's clock, also when the clocks change.
++- Late days are counted on the calendar of the return depot.
++- Monthly statement shows the stored total of an invoiced hire.
++- CSV exports have the same form in every language; fields with commas, quotes or line breaks are quoted.
+ 
+ ## 1.6.0
+ - Customer statement by month.
+diff --git a/src/Quillfern.Domain/Time/DepotTime.cs b/src/Quillfern.Domain/Time/DepotTime.cs
+index f2d78dd..4b4676c 100644
+--- a/src/Quillfern.Domain/Time/DepotTime.cs
++++ b/src/Quillfern.Domain/Time/DepotTime.cs
+@@ -9,4 +9,29 @@ public static class DepotTime
+     /// <summary>The UTC moment at which the clock of the depot shows the given date and time.</summary>
+     public static DateTime ToUtc(DateOnly date, TimeOnly time, Depot depot) =>
+         TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(time), Zone(depot));
++
++    /// <summary>What the clock of the depot shows at a UTC moment.</summary>
++    public static DateTime ToLocal(DateTime utc, Depot depot) =>
++        DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(utc, Zone(depot)), DateTimeKind.Unspecified);
++
++    /// <summary>The calendar day of the depot at a UTC moment.</summary>
++    public static DateOnly LocalDate(DateTime utc, Depot depot) => DateOnly.FromDateTime(ToLocal(utc, depot));
++
++    /// <summary>
++    /// The UTC moment at which a day of the depot begins. Where the clocks change at midnight, as in Santiago,
++    /// midnight may not exist (the day begins when the clock resumes) or come twice (the day begins at the first).
++    /// </summary>
++    public static DateTime StartOfDay(DateOnly date, Depot depot)
++    {
++        var zone = Zone(depot);
++        var local = date.ToDateTime(TimeOnly.MinValue);
++        while (zone.IsInvalidTime(local))
++        {
++            local = local.AddMinutes(15);
++        }
++
++        return zone.IsAmbiguousTime(local)
++            ? DateTime.SpecifyKind(local - zone.GetAmbiguousTimeOffsets(local).Max(), DateTimeKind.Utc)
++            : TimeZoneInfo.ConvertTimeToUtc(local, zone);
++    }
+ }
+diff --git a/src/Quillfern.Domain/Time/HirePeriod.cs b/src/Quillfern.Domain/Time/HirePeriod.cs
+index e7400b9..a788341 100644
+--- a/src/Quillfern.Domain/Time/HirePeriod.cs
++++ b/src/Quillfern.Domain/Time/HirePeriod.cs
+@@ -8,14 +8,14 @@ public static class HirePeriod
+     public static int Days(DateOnly start, DateOnly end) => end.DayNumber - start.DayNumber + 1;
+ 
+     /// <summary>Days between the last hire day and the return, 0 when the machine is not back or came back on time.</summary>
+-    public static int LateDays(Rental rental)
++    public static int LateDays(Rental rental, Depot returnDepot)
+     {
+         if (rental.ReturnedAtUtc is not { } returned)
+         {
+             return 0;
+         }
+ 
+-        var day = DateOnly.FromDateTime(returned);
++        var day = DepotTime.LocalDate(returned, returnDepot);
+         return Math.Max(0, day.DayNumber - rental.EndDate.DayNumber);
+     }
+ }
+diff --git a/src/Quillfern.Services/Billing/InvoiceService.cs b/src/Quillfern.Services/Billing/InvoiceService.cs
+index eb2ba08..3c4585a 100644
+--- a/src/Quillfern.Services/Billing/InvoiceService.cs
++++ b/src/Quillfern.Services/Billing/InvoiceService.cs
+@@ -19,7 +19,7 @@ public sealed class InvoiceService(QuillfernDbContext db, IAuditLog audit, TimeP
+ {
+     public async Task<InvoiceDto> IssueAsync(int rentalId, StaffMember staff, CancellationToken cancellationToken)
+     {
+-        var rental = await db.Rentals.Include(r => r.PickupDepot)
++        var rental = await db.Rentals.Include(r => r.PickupDepot).Include(r => r.ReturnDepot)
+             .SingleOrDefaultAsync(r => r.Id == rentalId, cancellationToken)
+             ?? throw new NotFoundException("Rental", rentalId);
+         DepotAccess.EnsureAllowed(staff, rental);
+@@ -42,7 +42,7 @@ public sealed class InvoiceService(QuillfernDbContext db, IAuditLog audit, TimeP
+             lines.Add(new InvoiceLine { Position = 2, Description = "Damage waiver", Amount = Math.Round(hire * 0.08m, 2) });
+         }
+ 
+-        var lateDays = HirePeriod.LateDays(rental);
++        var lateDays = HirePeriod.LateDays(rental, rental.ReturnDepot);
+         if (lateDays > 0)
+         {
+             var late = Math.Round(rental.DailyRate * rental.Quantity * lateDays * 1.25m, 2);
+diff --git a/src/Quillfern.Services/Billing/StatementService.cs b/src/Quillfern.Services/Billing/StatementService.cs
+index 79f6807..94c3ff5 100644
+--- a/src/Quillfern.Services/Billing/StatementService.cs
++++ b/src/Quillfern.Services/Billing/StatementService.cs
+@@ -31,6 +31,7 @@ public sealed class StatementService(QuillfernDbContext db) : IStatementService
+         var rentals = await db.Rentals.AsNoTracking()
+             .Include(r => r.Equipment)
+             .Include(r => r.PickupDepot)
++            .Include(r => r.ReturnDepot)
+             .Where(r => r.CustomerId == customerId && r.Status != RentalStatus.Cancelled
+                 && r.StartDate >= first && r.StartDate < next)
+             .OrderBy(r => r.StartDate).ThenBy(r => r.Id)
+@@ -38,18 +39,17 @@ public sealed class StatementService(QuillfernDbContext db) : IStatementService
+         var ids = rentals.Select(r => r.Id).ToList();
+         var invoiced = await db.Invoices
+             .Where(i => ids.Contains(i.RentalId))
+-            .Select(i => i.RentalId)
+-            .ToListAsync(cancellationToken);
++            .ToDictionaryAsync(i => i.RentalId, i => i.Total, cancellationToken);
+ 
+         var entries = rentals
+             .Select(r => new StatementEntryDto(
+                 r.Number, r.Equipment.Name, HirePeriod.Days(r.StartDate, r.EndDate), r.Currency,
+-                !invoiced.Contains(r.Id), Total(r)))
++                !invoiced.ContainsKey(r.Id), invoiced.TryGetValue(r.Id, out var total) ? total : Estimate(r)))
+             .ToList();
+         return new StatementDto(customerId, month, entries);
+     }
+ 
+-    private static decimal Total(Rental rental)
++    private static decimal Estimate(Rental rental)
+     {
+         var perDay = (double)rental.DailyRate * rental.Quantity;
+         var net = perDay * HirePeriod.Days(rental.StartDate, rental.EndDate);
+@@ -58,7 +58,7 @@ public sealed class StatementService(QuillfernDbContext db) : IStatementService
+             net *= 1.08;
+         }
+ 
+-        net += perDay * HirePeriod.LateDays(rental) * 1.25;
++        net += perDay * HirePeriod.LateDays(rental, rental.ReturnDepot) * 1.25;
+         return (decimal)Math.Round(net * (1 + (double)rental.PickupDepot.TaxRate), 2);
+     }
+ }
+diff --git a/src/Quillfern.Services/Exports/ClosingReportService.cs b/src/Quillfern.Services/Exports/ClosingReportService.cs
+index 8fd356a..2ebade9 100644
+--- a/src/Quillfern.Services/Exports/ClosingReportService.cs
++++ b/src/Quillfern.Services/Exports/ClosingReportService.cs
+@@ -13,7 +13,7 @@ public sealed record ClosingReportDto(string Depot, DateOnly Date, IReadOnlyList
+ 
+ public interface IClosingReportService
+ {
+-    /// <summary>What came back to a depot on a given day.</summary>
++    /// <summary>What came back to a depot on a given day, days and hours on the clock of the depot.</summary>
+     Task<ClosingReportDto> GetAsync(string depotCode, DateOnly date, StaffMember staff, CancellationToken cancellationToken);
+ 
+     Task<string> GetCsvAsync(string depotCode, DateOnly date, StaffMember staff, CancellationToken cancellationToken);
+@@ -30,8 +30,8 @@ public sealed class ClosingReportService(QuillfernDbContext db) : IClosingReport
+             throw new AccessDeniedException($"The closing report of {depot.Code} is for its own staff.");
+         }
+ 
+-        var start = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+-        var end = start.AddDays(1);
++        var start = DepotTime.StartOfDay(date, depot);
++        var end = DepotTime.StartOfDay(date.AddDays(1), depot);
+         var rentals = await db.Rentals.AsNoTracking()
+             .Include(r => r.Customer)
+             .Include(r => r.Equipment)
+@@ -42,7 +42,7 @@ public sealed class ClosingReportService(QuillfernDbContext db) : IClosingReport
+         var lines = rentals
+             .Select(r => new ClosingReportLineDto(
+                 r.Number, r.Customer.Name, r.Equipment.Name, r.Quantity,
+-                r.ReturnedAtUtc!.Value, HirePeriod.LateDays(r), r.DepositAmount))
++                DepotTime.ToLocal(r.ReturnedAtUtc!.Value, depot), HirePeriod.LateDays(r, depot), r.DepositAmount))
+             .ToList();
+         return new ClosingReportDto(depot.Code, date, lines);
+     }
+diff --git a/src/Quillfern.Services/Exports/CsvBuilder.cs b/src/Quillfern.Services/Exports/CsvBuilder.cs
+index 6486aba..ba55391 100644
+--- a/src/Quillfern.Services/Exports/CsvBuilder.cs
++++ b/src/Quillfern.Services/Exports/CsvBuilder.cs
+@@ -1,3 +1,4 @@
++using System.Globalization;
+ using System.Text;
+ 
+ namespace Quillfern.Services.Exports;
+@@ -11,7 +12,7 @@ public sealed class CsvBuilder
+ 
+     public CsvBuilder Row(params object?[] fields)
+     {
+-        _text.AppendJoin(',', fields.Select(Format)).Append('\n');
++        _text.AppendJoin(',', fields.Select(field => Escape(Format(field)))).Append('\n');
+         return this;
+     }
+ 
+@@ -20,9 +21,13 @@ public sealed class CsvBuilder
+     private static string Format(object? value) => value switch
+     {
+         null => "",
+-        DateTime moment => moment.ToString("yyyy-MM-dd HH:mm"),
+-        DateOnly day => day.ToString("yyyy-MM-dd"),
+-        decimal number => number.ToString("0.00"),
++        DateTime moment => moment.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
++        DateOnly day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
++        decimal number => number.ToString("0.00", CultureInfo.InvariantCulture),
++        IFormattable other => other.ToString(null, CultureInfo.InvariantCulture),
+         _ => value.ToString() ?? ""
+     };
++
++    private static string Escape(string field) =>
++        field.AsSpan().IndexOfAny(",\"\r\n") < 0 ? field : $"\"{field.Replace("\"", "\"\"")}\"";
+ }
+diff --git a/tests/Quillfern.Tests/DepotClockTests.cs b/tests/Quillfern.Tests/DepotClockTests.cs
+new file mode 100644
+index 0000000..05250d0
+--- /dev/null
++++ b/tests/Quillfern.Tests/DepotClockTests.cs
+@@ -0,0 +1,97 @@
++using System.Net.Http.Json;
++using Quillfern.Domain.Entities;
++using Quillfern.Domain.Time;
++using Quillfern.Services.Billing;
++using Quillfern.Services.Exports;
++using Quillfern.Tests.Support;
++
++namespace Quillfern.Tests;
++
++public sealed class DepotClockTests : IDisposable
++{
++    private readonly ApiFactory _api = new();
++
++    public void Dispose() => _api.Dispose();
++
++    [Theory]
++    [InlineData("America/Denver", "2024-03-10", "2024-03-10 07:00", 23)]
++    [InlineData("America/Denver", "2024-11-03", "2024-11-03 06:00", 25)]
++    [InlineData("Europe/Lisbon", "2024-03-31", "2024-03-31 00:00", 23)]
++    [InlineData("Europe/Lisbon", "2024-10-27", "2024-10-26 23:00", 25)]
++    [InlineData("America/Santiago", "2024-04-06", "2024-04-06 03:00", 25)]
++    [InlineData("America/Santiago", "2024-04-07", "2024-04-07 04:00", 24)]
++    [InlineData("America/Santiago", "2024-09-07", "2024-09-07 04:00", 24)]
++    [InlineData("America/Santiago", "2024-09-08", "2024-09-08 04:00", 23)]
++    public void A_day_runs_from_one_local_midnight_to_the_next(string zone, string date, string startUtc, int hours)
++    {
++        var depot = new Depot { Code = "X", Name = "X", TimeZoneId = zone, Currency = "USD" };
++        var day = DateOnly.Parse(date, System.Globalization.CultureInfo.InvariantCulture);
++
++        var start = DepotTime.StartOfDay(day, depot);
++        var end = DepotTime.StartOfDay(day.AddDays(1), depot);
++
++        Assert.Equal(DateTime.Parse(startUtc, System.Globalization.CultureInfo.InvariantCulture), start);
++        Assert.Equal(TimeSpan.FromHours(hours), end - start);
++        Assert.Equal(day, DepotTime.LocalDate(start, depot));
++        Assert.Equal(day, DepotTime.LocalDate(end.AddTicks(-1), depot));
++    }
++
++    [Fact]
++    public async Task An_evening_return_on_the_last_day_is_on_time_and_in_that_days_report()
++    {
++        // 8 May 21:30 in Boulder.
++        var id = await ReturnAsync(new DateTimeOffset(2024, 5, 9, 3, 30, 0, TimeSpan.Zero));
++        var clerk = _api.As("clerk", "BLD");
++
++        var report = await clerk.GetFromJsonAsync<ClosingReportDto>("/api/depots/BLD/closing-report?date=2024-05-08");
++        var nextDay = await clerk.GetFromJsonAsync<ClosingReportDto>("/api/depots/BLD/closing-report?date=2024-05-09");
++        var response = await _api.BackOffice().PostAsync($"/api/rentals/{id}/invoice", null);
++        var invoice = await response.Content.ReadFromJsonAsync<InvoiceDto>();
++
++        var line = Assert.Single(report!.Returns);
++        Assert.Equal((new DateTime(2024, 5, 8, 21, 30, 0), 0), (line.ReturnedAt, line.DaysLate));
++        Assert.Empty(nextDay!.Returns);
++        Assert.Equal("Hire", Assert.Single(invoice!.Lines).Description);
++    }
++
++    [Fact]
++    public async Task Csv_is_the_same_in_German_and_quotes_what_needs_it()
++    {
++        await ReturnAsync(new DateTimeOffset(2024, 5, 7, 17, 0, 0, TimeSpan.Zero), "Fenwick, Ada \"AF\"");
++        var clerk = _api.As("clerk", "BLD");
++        clerk.DefaultRequestHeaders.Add("Accept-Language", "de-DE");
++
++        var csv = await clerk.GetStringAsync("/api/depots/BLD/closing-report.csv?date=2024-05-07");
++
++        var row = csv.Split('\n')[1];
++        Assert.EndsWith(
++            ",\"Fenwick, Ada \"\"AF\"\"\",Pressure washer,1,2024-05-07 11:00,0,80.00", row);
++    }
++
++    [Fact]
++    public async Task Statement_shows_the_stored_total_of_an_invoiced_hire()
++    {
++        var customer = await _api.AddCustomerAsync();
++        var washer = await _api.AddEquipmentAsync("BLD", rate: 40m);
++        var rental = await _api.BookAsync(washer, customer);
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        await _api.PostAsync($"/api/rentals/{rental.Id}/return");
++        var response = await _api.BackOffice().PostAsync($"/api/rentals/{rental.Id}/invoice", null);
++        var invoice = await response.Content.ReadFromJsonAsync<InvoiceDto>();
++
++        var statement = await _api.BackOffice().GetFromJsonAsync<StatementDto>(
++            $"/api/customers/{customer.Id}/statement?month=2024-05");
++
++        var entry = Assert.Single(statement!.Entries);
++        Assert.Equal((false, invoice!.Total), (entry.Estimated, entry.Total));
++    }
++
++    private async Task<int> ReturnAsync(DateTimeOffset at, string name = "Ada Fenwick")
++    {
++        var rental = await _api.BookAsync(await _api.AddEquipmentAsync(), await _api.AddCustomerAsync(name));
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        _api.Clock.Now = at;
++        await _api.PostAsync($"/api/rentals/{rental.Id}/return");
++        return rental.Id;
++    }
++}

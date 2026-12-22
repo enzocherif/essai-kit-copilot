@@ -1,0 +1,533 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 41e7039..f100aaa 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,6 +1,8 @@
+ # Changelog
+ 
+ ## Unreleased
++- Two bookings made at the same moment can no longer promise the same unit.
++- A booking which fails leaves no deposit blocked.
+ 
+ ## 1.6.0
+ - Customer statement by month.
+diff --git a/docs/operations.md b/docs/operations.md
+index 27745fe..9133ba4 100644
+--- a/docs/operations.md
++++ b/docs/operations.md
+@@ -14,6 +14,12 @@ sends each request to either of them. Reminders are enabled on one instance only
+ | `Reminders:Interval` | time between two runs | `00:05:00` |
+ | `Reminders:BatchSize` | reminders handled in one run | `50` |
+ 
++## Deposits without a booking
++
++A hold is written in `DepositHolds` as soon as the provider blocks the money, and removed when the booking is stored.
++If the booking fails, the hold is released at once. Every 5 minutes, each instance releases again what could not be
++released, and the holds older than 10 minutes which an interrupted booking left behind.
++
+ ## Reminders
+ 
+ The worker looks for reminders that are due and whose rental is out, and sends one message for each.
+diff --git a/src/Quillfern.Api/Program.cs b/src/Quillfern.Api/Program.cs
+index d8e9808..656843a 100644
+--- a/src/Quillfern.Api/Program.cs
++++ b/src/Quillfern.Api/Program.cs
+@@ -30,6 +30,7 @@ builder.Services.AddDbContext<QuillfernDbContext>((services, options) =>
+ builder.Services.Configure<ReminderOptions>(builder.Configuration.GetSection(ReminderOptions.Section));
+ builder.Services.AddQuillfernServices();
+ builder.Services.AddHostedService<ReminderWorker>();
++builder.Services.AddHostedService<DepositReleaseWorker>();
+ 
+ var app = builder.Build();
+ 
+diff --git a/src/Quillfern.Api/Workers/DepositReleaseWorker.cs b/src/Quillfern.Api/Workers/DepositReleaseWorker.cs
+new file mode 100644
+index 0000000..e030830
+--- /dev/null
++++ b/src/Quillfern.Api/Workers/DepositReleaseWorker.cs
+@@ -0,0 +1,30 @@
++using Quillfern.Services.Deposits;
++
++namespace Quillfern.Api.Workers;
++
++/// <summary>Gives back the deposits left without a booking, see docs/operations.md.</summary>
++public sealed class DepositReleaseWorker(IServiceProvider services, ILogger<DepositReleaseWorker> logger) : BackgroundService
++{
++    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
++
++    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
++    {
++        using var timer = new PeriodicTimer(Interval);
++        while (await timer.WaitForNextTickAsync(stoppingToken))
++        {
++            try
++            {
++                using var scope = services.CreateScope();
++                var released = await scope.ServiceProvider.GetRequiredService<IDepositHoldService>().ReleaseAbandonedAsync();
++                if (released > 0)
++                {
++                    logger.LogInformation("{Count} deposit(s) without a booking released", released);
++                }
++            }
++            catch (Exception exception) when (exception is not OperationCanceledException)
++            {
++                logger.LogError(exception, "Deposit release run failed");
++            }
++        }
++    }
++}
+diff --git a/src/Quillfern.Domain/Entities/DepositHold.cs b/src/Quillfern.Domain/Entities/DepositHold.cs
+new file mode 100644
+index 0000000..83eca21
+--- /dev/null
++++ b/src/Quillfern.Domain/Entities/DepositHold.cs
+@@ -0,0 +1,12 @@
++namespace Quillfern.Domain.Entities;
++
++/// <summary>A deposit blocked for a booking which is not stored yet. The line goes when the booking is stored.</summary>
++public class DepositHold
++{
++    public int Id { get; set; }
++    public required string Reference { get; set; }
++    public DateTime CreatedAtUtc { get; set; }
++
++    /// <summary>No booking will take this hold: it has to be given back.</summary>
++    public bool Abandoned { get; set; }
++}
+diff --git a/src/Quillfern.Services/Data/QuillfernDbContext.cs b/src/Quillfern.Services/Data/QuillfernDbContext.cs
+index 1428300..5b3a5a8 100644
+--- a/src/Quillfern.Services/Data/QuillfernDbContext.cs
++++ b/src/Quillfern.Services/Data/QuillfernDbContext.cs
+@@ -10,6 +10,7 @@ public class QuillfernDbContext(DbContextOptions<QuillfernDbContext> options) :
+     public DbSet<Customer> Customers => Set<Customer>();
+     public DbSet<Rental> Rentals => Set<Rental>();
+     public DbSet<Invoice> Invoices => Set<Invoice>();
++    public DbSet<DepositHold> DepositHolds => Set<DepositHold>();
+     public DbSet<Reminder> Reminders => Set<Reminder>();
+     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+ 
+diff --git a/src/Quillfern.Services/Deposits/DepositHoldService.cs b/src/Quillfern.Services/Deposits/DepositHoldService.cs
+new file mode 100644
+index 0000000..32bcf87
+--- /dev/null
++++ b/src/Quillfern.Services/Deposits/DepositHoldService.cs
+@@ -0,0 +1,125 @@
++using Microsoft.EntityFrameworkCore;
++using Microsoft.Extensions.Logging;
++using Quillfern.Domain.Entities;
++using Quillfern.Services.Data;
++
++namespace Quillfern.Services.Deposits;
++
++/// <summary>
++/// Keeps track of the holds which have no booking yet, so that none stays blocked. Nothing here can be cancelled:
++/// the money is already blocked at the provider.
++/// </summary>
++public interface IDepositHoldService
++{
++    /// <summary>Writes the hold down, right after the provider has blocked the money.</summary>
++    Task RecordAsync(string reference);
++
++    /// <summary>Hands the hold over to a booking. To be called in the transaction which stores the booking.</summary>
++    Task ConfirmAsync(string reference);
++
++    /// <summary>Gives back the hold of a booking which failed. Never throws: what cannot be done now is tried again later.</summary>
++    Task AbandonAsync(string reference);
++
++    /// <summary>Gives back the holds which were abandoned or forgotten and returns how many were given back.</summary>
++    Task<int> ReleaseAbandonedAsync();
++}
++
++public sealed class DepositHoldService(
++    QuillfernDbContext db, IDepositGateway deposits, TimeProvider time, ILogger<DepositHoldService> logger) : IDepositHoldService
++{
++    /// <summary>Far longer than a booking takes between the hold and the save.</summary>
++    private static readonly TimeSpan ForgottenAfter = TimeSpan.FromMinutes(10);
++
++    public async Task RecordAsync(string reference)
++    {
++        var hold = new DepositHold { Reference = reference, CreatedAtUtc = time.GetUtcNow().UtcDateTime };
++        db.DepositHolds.Add(hold);
++        try
++        {
++            await db.SaveChangesAsync(CancellationToken.None);
++        }
++        catch
++        {
++            // Not written down: give it back now, nobody would do it later.
++            db.Entry(hold).State = EntityState.Detached;
++            await TryReleaseAsync(reference);
++            throw;
++        }
++    }
++
++    public async Task ConfirmAsync(string reference)
++    {
++        var removed = await db.DepositHolds
++            .Where(h => h.Reference == reference && !h.Abandoned)
++            .ExecuteDeleteAsync(CancellationToken.None);
++        if (removed != 1)
++        {
++            throw new InvalidOperationException($"Deposit {reference} was given back before the booking was stored.");
++        }
++    }
++
++    public async Task AbandonAsync(string reference)
++    {
++        try
++        {
++            // No line left means that the booking was stored after all: its deposit stays.
++            var claimed = await db.DepositHolds
++                .Where(h => h.Reference == reference)
++                .ExecuteUpdateAsync(set => set.SetProperty(h => h.Abandoned, true), CancellationToken.None);
++            if (claimed == 1)
++            {
++                await ReleaseAndForgetAsync(reference);
++            }
++        }
++        catch (Exception exception)
++        {
++            logger.LogError(exception, "Deposit {Reference} not released yet", reference);
++        }
++    }
++
++    public async Task<int> ReleaseAbandonedAsync()
++    {
++        var limit = time.GetUtcNow().UtcDateTime - ForgottenAfter;
++        await db.DepositHolds
++            .Where(h => h.CreatedAtUtc <= limit)
++            .ExecuteUpdateAsync(set => set.SetProperty(h => h.Abandoned, true), CancellationToken.None);
++        var references = await db.DepositHolds
++            .Where(h => h.Abandoned)
++            .Select(h => h.Reference)
++            .ToListAsync(CancellationToken.None);
++
++        var released = 0;
++        foreach (var reference in references)
++        {
++            try
++            {
++                await ReleaseAndForgetAsync(reference);
++                released++;
++            }
++            catch (Exception exception)
++            {
++                logger.LogError(exception, "Deposit {Reference} not released yet", reference);
++            }
++        }
++
++        return released;
++    }
++
++    private async Task ReleaseAndForgetAsync(string reference)
++    {
++        await deposits.ReleaseAsync(reference, CancellationToken.None);
++        await db.DepositHolds.Where(h => h.Reference == reference).ExecuteDeleteAsync(CancellationToken.None);
++    }
++
++    private async Task TryReleaseAsync(string reference)
++    {
++        try
++        {
++            await deposits.ReleaseAsync(reference, CancellationToken.None);
++        }
++        catch (Exception exception)
++        {
++            logger.LogError(exception, "Deposit {Reference} is blocked without a booking, release it by hand", reference);
++        }
++    }
++}
+diff --git a/src/Quillfern.Services/Rentals/RentalService.cs b/src/Quillfern.Services/Rentals/RentalService.cs
+index 477bff9..c4c5ace 100644
+--- a/src/Quillfern.Services/Rentals/RentalService.cs
++++ b/src/Quillfern.Services/Rentals/RentalService.cs
+@@ -14,6 +14,7 @@ public sealed class RentalService(
+     QuillfernDbContext db,
+     IAvailabilityService availability,
+     IDepositGateway deposits,
++    IDepositHoldService holds,
+     IAuditLog audit,
+     TimeProvider time) : IRentalService
+ {
+@@ -65,15 +66,16 @@ public sealed class RentalService(
+                 ?? throw new NotFoundException("Depot", request.ReturnDepot);
+         }
+ 
+-        var stock = await availability.GetAsync(equipment.Id, request.StartDate, request.EndDate, cancellationToken);
+-        if (stock.UnitsFree < request.Quantity)
+-        {
+-            throw new ConflictException($"Only {stock.UnitsFree} unit(s) of {equipment.Sku} are free over this period.");
+-        }
++        // A first look, so that no card is touched when the stock is already gone.
++        await EnsureInStockAsync(equipment, request, cancellationToken);
+ 
+         var currency = equipment.Depot.Currency;
+         var deposit = MoneyRules.Round(equipment.DailyRate * request.Quantity * DepositDays, currency);
+-        var reference = await deposits.AuthorizeAsync(customer.Id, deposit, currency, cancellationToken);
++        cancellationToken.ThrowIfCancellationRequested();
++
++        // Not cancellable from here on: a hold whose reference never reaches us could not be given back.
++        var reference = await deposits.AuthorizeAsync(customer.Id, deposit, currency, CancellationToken.None);
++        await holds.RecordAsync(reference);
+ 
+         var rental = new Rental
+         {
+@@ -93,16 +95,47 @@ public sealed class RentalService(
+             DepositAmount = deposit,
+             CreatedAtUtc = time.GetUtcNow().UtcDateTime
+         };
++        try
++        {
++            await StoreAsync(rental, request, staff);
++        }
++        catch
++        {
++            await holds.AbandonAsync(reference);
++            throw;
++        }
++
++        return ToDto(rental);
++    }
++
++    /// <summary>
++    /// The transaction takes the write lock of the database before the stock is counted again, so bookings are stored
++    /// one after the other, whichever instance serves them. The payment provider is never called while it is held.
++    /// </summary>
++    private async Task StoreAsync(Rental rental, BookRentalRequest request, StaffMember staff)
++    {
++        await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
++        await EnsureInStockAsync(rental.Equipment, request, CancellationToken.None);
+         db.Rentals.Add(rental);
+         db.Reminders.Add(new Reminder
+         {
+             Rental = rental,
+-            DueAtUtc = DepotTime.ToUtc(rental.EndDate, ReminderTime, returnDepot),
++            DueAtUtc = DepotTime.ToUtc(rental.EndDate, ReminderTime, rental.ReturnDepot),
+             Status = ReminderStatus.Pending
+         });
+         audit.Record(staff, "rental.booked", rental.Number);
+-        await db.SaveChangesAsync(cancellationToken);
+-        return ToDto(rental);
++        await db.SaveChangesAsync(CancellationToken.None);
++        await holds.ConfirmAsync(rental.DepositReference);
++        await transaction.CommitAsync(CancellationToken.None);
++    }
++
++    private async Task EnsureInStockAsync(Equipment equipment, BookRentalRequest request, CancellationToken cancellationToken)
++    {
++        var stock = await availability.GetAsync(equipment.Id, request.StartDate, request.EndDate, cancellationToken);
++        if (stock.UnitsFree < request.Quantity)
++        {
++            throw new ConflictException($"Only {stock.UnitsFree} unit(s) of {equipment.Sku} are free over this period.");
++        }
+     }
+ 
+     public async Task<RentalDto> PickUpAsync(int id, StaffMember staff, CancellationToken cancellationToken)
+diff --git a/src/Quillfern.Services/Schema/0004_deposit_holds.sql b/src/Quillfern.Services/Schema/0004_deposit_holds.sql
+new file mode 100644
+index 0000000..265ccdc
+--- /dev/null
++++ b/src/Quillfern.Services/Schema/0004_deposit_holds.sql
+@@ -0,0 +1,6 @@
++CREATE TABLE DepositHolds (
++    Id INTEGER PRIMARY KEY AUTOINCREMENT,
++    Reference TEXT NOT NULL UNIQUE,
++    CreatedAtUtc TEXT NOT NULL,
++    Abandoned INTEGER NOT NULL DEFAULT 0
++);
+diff --git a/src/Quillfern.Services/ServiceCollectionExtensions.cs b/src/Quillfern.Services/ServiceCollectionExtensions.cs
+index ad50e48..8c83fb8 100644
+--- a/src/Quillfern.Services/ServiceCollectionExtensions.cs
++++ b/src/Quillfern.Services/ServiceCollectionExtensions.cs
+@@ -24,6 +24,7 @@ public static class ServiceCollectionExtensions
+ 
+         services.AddScoped<SchemaUpgrader>();
+         services.AddScoped<IAuditLog, AuditLog>();
++        services.AddScoped<IDepositHoldService, DepositHoldService>();
+         services.AddScoped<CategoryCache>();
+         services.AddScoped<IDepotService, DepotService>();
+         services.AddScoped<IEquipmentService, EquipmentService>();
+diff --git a/tests/Quillfern.Tests/BookingSafetyTests.cs b/tests/Quillfern.Tests/BookingSafetyTests.cs
+new file mode 100644
+index 0000000..0f95c9e
+--- /dev/null
++++ b/tests/Quillfern.Tests/BookingSafetyTests.cs
+@@ -0,0 +1,178 @@
++using System.Net;
++using System.Net.Http.Json;
++using Microsoft.AspNetCore.Mvc.Testing;
++using Microsoft.AspNetCore.TestHost;
++using Microsoft.Extensions.DependencyInjection;
++using Microsoft.Extensions.DependencyInjection.Extensions;
++using Quillfern.Domain.Staff;
++using Quillfern.Services.Catalogue;
++using Quillfern.Services.Customers;
++using Quillfern.Services.Deposits;
++using Quillfern.Services.Rentals;
++using Quillfern.Tests.Support;
++
++namespace Quillfern.Tests;
++
++public sealed class BookingSafetyTests : IDisposable
++{
++    private readonly ApiFactory _api = new();
++    private readonly ScriptedGateway _gateway;
++
++    public BookingSafetyTests() => _gateway = new ScriptedGateway(_api.Deposits);
++
++    public void Dispose() => _api.Dispose();
++
++    [Fact]
++    public async Task Two_instances_booking_the_last_unit_at_once_serve_only_one()
++    {
++        var mixer = await _api.AddEquipmentAsync(units: 1);
++        var customer = await _api.AddCustomerAsync();
++        using var first = Instance();
++        using var second = Instance();
++        var clients = new[] { Client(first), Client(second) };
++        // Both have seen the unit free before either of them stores its booking.
++        _gateway.Meet(2);
++
++        var responses = await Task.WhenAll(clients.Select(c => c.PostAsJsonAsync("/api/rentals", Request(mixer, customer))));
++
++        Assert.Equal(
++            [HttpStatusCode.Created, HttpStatusCode.Conflict],
++            responses.Select(r => r.StatusCode).Order());
++        Assert.Single(_api.Deposits.Held);
++    }
++
++    [Fact]
++    public async Task A_busy_rush_never_promises_more_than_the_stock()
++    {
++        var mixer = await _api.AddEquipmentAsync(units: 3);
++        var customer = await _api.AddCustomerAsync();
++        using var first = Instance();
++        using var second = Instance();
++        var clients = new[] { Client(first), Client(second) };
++        _gateway.Meet(12);
++
++        var responses = await Task.WhenAll(Enumerable.Range(0, 12)
++            .Select(i => clients[i % 2].PostAsJsonAsync("/api/rentals", Request(mixer, customer))));
++
++        Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
++        Assert.Equal(9, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
++        Assert.Equal(3, _api.Deposits.Held.Count);
++    }
++
++    [Fact]
++    public async Task A_clerk_leaving_during_the_deposit_leaves_a_booking_with_its_deposit()
++    {
++        var mixer = await _api.AddEquipmentAsync();
++        var customer = await _api.AddCustomerAsync();
++        using var host = Instance();
++        using var scope = host.Services.CreateScope();
++        using var gone = new CancellationTokenSource();
++        _gateway.AfterHold = gone.Cancel;
++
++        await scope.ServiceProvider.GetRequiredService<IRentalService>().BookAsync(
++            Request(mixer, customer), new StaffMember("backoffice-", StaffRole.BackOffice, null), gone.Token);
++
++        Assert.Single(_api.Deposits.Held);
++        Assert.Single((await _api.BackOffice().GetFromJsonAsync<List<RentalDto>>("/api/rentals", ApiFactory.Json))!);
++    }
++
++    [Fact]
++    public async Task A_release_which_fails_is_tried_again()
++    {
++        var mixer = await _api.AddEquipmentAsync(units: 1);
++        var customer = await _api.AddCustomerAsync();
++        using var host = Instance();
++        var client = Client(host);
++        // The unit goes while the card is being checked, and the provider cannot release at that moment.
++        _gateway.AfterHold = () =>
++        {
++            _gateway.AfterHold = null;
++            _api.BookAsync(mixer, customer).GetAwaiter().GetResult();
++        };
++        _gateway.ReleaseFails = true;
++
++        var response = await client.PostAsJsonAsync("/api/rentals", Request(mixer, customer));
++
++        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
++        Assert.Equal(2, _api.Deposits.Held.Count);
++        _gateway.ReleaseFails = false;
++        Assert.Equal(1, await ReleaseAsync(host));
++        Assert.Single(_api.Deposits.Held);
++    }
++
++    [Fact]
++    public async Task A_hold_forgotten_by_an_interrupted_booking_is_released_later()
++    {
++        using var host = Instance();
++        var reference = await _gateway.AuthorizeAsync(1, 80m, "USD", CancellationToken.None);
++        using (var scope = host.Services.CreateScope())
++        {
++            await scope.ServiceProvider.GetRequiredService<IDepositHoldService>().RecordAsync(reference);
++        }
++
++        Assert.Equal(0, await ReleaseAsync(host));
++        _api.Clock.Now = _api.Clock.Now.AddMinutes(11);
++        Assert.Equal(1, await ReleaseAsync(host));
++        Assert.Empty(_api.Deposits.Held);
++    }
++
++    private static async Task<int> ReleaseAsync(WebApplicationFactory<Program> host)
++    {
++        using var scope = host.Services.CreateScope();
++        return await scope.ServiceProvider.GetRequiredService<IDepositHoldService>().ReleaseAbandonedAsync();
++    }
++
++    /// <summary>One more instance of the API on the same database.</summary>
++    private WebApplicationFactory<Program> Instance() => _api.WithWebHostBuilder(builder =>
++        builder.ConfigureTestServices(services =>
++        {
++            services.RemoveAll<IDepositGateway>();
++            services.AddSingleton<IDepositGateway>(_gateway);
++        }));
++
++    private static HttpClient Client(WebApplicationFactory<Program> host)
++    {
++        var client = host.CreateClient();
++        client.DefaultRequestHeaders.Add("X-Staff-Id", "backoffice-");
++        client.DefaultRequestHeaders.Add("X-Staff-Role", "backoffice");
++        return client;
++    }
++
++    private static BookRentalRequest Request(EquipmentDto equipment, CustomerDto customer) =>
++        new(customer.Id, equipment.Id, 1, new DateOnly(2024, 5, 6), new DateOnly(2024, 5, 8));
++
++    private sealed class ScriptedGateway(RecordingDepositGateway inner) : IDepositGateway
++    {
++        private readonly TaskCompletionSource _everyone = new(TaskCreationOptions.RunContinuationsAsynchronously);
++        private int _expected;
++        private int _arrived;
++
++        public Action? AfterHold { get; set; }
++        public bool ReleaseFails { get; set; }
++
++        public void Meet(int callers) => _expected = callers;
++
++        public async Task<string> AuthorizeAsync(int customerId, decimal amount, string currency, CancellationToken cancellationToken)
++        {
++            var reference = await inner.AuthorizeAsync(customerId, amount, currency, cancellationToken);
++            AfterHold?.Invoke();
++            cancellationToken.ThrowIfCancellationRequested();
++            if (_expected > 0)
++            {
++                if (Interlocked.Increment(ref _arrived) == _expected)
++                {
++                    _everyone.SetResult();
++                }
++
++                await _everyone.Task.WaitAsync(TimeSpan.FromSeconds(30), CancellationToken.None);
++            }
++
++            return reference;
++        }
++
++        public Task ReleaseAsync(string reference, CancellationToken cancellationToken) =>
++            ReleaseFails
++                ? throw new HttpRequestException("The provider does not answer.")
++                : inner.ReleaseAsync(reference, cancellationToken);
++    }
++}

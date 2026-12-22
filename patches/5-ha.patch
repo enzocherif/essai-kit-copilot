@@ -1,0 +1,206 @@
+diff --git a/docs/operations.md b/docs/operations.md
+index 27745fe..a917ed4 100644
+--- a/docs/operations.md
++++ b/docs/operations.md
+@@ -13,6 +13,8 @@ sends each request to either of them. Reminders are enabled on one instance only
+ | `Reminders:Enabled` | run the reminder worker in this instance | `true` |
+ | `Reminders:Interval` | time between two runs | `00:05:00` |
+ | `Reminders:BatchSize` | reminders handled in one run | `50` |
++| `Reminders:SendTimeout` | time allowed to the mail server for one message | `00:00:30` |
++| `Reminders:MaxAttempts` | failed attempts before a reminder becomes `Failed` | `5` |
+ 
+ ## Reminders
+ 
+@@ -21,4 +23,7 @@ The worker looks for reminders that are due and whose rental is out, and sends o
+ - A customer gets a given reminder once.
+ - A message which cannot be sent is tried again on the next run, one attempt per run. After 5 failed attempts the
+   reminder becomes `Failed` and is left alone. `Attempts` and `LastError` tell support what happened.
++- A refused address or a slow mail server only affects its own reminder: the other reminders of the run are still sent.
++- Each reminder is saved as soon as it is handled, so a sent reminder is never sent again.
++- Each run reads the customers from the database, so a corrected e-mail address is used on the next run without a restart.
+ - Stopping the service is not a failed attempt.
+diff --git a/src/Quillfern.Api/Workers/ReminderWorker.cs b/src/Quillfern.Api/Workers/ReminderWorker.cs
+index 95d2ad5..09d587c 100644
+--- a/src/Quillfern.Api/Workers/ReminderWorker.cs
++++ b/src/Quillfern.Api/Workers/ReminderWorker.cs
+@@ -15,13 +15,14 @@ public sealed class ReminderWorker(
+             return;
+         }
+ 
+-        using var scope = services.CreateScope();
+-        var reminders = scope.ServiceProvider.GetRequiredService<IReminderService>();
+         using var timer = new PeriodicTimer(options.Value.Interval);
+         while (await timer.WaitForNextTickAsync(stoppingToken))
+         {
+             try
+             {
++                // A scope per run: nothing read in an earlier run (such as a customer's e-mail address) is kept.
++                using var scope = services.CreateScope();
++                var reminders = scope.ServiceProvider.GetRequiredService<IReminderService>();
+                 var sent = await reminders.SendDueAsync(stoppingToken);
+                 if (sent > 0)
+                 {
+diff --git a/src/Quillfern.Services/Reminders/ReminderOptions.cs b/src/Quillfern.Services/Reminders/ReminderOptions.cs
+index 5340705..c89fd8e 100644
+--- a/src/Quillfern.Services/Reminders/ReminderOptions.cs
++++ b/src/Quillfern.Services/Reminders/ReminderOptions.cs
+@@ -7,4 +7,6 @@ public sealed class ReminderOptions
+     public bool Enabled { get; set; } = true;
+     public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(5);
+     public int BatchSize { get; set; } = 50;
++    public TimeSpan SendTimeout { get; set; } = TimeSpan.FromSeconds(30);
++    public int MaxAttempts { get; set; } = 5;
+ }
+diff --git a/src/Quillfern.Services/Reminders/ReminderService.cs b/src/Quillfern.Services/Reminders/ReminderService.cs
+index 8e26042..4bf74f2 100644
+--- a/src/Quillfern.Services/Reminders/ReminderService.cs
++++ b/src/Quillfern.Services/Reminders/ReminderService.cs
+@@ -17,6 +17,9 @@ public sealed class ReminderService(
+ {
+     public async Task<int> SendDueAsync(CancellationToken cancellationToken)
+     {
++        // Start from the database, not from objects kept from an earlier run: a corrected e-mail address must be used.
++        db.ChangeTracker.Clear();
++
+         var now = time.GetUtcNow().UtcDateTime;
+         var due = await db.Reminders
+             .Include(r => r.Rental).ThenInclude(r => r.Customer)
+@@ -27,16 +30,35 @@ public sealed class ReminderService(
+             .Take(options.Value.BatchSize)
+             .ToListAsync(cancellationToken);
+ 
++        var sent = 0;
+         foreach (var reminder in due)
+         {
+             reminder.Attempts++;
+-            await sender.SendAsync(Compose(reminder.Rental), cancellationToken);
+-            reminder.Status = ReminderStatus.Sent;
+-            reminder.SentAtUtc = now;
++            try
++            {
++                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
++                timeout.CancelAfter(options.Value.SendTimeout);
++                await sender.SendAsync(Compose(reminder.Rental), timeout.Token);
++                reminder.Status = ReminderStatus.Sent;
++                reminder.SentAtUtc = now;
++                reminder.LastError = null;
++                sent++;
++            }
++            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
++            {
++                // One refused address or a slow server only affects its own reminder; it is tried again on the next run.
++                reminder.LastError = $"{exception.GetType().Name}: {exception.Message}";
++                if (reminder.Attempts >= options.Value.MaxAttempts)
++                {
++                    reminder.Status = ReminderStatus.Failed;
++                }
++            }
++
++            // Saved one by one: a sent reminder is never sent again, whatever happens to the others.
++            await db.SaveChangesAsync(cancellationToken);
+         }
+ 
+-        await db.SaveChangesAsync(cancellationToken);
+-        return due.Count;
++        return sent;
+     }
+ 
+     private static NotificationMessage Compose(Rental rental)
+diff --git a/tests/Quillfern.Tests/ReminderTests.cs b/tests/Quillfern.Tests/ReminderTests.cs
+index 4496fe3..874b13f 100644
+--- a/tests/Quillfern.Tests/ReminderTests.cs
++++ b/tests/Quillfern.Tests/ReminderTests.cs
+@@ -1,4 +1,6 @@
++using System.Net.Http.Json;
+ using Microsoft.Extensions.DependencyInjection;
++using Quillfern.Services.Customers;
+ using Quillfern.Services.Reminders;
+ using Quillfern.Tests.Support;
+ 
+@@ -36,6 +38,66 @@ public sealed class ReminderTests : IDisposable
+         Assert.Equal(0, await RunAsync());
+     }
+ 
++    [Fact]
++    public async Task A_refused_address_does_not_hold_back_the_others_nor_repeat_the_sent_ones()
++    {
++        var equipment = await _api.AddEquipmentAsync();
++        var bad = await _api.AddCustomerAsync("Bad Address", "bad@example.test");
++        var good = await _api.AddCustomerAsync("Good Address", "good@example.test");
++        var badRental = await _api.BookAsync(equipment, bad);
++        var goodRental = await _api.BookAsync(equipment, good);
++        await _api.PostAsync($"/api/rentals/{badRental.Id}/pickup");
++        await _api.PostAsync($"/api/rentals/{goodRental.Id}/pickup");
++        _api.Sender.Refused.Add("bad@example.test");
++
++        _api.Clock.Now = new DateTimeOffset(2024, 5, 8, 14, 0, 0, TimeSpan.Zero);
++        Assert.Equal(1, await RunAsync());
++        Assert.Equal(0, await RunAsync());
++        Assert.Equal(0, await RunAsync());
++
++        Assert.Equal("good@example.test", Assert.Single(_api.Sender.Messages).To);
++    }
++
++    [Fact]
++    public async Task A_corrected_address_is_used_by_the_next_run_of_the_same_service()
++    {
++        var customer = await _api.AddCustomerAsync("Ada Fenwick", "old@example.test");
++        var rental = await _api.BookAsync(await _api.AddEquipmentAsync(), customer);
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        _api.Sender.Refused.Add("old@example.test");
++
++        _api.Clock.Now = new DateTimeOffset(2024, 5, 8, 14, 0, 0, TimeSpan.Zero);
++        using var scope = _api.Services.CreateScope();
++        var service = scope.ServiceProvider.GetRequiredService<IReminderService>();
++        Assert.Equal(0, await service.SendDueAsync(CancellationToken.None));
++
++        var correction = await _api.BackOffice().PutAsJsonAsync($"/api/customers/{customer.Id}",
++            new SaveCustomerRequest("Ada Fenwick", "new@example.test"));
++        correction.EnsureSuccessStatusCode();
++
++        Assert.Equal(1, await service.SendDueAsync(CancellationToken.None));
++        Assert.Equal("new@example.test", Assert.Single(_api.Sender.Messages).To);
++    }
++
++    [Fact]
++    public async Task A_reminder_is_given_up_after_the_last_attempt()
++    {
++        var customer = await _api.AddCustomerAsync("Ada Fenwick", "ada@example.test");
++        var rental = await _api.BookAsync(await _api.AddEquipmentAsync(), customer);
++        await _api.PostAsync($"/api/rentals/{rental.Id}/pickup");
++        _api.Sender.Refused.Add("ada@example.test");
++
++        _api.Clock.Now = new DateTimeOffset(2024, 5, 8, 14, 0, 0, TimeSpan.Zero);
++        for (var run = 0; run < 5; run++)
++        {
++            Assert.Equal(0, await RunAsync());
++        }
++
++        _api.Sender.Refused.Clear();
++        Assert.Equal(0, await RunAsync());
++        Assert.Empty(_api.Sender.Messages);
++    }
++
+     private async Task<int> RunAsync()
+     {
+         using var scope = _api.Services.CreateScope();
+diff --git a/tests/Quillfern.Tests/Support/Recorders.cs b/tests/Quillfern.Tests/Support/Recorders.cs
+index 74e461a..8b1fcbc 100644
+--- a/tests/Quillfern.Tests/Support/Recorders.cs
++++ b/tests/Quillfern.Tests/Support/Recorders.cs
+@@ -34,9 +34,15 @@ public sealed class RecordingDepositGateway : IDepositGateway
+ public sealed class RecordingSender : INotificationSender
+ {
+     public ConcurrentQueue<NotificationMessage> Messages { get; } = new();
++    public HashSet<string> Refused { get; } = new();
+ 
+     public Task SendAsync(NotificationMessage message, CancellationToken cancellationToken)
+     {
++        if (Refused.Contains(message.To))
++        {
++            throw new InvalidOperationException($"The mail server refused {message.To}.");
++        }
++
+         Messages.Enqueue(message);
+         return Task.CompletedTask;
+     }
