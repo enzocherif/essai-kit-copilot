@@ -48,3 +48,7 @@ Message à envoyer :
 ## 3. Chiffrer pour l'équipe
 
 `python credits.py RAPPORT.csv` lit ce rapport et donne la part des relectures automatiques.
+
+## 4. Vérifier le modèle vraiment utilisé
+
+Si un modèle n'est pas ouvert à votre compte, Copilot peut en prendre un autre **sans le dire**. Après la première réponse d'un agent, passer la souris sous la réponse : le nom du modèle et les jetons s'affichent.

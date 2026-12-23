@@ -266,10 +266,14 @@ Faux serveur de 46 outils. Question : quel ticket, parmi 120 longs tickets, parl
 
 Question sur les délais d'exécution d'Azure Functions. Serveur branché normalement : 0,525 crédit, 5 appels au serveur, réponse juste.
 
-Avec le filtre de la v8, le serveur répond bien, mais le sous-agent tourne en rond (6 appels et pas encore de réponse). Trois défauts trouvés, tous corrigés :
+Avec le filtre de la v8, le serveur répond bien, mais le sous-agent s'y reprend à 6 fois : 0,370 crédit, réponse juste. Trois défauts trouvés, tous corrigés :
 
 - Le serveur ajoute une remarque après sa liste : le filtre ne reconnaissait plus la liste.
 - Le filtre gardait le début des textes. Il garde maintenant les passages qui contiennent les mots cherchés : la page de 23 800 caractères tombe à 2 800, avec le tableau de la réponse entier.
 - Eco cherchait le sous-agent parmi les « skills » : deux appels perdus.
 
 La version corrigée est vérifiée sur la vraie page, mais pas encore dans VS Code.
+
+## Un modèle demandé peut être remplacé sans avertissement (23 décembre 2026)
+
+L'agent Eco réglé sur Haiku 5.5 a tourné sur GPT-6 Luna, sans aucun message, avec un abonnement personnel. Tâche complexe réussie (6 contrôles sur 6) pour 0,634 crédit, mais **ce n'est pas un essai de Haiku**.
