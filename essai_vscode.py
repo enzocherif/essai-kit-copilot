@@ -106,7 +106,7 @@ def new_project(name):
     project = HERE / f"essai-{name}-{number}"
     for file, text in FILES.items():
         (project / file).parent.mkdir(parents=True, exist_ok=True)
-        (project / file).write_text(text, encoding="utf-8", newline="")
+        (project / file).write_bytes(text.encode("utf-8"))
     run(["git", "init", "-q", str(project)])
     (project / ".github/eco").mkdir(parents=True)
     (project / ".github/eco/config.json").write_text(json.dumps({"test_command": f"{PY} -m unittest -q"}), encoding="utf-8")
