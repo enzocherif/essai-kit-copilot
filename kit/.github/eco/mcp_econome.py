@@ -90,7 +90,7 @@ def computed(text):
         low, high = min(values, key=lambda p: p[0]), max(values, key=lambda p: p[0])
         empty = f", {len(rows) - len(values)} empty" if len(values) < len(rows) else ""
         parts.append(f"{field}: lowest {low[0]}{label(low[1])}, highest {high[0]}{label(high[1])}{empty}")
-    return f"\n[Computed on this whole answer: {len(rows)} items" + "".join("; " + p for p in parts) + ". More items may exist on the server.]"
+    return f"\n[Computed on this whole answer: {len(rows)} items" + "".join("; " + p for p in parts) + ". If you asked for a page or a limit and it came back full, ask for the rest.]"
 
 
 def slim_result(result, limit):

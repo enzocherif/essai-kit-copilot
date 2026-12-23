@@ -89,7 +89,7 @@ def events(path):
     return lines
 
 
-def wait_for_copilot(begin, limit=600):
+def wait_for_copilot(begin, limit=1200):
     """The conversation started after `begin`, once the agent has really finished (not when it waits for an approval)."""
     end = time.time() + limit
     while time.time() < end:

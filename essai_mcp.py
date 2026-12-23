@@ -1,10 +1,14 @@
 """Essai MCP dans le vrai VS Code : la meme question avec le serveur branche normalement, puis avec le sous-agent et le filtre.
 
 Utilise les dossiers essai-simple-N et essai-complexe-N crees et approuves avec ESSAYER.cmd. Quelques credits Copilot.
+
+  python essai_mcp.py              la boite a outils, deux fois
+  python essai_mcp.py --comparer   le serveur branche normalement, puis la boite a outils
 """
 import json, shutil, subprocess, sys, time
 from pathlib import Path
 
+compare = "--comparer" in sys.argv
 sys.argv = [sys.argv[0], "--refaire"]
 import essai_vscode as E
 
@@ -94,9 +98,10 @@ if __name__ == "__main__":
     good = sorted((t["cree_le"], t["id"]) for t in space["TICKETS"] if t["etat"] == "ouvert" and t["priorite"] == "haute")
     E.say(f"Reponse attendue : {len(good)} tickets, le plus ancien {good[0]}")
     try:
-        trial("Serveur branche normalement, agent normal", "simple", "agent", {"type": "stdio", "command": PYTHON, "args": [".vscode/tickets.py"]})
-        trial("Boite a outils : agent Eco, sous-agent MCP, filtre", "complexe", "Eco",
-              {"type": "stdio", "command": PYTHON, "args": [".github/eco/mcp_econome.py", "filtre", "--outils", "lister_tickets,lire_ticket", "--max", "4000", "--", PYTHON, ".vscode/tickets.py"]})
+        if compare:
+            trial("Serveur branche normalement, agent normal", "simple", "agent", {"type": "stdio", "command": PYTHON, "args": [".vscode/tickets.py"]})
+        for folder in ["complexe"] if compare else ["simple", "complexe"]:
+            trial("Boite a outils : agent Eco, sous-agent MCP, filtre", folder, "Eco", {"type": "stdio", "command": PYTHON, "args": [".github/eco/mcp_econome.py", "filtre", "--outils", "lister_tickets,lire_ticket", "--max", "4000", "--", PYTHON, ".vscode/tickets.py"]})
         E.say("TERMINE")
     except BaseException as exc:
         E.say(f"ARRET : {type(exc).__name__}: {exc}")

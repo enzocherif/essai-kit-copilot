@@ -240,9 +240,10 @@ Vrai VS Code, Copilot gratuit, faux serveur de tickets (46 outils, environ 10 20
 | Serveur branché normalement, essai 1 | 0,539 | 113 900 | juste |
 | Serveur branché normalement, essai 2 | 0,402 | 95 900 | juste |
 | Eco, sous-agent et filtre (avant correction) | 0,176 | 28 700 | **fausse** : 12 tickets, mais mauvais plus ancien |
+| Eco, sous-agent et filtre (corrigé), 3 essais | 0,122, 0,167 et 0,166 | 28 800 à 29 000 | **juste, 3 fois sur 3** |
 
-Les données reçues par le sous-agent étaient complètes : GPT-6 Luna a mal comparé 12 dates. Le filtre calcule maintenant le nombre, le minimum et le maximum. Cette correction est testée hors de VS Code. Le nouvel essai réel n'est pas terminé.
+Les données reçues par le sous-agent étaient complètes : GPT-6 Luna a mal comparé 12 dates. Le filtre calcule maintenant le nombre, le minimum et le maximum. Depuis, 3 réponses justes sur 3 dans le vrai VS Code.
 
-Dans ces essais, VS Code chargeait le catalogue à la demande. Sans cela, l'écart serait plus grand.
+Soit environ 68 % de crédits en moins (0,15 contre 0,47 en moyenne), sur une seule question et un faux serveur. Dans ces essais, VS Code chargeait le catalogue à la demande. Sans cela, l'écart serait plus grand.
 
 Les agents DotNet, Python, Web, Azure, Donnees, Tests, Docs et GitHub n'ont pas été comparés à Eco sur de vraies tâches : leur avantage sur la qualité n'est pas mesuré.
