@@ -41,6 +41,14 @@ def test_no_options(srv): g,_=talk(flt(srv,"--max","0"),req(1,"tools/list"),req(
 def test_server_dies(tmp_path): f=tmp_path/"x.py";f.write_text("raise SystemExit(3)");p=subprocess.Popen(flt(f),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE);assert p.wait(20)==3 and b"Fatal" not in p.stderr.read()
 def test_bad_result(): assert M.slim_result({"content":None},9)=={"content":None} and M.slim_result({"structuredContent":1,"content":[]},9)=={"structuredContent":1,"content":[]} and M.slim_result({"content":[5,{"type":"text"}, {"type":"text","text":"{bad"}],"isError":True},99)=={"content":[5,{"type":"text"},{"type":"text","text":"{bad"}],"isError":True}
 def test_two_texts(): r=M.slim_result({"content":[{"type":"text","text":"a"*80},{"type":"text","text":"b"*80}]},100);assert len(r["content"])==1 and r["content"][0]["text"].startswith("a"*80+"\n"+"b"*19+"\n[CUT")
+D=[{"id":i,"date":d,"n":v,"ok":True,"t":"2026-01-01 x" if i else "z"} for i,(d,v) in enumerate([("2026-05-01",3),("2026-02-08T10:00:00Z",-1),("2026-12-22",None),("2026-03-15",9.5),("2026-06-01",0)])]
+def test_computed():
+    x=M.computed(json.dumps(D));assert "5 items; date: lowest 2026-02-08T10:00:00Z (id 1), highest 2026-12-22 (id 2); n: lowest -1 (id 1), highest 9.5 (id 3), 1 empty." in x and "ok:" not in x and "; t:" not in x
+    assert "5 items" in M.computed(json.dumps({"total":9,"items":D}))
+@pytest.mark.parametrize("v",["x","5","[1,2,3,4,5]",'{"a":[],"b":[]}',json.dumps(D[:4]),"null",'[{"a":1},{"a":"2026-01-01"},{"a":2},{},{}]'])
+def test_not_computed(v): assert "lowest" not in M.computed(v)
+def test_computed_survives_cut(): r=M.slim_result({"content":[{"type":"text","text":json.dumps(D)}]},50)["content"][0]["text"];assert "CUT: 50" in r and "lowest 2026-02-08" in r
+def test_computed_one_text_per_item(): r=M.slim_result({"content":[{"type":"text","text":json.dumps(d)} for d in D]},0)["content"];assert len(r)==6 and "lowest 2026-02-08" in r[5]["text"]
 def conf(p,srv,**k):
     (p/".vscode").mkdir();(p/".vscode/mcp.json").write_text('// commentaire\n{"servers": {"faux": '+json.dumps({"command":PY,"args":[str(srv)],**k})+', /* a */ "secret": {"command":"x","args":["${input:cle api}"]}, "url": {"url":"http://127.0.0.1:9/mcp"}, "casse": {"command":"commande_absente_x"},}, "inputs": []}',encoding="utf-8")
 def run(p,*a): return subprocess.run([PY,"-X","utf8",str(S),*a],cwd=p,capture_output=True,text=True,encoding="utf-8",timeout=60)

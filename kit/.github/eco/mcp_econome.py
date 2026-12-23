@@ -67,6 +67,32 @@ def compact(text):
     return text
 
 
+def computed(text):
+    """Count, smallest and largest of each date or number field of a JSON list. Small models misread these by eye."""
+    try:
+        rows = json.loads(text)
+    except ValueError:
+        return ""
+    if isinstance(rows, dict):
+        lists = [v for v in rows.values() if isinstance(v, list)]
+        rows = lists[0] if len(lists) == 1 else None
+    if not isinstance(rows, list) or len(rows) < 5 or not all(isinstance(x, dict) for x in rows):
+        return ""
+    key = next((k for k in ("id", "number", "key", "iid", "name") if all(k in x for x in rows)), None)
+    label = lambda x: f" ({key} {str(x[key])[:40]})" if key else ""
+    parts = []
+    for field in dict.fromkeys(k for x in rows for k in x):
+        values = [(x[field], x) for x in rows if x.get(field) is not None]
+        dates = all(isinstance(v, str) and re.match(r"\d{4}-\d\d-\d\d(?:$|[T ])", v) for v, _ in values)
+        numbers = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v, _ in values)
+        if field == key or len(values) < 2 or not (dates or numbers) or len(parts) == 5:
+            continue
+        low, high = min(values, key=lambda p: p[0]), max(values, key=lambda p: p[0])
+        empty = f", {len(rows) - len(values)} empty" if len(values) < len(rows) else ""
+        parts.append(f"{field}: lowest {low[0]}{label(low[1])}, highest {high[0]}{label(high[1])}{empty}")
+    return f"\n[Computed on this whole answer: {len(rows)} items" + "".join("; " + p for p in parts) + ". More items may exist on the server.]"
+
+
 def slim_result(result, limit):
     """Compact JSON, then keep the start of a long answer. The full text stays in a temporary file."""
     content = result.get("content")
@@ -75,13 +101,16 @@ def slim_result(result, limit):
     if not texts:
         return result
     result = {k: v for k, v in result.items() if k != "structuredContent"}  # the same data a second time
+    rows = texts if len(texts) == 1 else ["[" + ",".join(texts) + "]"]  # some servers send one text per item
+    facts = computed(rows[0])
     if not limit or sum(len(compact(t)) for t in texts) <= limit:
-        return {**result, "content": [{**c, "text": compact(c["text"])} if is_text(c) else c for c in content]}
+        items = [{**c, "text": compact(c["text"])} if is_text(c) else c for c in content]
+        return {**result, "content": items + ([{"type": "text", "text": facts.strip()}] if facts else [])}
     full, text = "\n".join(texts), "\n".join(compact(t) for t in texts)
     file = Path(tempfile.gettempdir()) / f"mcp-{hashlib.sha256(full.encode('utf-8', 'replace')).hexdigest()[:12]}.txt"
     file.write_text(full, encoding="utf-8", errors="replace")
     text = (f"{text[:limit]}\n[CUT: {limit} of {len(text)} characters shown. Full answer in {file}. Search that file, or call again asking "
-            "for fewer fields or fewer items. Do not repeat the same call.]")
+            "for fewer fields or fewer items. Do not repeat the same call.]" + facts)
     return {**result, "content": [{"type": "text", "text": text}, *[c for c in content if not is_text(c)]]}
 
 
@@ -249,6 +278,7 @@ tools: [{tools}]
 You answer one question with the {name} server. Your caller pays for every line you return.
 
 - Ask for the fewest items and fields that answer the question: use the limit, filter, and field arguments.
+- To count, rank, or find the oldest or largest: use the server's own sort or total, or the line "[Computed on this whole answer". Without either, write the values in order before you choose. Never judge by eye.
 - Never repeat a call with the same arguments. After two calls without the answer, say what is missing.
 - Return at most 15 lines: the facts asked for, with their identifiers or links. No raw JSON, no description of your steps.
 - Change something on the server only if the request asks for that exact change.

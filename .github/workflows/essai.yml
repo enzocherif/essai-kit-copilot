@@ -15,7 +15,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install pytest mcp
+      - run: python -m pip install pytest
+      - run: python -m pip install mcp  # vrai client MCP pour les tests, Python 3.10 ou plus
+        if: matrix.python != '3.9'
       - run: python -X utf8 -m pytest -q tests
       - run: python -X utf8 essai_vscode.py --preparer
       - if: always()
