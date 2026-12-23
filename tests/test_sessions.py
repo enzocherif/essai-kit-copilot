@@ -22,3 +22,8 @@ def test_nothing(tmp_path,capsys): make(tmp_path,"a",[]);assert sessions.main(["
 @pytest.mark.parametrize("bad",[{"model":None},{"inputTokens":"x"},{"copilotUsage":None},{"copilotUsage":{"totalNanoAiu":None}}])
 def test_missing_fields(tmp_path,bad): e=use(.1);e["data"]["usage"].update(bad);make(tmp_path,"a",[e]);assert sessions.read_session(tmp_path/"a/events.jsonl")["appels"]==1
 def test_started_yesterday(tmp_path,capsys): make(tmp_path,"a",[use(1,days=2),use(5)],days=2);assert sessions.main(["--dossier",str(tmp_path)])==0 and "5.000 credits" in capsys.readouterr().out
+def test_tools(tmp_path,capsys):
+    t=lambda i,n,c:[{"type":"tool.execution_start","timestamp":ts(),"data":{"toolCallId":i,"toolName":n}},{"type":"tool.execution_complete","timestamp":ts(),"data":{"toolCallId":i,"result":{"content":c}}}]
+    make(tmp_path,"a",t("1","github-list","x"*4000)+t("2","github-list","y"*400)+t("3","view",None)+[{"type":"tool.execution_complete","timestamp":ts(),"data":{"toolCallId":"9","result":None}}])
+    assert sessions.main(["--dossier",str(tmp_path),"--outils"])==0;o=capsys.readouterr().out.split("\n")[1].split();assert o==["github-list","2","1100","1000"]
+def test_no_tools(tmp_path): assert sessions.main(["--dossier",str(tmp_path),"--outils"])==1

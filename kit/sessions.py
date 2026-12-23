@@ -4,6 +4,7 @@
   python sessions.py --jours 7       les 7 derniers jours
   python sessions.py --csv sortie.csv
   python sessions.py --details       chaque appel au modele
+  python sessions.py --outils        les outils (MCP compris) qui remplissent le plus vos conversations
 
 VS Code (chat Copilot) et Copilot CLI ecrivent un fichier par conversation dans ~/.copilot/session-state. Ce format
 n'est pas documente : il a ete lu avec VS Code 1.151 et peut changer. En cas de doute, le rapport d'usage GitHub fait foi.
@@ -65,14 +66,44 @@ def read_session(path, since=None):
             "detail": calls}
 
 
+def tool_sizes(paths, since):
+    """{tool: [calls, characters returned to the model, longest answer]}"""
+    sizes = {}
+    for path in paths:
+        names = {}
+        with open(path, encoding="utf-8", errors="replace") as file:
+            for line in file:
+                try:
+                    item = json.loads(line)
+                    kind, data = item.get("type"), item.get("data") or {}
+                    if kind == "tool.execution_start":
+                        names[data["toolCallId"]] = str(data.get("toolName"))
+                    elif kind == "tool.execution_complete" and when(item["timestamp"]) >= since:
+                        content = (data.get("result") or {}).get("content", "")
+                        size = len(content if isinstance(content, str) else json.dumps(content, ensure_ascii=False))
+                        row = sizes.setdefault(names.get(data["toolCallId"], "?"), [0, 0, 0])
+                        row[0], row[1], row[2] = row[0] + 1, row[1] + size, max(row[2], size)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue
+    return sizes
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Vrais credits et tokens de vos conversations Copilot.")
     parser.add_argument("--jours", type=int, default=1)
     parser.add_argument("--csv")
     parser.add_argument("--details", action="store_true")
+    parser.add_argument("--outils", action="store_true")
     parser.add_argument("--dossier", default=str(Path.home() / ".copilot" / "session-state"))
     args = parser.parse_args(argv)
     since = (datetime.datetime.now().astimezone() - datetime.timedelta(days=max(args.jours, 1) - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    if args.outils:
+        sizes = tool_sizes(Path(args.dossier).glob("*/events.jsonl"), since)
+        print(f"{'Outil':<45}{'Appels':>7}{'Tokens':>9}{'Le plus long':>14}")
+        for name, (count, size, longest) in sorted(sizes.items(), key=lambda x: -x[1][1])[:25]:
+            print(f"{name[:44]:<45}{count:>7}{size // 4:>9}{longest // 4:>14}")
+        print("\nTokens estimes (4 caracteres par token). Chaque reponse est renvoyee a tous les appels suivants de la conversation.")
+        return 0 if sizes else 1
     rows = [r for f in Path(args.dossier).glob("*/events.jsonl") if (r := read_session(f, since))]
     rows.sort(key=lambda r: r["debut"])
     if not rows:
