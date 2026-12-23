@@ -1,6 +1,12 @@
-# Boîte à outils Copilot économe, v7
+# Boîte à outils Copilot économe, v8
 
 But : moins de tokens, un modèle rapide par défaut, un modèle fort pour le complexe. Rien ne ralentit Copilot pendant qu'il travaille.
+
+## Par où commencer
+
+1. `python diagnostic.py --jours 30`, sur le PC du travail, **avant** d'installer. Il classe vos fuites de crédits, de la plus grosse à la plus petite. Rien ne sort du PC et cela ne coûte aucun crédit.
+2. Lire `COUTS.md` : tout ce qui coûte et quoi faire. La relecture automatique des pull requests est à vérifier en premier.
+3. Installer, travailler une semaine, relancer le diagnostic et comparer.
 
 ## Installer (5 minutes)
 
@@ -54,11 +60,11 @@ Catalogues sérieux où piocher, un élément à la fois : `dotnet/skills` (équ
 | Contrôle final (`.github/eco`) | Lance les tests des parties modifiées, une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. Aucun token s'ils passent |
 | Alerte de conversation longue | Une fois, à 80 000 tokens |
 
-**Vous utilisez des serveurs MCP ? Lire `MCP.md`.** À faire aussi : dans **Configure Tools**, décocher ce qui ne sert pas (navigateur, notebooks, GitHub, automatisations). Cela aide tous les agents.
+**Vous utilisez des serveurs MCP ? Lire `MCP.md`** (les dépôts comparés sont dans `DEPOTS.md`). À faire aussi : dans **Configure Tools**, décocher ce qui ne sert pas (navigateur, notebooks, GitHub, automatisations). Cela aide tous les agents.
 
 ## Mesurer
 
-`python sessions.py --jours 7` (ou `--outils` pour voir quels outils bavardent) lit sur votre PC les vrais crédits de chaque conversation. Le lancer **avant** d'installer donne le point de comparaison. `credits.py` lit le rapport d'usage GitHub de l'équipe.
+`python sessions.py --jours 7` (ou `--outils` pour voir quels outils bavardent) lit sur votre PC les vrais crédits de chaque conversation. `diagnostic.py` dit pourquoi elles coûtent. `credits.py` lit le rapport d'usage GitHub de l'équipe, relectures automatiques comprises.
 
 ## Régler (`.github/eco/config.json`)
 

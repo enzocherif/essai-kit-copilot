@@ -2,13 +2,14 @@
 
 Utilise les dossiers essai-simple-N et essai-complexe-N crees et approuves avec ESSAYER.cmd. Quelques credits Copilot.
 
-  python essai_mcp.py              la boite a outils, deux fois
-  python essai_mcp.py --comparer   le serveur branche normalement, puis la boite a outils
+  python essai_mcp.py              trouver un mot dans 120 longs tickets, deux fois avec la boite a outils
+  --dates      l'autre question : compter, et trouver le plus ancien
+  --comparer   d'abord le serveur branche normalement, puis la boite a outils
 """
 import json, shutil, subprocess, sys, time
 from pathlib import Path
 
-compare = "--comparer" in sys.argv
+dates, compare = "--dates" in sys.argv, "--comparer" in sys.argv
 sys.argv = [sys.argv[0], "--refaire"]
 import essai_vscode as E
 
@@ -17,7 +18,7 @@ import json, sys
 sys.stdin.reconfigure(encoding="utf-8"); sys.stdout.reconfigure(encoding="utf-8")
 TICKETS = [{"id": i, "titre": f"Incident {i} sur le module {i % 9}", "etat": "ouvert" if i % 3 else "ferme", "priorite": "haute" if i % 7 == 0 else "normale",
             "cree_le": f"2026-{1 + (i * 5) % 12:02d}-{1 + (i * 11) % 28:02d}", "auteur": {"nom": f"Personne {i % 13}", "profil": f"https://tickets.example/p/{i % 13}"},
-            "description": f"Le traitement du module {i % 9} s'arrete avec un message d'erreur. Etapes, environnement et journal joints. " * 6} for i in range(1, 121)]
+            "description": f"Le traitement du module {i % 9} s'arrete avec un message d'erreur. Etapes, environnement et journal joints. " * 6 + ("Le capteur B47 est debranche depuis le 14 mars. " if i == 94 else "") + "Merci de votre aide."} for i in range(1, 121)]
 F = {"type": "array", "items": {"type": "string"}, "description": "Champs a renvoyer : id, titre, etat, priorite, cree_le, auteur, description. Par defaut tous."}
 def tool(name, text, props):
     return {"name": name, "description": text, "inputSchema": {"type": "object", "properties": props}}
@@ -47,6 +48,8 @@ for line in sys.stdin:
     if i is not None: print(json.dumps({"jsonrpc": "2.0", "id": i, "result": r}, ensure_ascii=False), flush=True)
 '''
 ASK = "Dans le gestionnaire de tickets (serveur MCP tickets), combien de tickets ouverts ont la priorité haute, et quel est le plus ancien (numéro et date) ?"
+if not dates:
+    ASK = "Dans le gestionnaire de tickets (serveur MCP tickets), un ticket parle du capteur B47. Quel est son numéro, qui l'a créé, et que dit-il exactement sur ce capteur ?"
 PYTHON = sys.executable
 
 
@@ -96,7 +99,7 @@ if __name__ == "__main__":
     space = {}
     exec(SERVER.split("for line in sys.stdin")[0].split("sys.stdout.reconfigure(encoding=\"utf-8\")", 1)[1], space)
     good = sorted((t["cree_le"], t["id"]) for t in space["TICKETS"] if t["etat"] == "ouvert" and t["priorite"] == "haute")
-    E.say(f"Reponse attendue : {len(good)} tickets, le plus ancien {good[0]}")
+    E.say(f"Reponse attendue : {len(good)} tickets, le plus ancien {good[0]}" if dates else "Reponse attendue : ticket 94, Personne 3, debranche depuis le 14 mars")
     try:
         if compare:
             trial("Serveur branche normalement, agent normal", "simple", "agent", {"type": "stdio", "command": PYTHON, "args": [".vscode/tickets.py"]})

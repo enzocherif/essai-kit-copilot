@@ -31,24 +31,53 @@ def talk(cmd,*msgs):
     b=time.time();p.stdin.close();p.wait(15);t.cancel();assert time.time()-b<10;p.stdout.close();return got,other
 def flt(srv,*a): return [PY,str(S),"filtre",*a,"--",PY,str(srv)]
 req=lambda i,m,**p:{"jsonrpc":"2.0","id":i,"method":m,"params":p}
+TXT=lambda m:m["result"]["content"][0]["text"]
 def test_filter(srv):
-    g,o=talk(flt(srv,"--outils","t1,t2","--max","300"),req(1,"initialize"),req("a","tools/list"),req(3,"tools/call",name="t1",arguments={"n":200}),req(4,"tools/call",name="t9",arguments={}),req(5,"ping"),req(6,"tools/call",name="t2",arguments={"n":1}))
-    assert [t["name"] for t in g["a"]["result"]["tools"]]==["t1","t2"] and "outputSchema" not in g["a"]["result"]["tools"][0] and g["a"]["result"]["nextCursor"]=="b"
-    r=g[3]["result"];x=r["content"][0]["text"];assert "structuredContent" not in r and "CUT: 300" in x and len(x)<700 and r["content"][1]["type"]=="image"
-    f=x.split("Full answer in ")[1].split(". Search")[0];assert len(json.loads(Path(f).read_text(encoding="utf-8")))==200
-    assert "not enabled" in g[4]["error"]["message"] and g[5]["result"]=={} and g[6]["result"]["content"][0]["text"]=='[{"id":0,"titre":"'+"é"*20+'"}]' and len(o)==2
-def test_no_options(srv): g,_=talk(flt(srv,"--max","0"),req(1,"tools/list"),req(2,"tools/call",name="t1",arguments={"n":500}));assert len(g[1]["result"]["tools"])==23 and "CUT" not in g[2]["result"]["content"][0]["text"]
+    g,o=talk(flt(srv,"--outils","t1,t2","--max","300"),req(1,"initialize"),req("a","tools/list"),req("b","tools/list",cursor="b"),req(3,"tools/call",name="t1",arguments={"n":200}),req(4,"tools/call",name="t9",arguments={}),req(5,"ping"),req(6,"tools/call",name="t2",arguments={"n":1}))
+    assert [t["name"] for t in g["a"]["result"]["tools"]]==["t1","t2"] and "outputSchema" not in g["a"]["result"]["tools"][0] and g["a"]["result"]["nextCursor"]=="b" and [t["name"] for t in g["b"]["result"]["tools"]]==[M.SEARCH]
+    r=g[3]["result"];x=TXT(g[3]);assert "structuredContent" not in r and "of 200 items shown" in x and len(x)<900 and r["content"][1]["type"]=="image" and json.loads(x.split("\n")[0])["columns"]==["id","titre"]
+    assert "not enabled" in g[4]["error"]["message"] and g[5]["result"]=={} and TXT(g[6])=='[{"id":0,"titre":"'+"é"*20+'"}]' and len(o)==2
+def test_no_options(srv): g,_=talk(flt(srv,"--max","0"),req(1,"tools/list"),req(2,"tools/call",name="t1",arguments={"n":500}));assert len(g[1]["result"]["tools"])==23 and "CUT" not in TXT(g[2]) and len(json.loads(TXT(g[2]).split("\n")[0])["rows"])==500
+def ask(p,m): p.stdin.write(json.dumps(m).encode()+b"\n");p.stdin.flush();return next(d for d in (json.loads(l) for l in p.stdout) if d.get("id")==m["id"])
+def test_search_live(srv):
+    p=subprocess.Popen(flt(srv,"--max","500"),stdin=subprocess.PIPE,stdout=subprocess.PIPE);x=TXT(ask(p,req(1,"tools/call",name="t1",arguments={"n":300})));ref=x.split("with ref ")[1].split(".")[0]
+    s=lambda **k:TXT(ask(p,req(2,"tools/call",name=M.SEARCH,arguments=k)))
+    assert s(ref=ref,query="299")=='[1 of 300 items match, 1 shown from 0]\n[{"id":299,"titre":"'+"é"*20+'"}]' and s(ref=ref,sort="-id",fields=["id"],limit=2)=='[300 of 300 items match, 2 shown from 0]\n[{"id":299},{"id":298}]\n[Computed on this whole answer: 300 items.]'
+    assert "Unknown ref. Available: r1" in s(ref="zz") and "Unknown ref" in s() and "No item" in s(ref=ref,query="absent") and "No field x. Fields: id, titre" in s(ref=ref,sort="x") and '"id":250' in s(ref=ref,offset=250,limit=1)
+    for bad in({"ref":ref,"limit":"x","offset":-5,"fields":"id","query":5,"sort":7},{"ref":ref,"limit":10**9,"offset":10**9},{"ref":[1]},{"ref":ref,"fields":[1,None]}): assert isinstance(s(**bad),str)
+    p.stdin.close();assert p.wait(10)==0
 def test_server_dies(tmp_path): f=tmp_path/"x.py";f.write_text("raise SystemExit(3)");p=subprocess.Popen(flt(f),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE);assert p.wait(20)==3 and b"Fatal" not in p.stderr.read()
-def test_bad_result(): assert M.slim_result({"content":None},9)=={"content":None} and M.slim_result({"structuredContent":1,"content":[]},9)=={"structuredContent":1,"content":[]} and M.slim_result({"content":[5,{"type":"text"}, {"type":"text","text":"{bad"}],"isError":True},99)=={"content":[5,{"type":"text"},{"type":"text","text":"{bad"}],"isError":True}
-def test_two_texts(): r=M.slim_result({"content":[{"type":"text","text":"a"*80},{"type":"text","text":"b"*80}]},100);assert len(r["content"])==1 and r["content"][0]["text"].startswith("a"*80+"\n"+"b"*19+"\n[CUT")
+A=lambda n=0:M.Answers(n)
+one=lambda t,n=0:A(n).slim({"content":[{"type":"text","text":t}]})["content"][0]["text"]
+def test_bad_result(): assert A(9).slim({"content":None})=={"content":None} and A(9).slim({"structuredContent":1,"content":[]})=={"structuredContent":1,"content":[]} and A(99).slim({"content":[5,{"type":"text"},{"type":"text","text":"{bad"}],"isError":True})=={"content":[{"type":"text","text":"{bad"},5,{"type":"text"}],"isError":True}
+def test_two_texts(): r=A(100).slim({"content":[{"type":"text","text":"a"*80},{"type":"text","text":"b"*80}]})["content"];assert len(r)==1 and r[0]["text"].startswith("a"*75) and "CUT" in r[0]["text"]
 D=[{"id":i,"date":d,"n":v,"ok":True,"t":"2026-01-01 x" if i else "z"} for i,(d,v) in enumerate([("2026-05-01",3),("2026-02-08T10:00:00Z",-1),("2026-12-22",None),("2026-03-15",9.5),("2026-06-01",0)])]
 def test_computed():
-    x=M.computed(json.dumps(D));assert "5 items; date: lowest 2026-02-08T10:00:00Z (id 1), highest 2026-12-22 (id 2); n: lowest -1 (id 1), highest 9.5 (id 3), 1 empty." in x and "ok:" not in x and "; t:" not in x
-    assert "5 items" in M.computed(json.dumps({"total":9,"items":D}))
-@pytest.mark.parametrize("v",["x","5","[1,2,3,4,5]",'{"a":[],"b":[]}',json.dumps(D[:4]),"null",'[{"a":1},{"a":"2026-01-01"},{"a":2},{},{}]'])
-def test_not_computed(v): assert "lowest" not in M.computed(v)
-def test_computed_survives_cut(): r=M.slim_result({"content":[{"type":"text","text":json.dumps(D)}]},50)["content"][0]["text"];assert "CUT: 50" in r and "lowest 2026-02-08" in r
-def test_computed_one_text_per_item(): r=M.slim_result({"content":[{"type":"text","text":json.dumps(d)} for d in D]},0)["content"];assert len(r)==6 and "lowest 2026-02-08" in r[5]["text"]
+    x=one(json.dumps(D));assert "5 items; date: lowest 2026-02-08T10:00:00Z (id 1), highest 2026-12-22 (id 2); n: lowest -1 (id 1), highest 9.5 (id 3), 1 empty." in x and "ok:" not in x and "; t:" not in x
+    x=one(json.dumps({"total":9,"vide":None,"items":D}));assert "5 items" in x and x.startswith('{"total":9}\n')
+@pytest.mark.parametrize("v",["x","5","[1,2,3,4,5]",'{"a":[],"b":[]}',json.dumps(D[:4]),"null",'[{"a":1},{"a":"2026-01-01"},{"a":2},{},{}]',"[]","{}",""])
+def test_not_computed(v): assert "lowest" not in one(v) and "lowest" not in one(v,50)
+def test_computed_survives_cut(): r=one(json.dumps(D),50);assert "CUT" in r and "lowest 2026-02-08" in r
+def test_one_text_per_item(): r=A().slim({"content":[{"type":"text","text":json.dumps(d)} for d in D]})["content"];assert len(r)==1 and "lowest 2026-02-08" in r[0]["text"] and '"columns":["id","date","n","ok","t"]' in r[0]["text"]
+def test_clean(): assert json.loads(one(json.dumps({"a":None,"b":"","c":[],"d":{"e":None},"f":0,"g":False,"h":"x","i":"A"*900,"j":"data:image/png;base64,"+"iVBO"*200,"k":"mot "*300})))=={"f":0,"g":False,"h":"x","i":"[binary data, 900 characters, not shown]","j":"[binary data, 822 characters, not shown]","k":"mot "*300}
+def test_long_text_shortened(): x=one(json.dumps([{"id":i,"body":"mot "*2000} for i in range(9)]),4000);assert "9 of 9 items shown, long texts shortened" in x and "...(+7840)" in x and len(x)<4500
+def test_huge_record(): x=one(json.dumps([{"id":i,"l":list(range(3000))} for i in range(3)]),500);assert len(x)<900 and "0 of 3 items" in x
+def test_log_cut_and_searched():
+    a=A(400);t="\n".join(f"ligne {i} "+("ÉCHEC capteur" if i==777 else "ok") for i in range(1000));x=a.slim({"content":[{"type":"text","text":t}]})["content"][0]["text"];assert "CUT" in x and len(x)<700
+    assert a.search({"ref":"r1","query":"echec CAPTEUR"})=="[1 of 1000 lines match, 1 to 1 shown]\n778: ligne 777 ÉCHEC capteur"
+def test_deep_json_searched(): a=A(100);a.slim({"content":[{"type":"text","text":json.dumps({"a":{"b":{"cle":"valeur "*30,"z":[1,2]}}})}]});assert "cle" in a.search({"ref":"r1","query":"cle"})
+def test_memory_bounded():
+    a=A(10)
+    for i in range(50): a.slim({"content":[{"type":"text","text":"x"*99+str(i)}]})
+    assert len(a.saved)==20 and "r50" in a.saved
+def test_random_nothing_lost():
+    import random;R=random.Random(7);cell=lambda:R.choice([None,"",0,-3,2.5,True,False,"é\"\n,|","2026-01-02",[1,None],{"x":None,"y":[]},{"k":"v"},"long "*30])
+    for _ in range(400):
+        keys=["c%d"%i for i in range(R.randint(1,14))];rows=[{k:cell() for k in keys if R.random()<R.choice([1,.7])} for _ in range(R.randint(1,12))]
+        x=one(json.dumps(rows));first=json.loads(x.split("\n")[0]) if rows else [];back=[dict(zip(first["columns"],v)) for v in first["rows"]] if isinstance(first,dict) else first
+        assert M.clean(back)==M.clean(rows)
+        for n in(60,300,2000): y=one(json.dumps(rows),n);assert len(y)<n+1700
+def test_schema(): s={"$schema":"x","title":"T","type":"object","properties":{"title":{"title":"Title","type":"string"},"d":{"default":{"title":"garde"},"anyOf":[{"title":"z","type":"null"}]}},"required":["title"]};assert M.slim_schema(s)=={"type":"object","properties":{"title":{"type":"string"},"d":{"default":{"title":"garde"},"anyOf":[{"type":"null"}]}},"required":["title"]}
 def conf(p,srv,**k):
     (p/".vscode").mkdir();(p/".vscode/mcp.json").write_text('// commentaire\n{"servers": {"faux": '+json.dumps({"command":PY,"args":[str(srv)],**k})+', /* a */ "secret": {"command":"x","args":["${input:cle api}"]}, "url": {"url":"http://127.0.0.1:9/mcp"}, "casse": {"command":"commande_absente_x"},}, "inputs": []}',encoding="utf-8")
 def run(p,*a): return subprocess.run([PY,"-X","utf8",str(S),*a],cwd=p,capture_output=True,text=True,encoding="utf-8",timeout=60)
@@ -58,9 +87,9 @@ def test_measure(tmp_path,srv):
     assert run(tmp_path,"mesurer","--serveur","faux").stdout.count("  t")==46
 def test_measure_absent(tmp_path): assert run(tmp_path,"mesurer").returncode==1
 def test_measure_filtered(tmp_path,srv):
-    (tmp_path/".vscode").mkdir();c=flt(srv,"--outils","t1,t2");(tmp_path/".vscode/mcp.json").write_text(json.dumps({"servers":{"f":{"command":c[0],"args":c[1:]}}}),encoding="utf-8");assert "  2 outils" in run(tmp_path,"mesurer").stdout
+    (tmp_path/".vscode").mkdir();c=flt(srv,"--outils","t1,t2");(tmp_path/".vscode/mcp.json").write_text(json.dumps({"servers":{"f":{"command":c[0],"args":c[1:]}}}),encoding="utf-8");assert "  3 outils" in run(tmp_path,"mesurer").stdout
 def test_agent(tmp_path):
-    assert run(tmp_path,"agent","mon serveur","--outils","a, b").returncode==0;t=(tmp_path/".github/agents/mcp-mon-serveur.agent.md").read_text(encoding="utf-8");assert "tools: ['mon serveur/a', 'mon serveur/b']" in t
+    assert run(tmp_path,"agent","mon serveur","--outils","a, b").returncode==0;t=(tmp_path/".github/agents/mcp-mon-serveur.agent.md").read_text(encoding="utf-8");assert "tools: ['mon serveur/a', 'mon serveur/b', 'mon serveur/search_saved_answer']" in t
     assert run(tmp_path,"agent","mon serveur").returncode==1 and run(tmp_path,"agent","x").returncode==0 and "['x/*']" in (tmp_path/".github/agents/mcp-x.agent.md").read_text()
 def test_jsonc(tmp_path): f=tmp_path/"a.json";f.write_text('{"u":"http://x/*y*/", //c\n "l":[1,2,],}');assert M.read_jsonc(f)=={"u":"http://x/*y*/","l":[1,2]}
 def test_http(tmp_path):
@@ -84,8 +113,55 @@ def test_official_client(tmp_path):
         async with stdio_client(StdioServerParameters(command=PY,args=flt(f,"--outils","liste","--max","500")[1:])) as (a,b):
             async with ClientSession(a,b) as s:
                 await s.initialize();t=(await s.list_tools()).tools;r=await s.call_tool("liste",{"n":300});return t,r
-    t,r=asyncio.run(asyncio.wait_for(go(),40));assert [x.name for x in t]==["liste"] and not getattr(r,'isError',getattr(r,'is_error',False)) and sum(len(c.text) for c in r.content if c.type=="text")<2500
+    t,r=asyncio.run(asyncio.wait_for(go(),40));assert [x.name for x in t]==["liste",M.SEARCH] and not getattr(r,'isError',getattr(r,'is_error',False)) and sum(len(c.text) for c in r.content if c.type=="text")<2500
 AG=sorted((S.parent.parent/"agents").glob("*.agent.md"))
 @pytest.mark.parametrize("f",AG,ids=lambda f:f.stem)
 def test_agents(f):
     t=f.read_text(encoding="utf-8");h,b=t.split("---\n",2)[1:];d=dict(l.split(": ",1) for l in h.strip().split("\n"));assert {"name","description","tools"}<=set(d) and len(b)<2800 and ("*" not in d["tools"]) and ": " not in d["description"]
+class Srv:
+    """Serveur distant de test : session, reponses JSON ou evenements, pannes."""
+    def __init__(s,sse=True):
+        from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+        me=s;s.seen=[];s.deleted=0
+        class H(BaseHTTPRequestHandler):
+            def log_message(h,*a): pass
+            def do_DELETE(h): me.deleted+=1;h.send_response(200);h.end_headers()
+            def do_POST(h):
+                m=json.loads(h.rfile.read(int(h.headers["Content-Length"])));me.seen.append((m.get("method"),dict(h.headers)))
+                if h.headers.get("Authorization")!="Bearer jeton": h.send_response(401);h.end_headers();return
+                if "id" not in m: h.send_response(202);h.end_headers();return
+                if m["method"]!="initialize" and h.headers.get("Mcp-Session-Id")!="s1": h.send_response(400);h.end_headers();h.wfile.write(b"no session");return
+                a=(m.get("params") or {}).get("arguments") or {}
+                if a.get("panne"): h.connection.close();return
+                time.sleep(a.get("attend",0));r={"initialize":{"protocolVersion":"2025-06-18"},"tools/list":{"tools":[{"name":"a","inputSchema":{}},{"name":"b"}]}}.get(m["method"],{"content":[{"type":"text","text":json.dumps([{"id":i,"v":i*2} for i in range(a.get("n",3))])}]})
+                h.send_response(200);h.send_header("Mcp-Session-Id","s1");body=json.dumps({"jsonrpc":"2.0","id":m["id"],"result":r})
+                if sse: h.send_header("Content-Type","text/event-stream; charset=utf-8");h.end_headers();h.wfile.write((': bonjour\r\n\r\nevent: message\r\ndata: {"jsonrpc":"2.0","method":"notifications/progress"}\r\n\r\nid: 4\r\ndata: '+body.replace(",",",\r\ndata: ",1)+"\r\n\r\n").encode())
+                else: h.send_header("Content-Type","application/json");h.end_headers();h.wfile.write(body.encode())
+        s.h=ThreadingHTTPServer(("127.0.0.1",0),H);threading.Thread(target=s.h.serve_forever,daemon=True).start();s.url=f"http://127.0.0.1:{s.h.server_port}/mcp"
+@pytest.mark.parametrize("sse",[True,False])
+def test_remote(sse,monkeypatch):
+    monkeypatch.setenv("JETON_X","jeton");w=Srv(sse);t=time.time()
+    c=[PY,str(S),"filtre","--outils","a","--max","300","--url",w.url,"--entete","Authorization: Bearer ${env:JETON_X}"]
+    g,o=talk(c,req(1,"initialize"),{"jsonrpc":"2.0","method":"notifications/initialized"},req(2,"tools/list"),req(3,"tools/call",name="a",arguments={"n":400}),req(4,"tools/call",name="b"),*[req(i,"tools/call",name="a",arguments={"attend":1}) for i in range(10,15)])
+    assert [x["name"] for x in g[2]["result"]["tools"]]==["a",M.SEARCH] and "of 400 items shown" in TXT(g[3]) and "error" in g[4] and time.time()-t<4.5 and w.deleted==1
+    assert [h.get("MCP-Protocol-Version",h.get("Mcp-Protocol-Version")) for m,h in w.seen if m=="tools/list"]==["2025-06-18"] or any(k.lower()=="mcp-protocol-version" for m,h in w.seen if m=="tools/list" for k in h)
+def test_remote_problems():
+    w=Srv();c=[PY,str(S),"filtre","--url",w.url];g,_=talk(c,req(1,"initialize"));assert "asks for a login" in g[1]["error"]["message"]
+    g,_=talk(c+["--entete","Authorization: Bearer jeton"],req(1,"initialize"),req(2,"tools/call",name="a",arguments={"panne":1}));assert g[2]["error"]["message"]
+    g,_=talk([PY,str(S),"filtre","--url","http://127.0.0.1:9/x"],req(1,"initialize"));assert "error" in g[1]
+def test_bad_command_line():
+    for a in(["filtre"],["filtre","--url","http://x","--","cmd"],["filtre","--url","http://x","--entete","A: ${input:cle}"]): assert subprocess.run([PY,str(S),*a],stdin=subprocess.DEVNULL,capture_output=True,timeout=20).returncode==2
+def test_client_garbage(srv):
+    p=subprocess.Popen(flt(srv),stdin=subprocess.PIPE,stdout=subprocess.PIPE);p.stdin.write(b'pas du json\n\n5\nnull\n[{"jsonrpc":"2.0","id":1,"method":"ping"}]\n{"jsonrpc":"2.0","id":2,"method":"tools/call","params":null}\n');p.stdin.flush()
+    assert json.loads(p.stdout.readline().decode())["id"]==1;p.stdin.close();p.wait(10)
+
+def rows(n): return [{"id":i,"texte":"mot "*60} for i in range(n)]
+def say(d,asked=None,n=0): return A(n).slim({"content":[{"type":"text","text":json.dumps(d)}]},asked)["content"][0]["text"]
+@pytest.mark.parametrize("d,asked,why",[(rows(37),{"limite":37},"asked for 37"),(rows(37),{"perPage":"37"},"asked for 37"),(rows(30),{},"one page"),(rows(100),{"limit":500},"one page"),({"items":rows(7),"total_count":90},None,"has 90"),({"items":rows(7),"nextCursor":"x"},{},"there are more"),({"items":rows(3),"has_more":True},{},"there are more")])
+def test_incomplete(d,asked,why):
+    for n in(0,400): x=say(d,asked,n);assert "MAYBE INCOMPLETE" in x and why in x
+@pytest.mark.parametrize("d,asked",[(rows(37),{"limit":100}),(rows(37),{"id":37}),(rows(3),{"limit":3}),({"items":rows(7),"total":7,"nextCursor":None,"has_more":False},{}),(rows(37),None),(rows(37),[37])])
+def test_complete(d,asked):
+    for n in(0,400): assert "INCOMPLETE" not in say(d,asked,n)
+def test_page_searched(srv):
+    a=A(400);a.slim({"content":[{"type":"text","text":json.dumps(rows(50))}]},{"limite":50});x=a.search({"ref":"r1","query":"B47"});assert "No item matches among the 50 items" in x and "asked for 50" in x and "INCOMPLETE" in a.search({"ref":"r1","query":"mot"})

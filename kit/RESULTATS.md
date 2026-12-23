@@ -247,3 +247,17 @@ Les données reçues par le sous-agent étaient complètes : GPT-6 Luna a mal co
 Soit environ 68 % de crédits en moins (0,15 contre 0,47 en moyenne), sur une seule question et un faux serveur. Dans ces essais, VS Code chargeait le catalogue à la demande. Sans cela, l'écart serait plus grand.
 
 Les agents DotNet, Python, Web, Azure, Donnees, Tests, Docs et GitHub n'ont pas été comparés à Eco sur de vraies tâches : leur avantage sur la qualité n'est pas mesuré.
+
+## v8 : fouiller une réponse coupée (22 décembre 2026, dans VS Code)
+
+Faux serveur de 46 outils. Question : quel ticket, parmi 120 longs tickets, parle du capteur B47 ? Le serveur ne sait pas chercher dans le texte.
+
+| Réglage | Crédits | Réponse |
+|---|---|---|
+| Serveur branché normalement | 0,406 | juste |
+| Boîte à outils, avant correction | 0,127 | **fausse** : « aucun ticket » |
+| Boîte à outils corrigée | 0,303 et 0,113 | juste, 2 fois sur 2 |
+
+- L'erreur venait de nous : la consigne « demander le moins d'éléments possible » a fait lire 50 tickets sur 120. Consigne changée, et le filtre signale les pages pleines.
+- 0,303 au lieu de 0,113 : le cache était vide, donc le début de la conversation a été payé au prix fort. Même travail, presque trois fois le prix.
+- Peu d'essais, un faux serveur : l'ordre de grandeur compte, pas le chiffre exact.

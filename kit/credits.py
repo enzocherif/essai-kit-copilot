@@ -42,7 +42,7 @@ def open_text(path):
 
 
 def load(path, me):
-    """Return (rows, ignored line numbers, lines of other products) with rows = (date, user, model, credits, input, output, cached)."""
+    """Return (rows, ignored line numbers, lines of other products) with rows = (date, user, model, credits, input, output, cached, sku)."""
     with io.StringIO(open_text(path), newline="") as file:
         head = file.readline()
         file.seek(0)
@@ -68,7 +68,7 @@ def load(path, me):
                 if credits is None:
                     raise ValueError
                 rows.append((iso_day(get("date")), get("username"), get("model").strip() or "(sans modele)", credits,
-                             number(get("input")), number(get("output")), number(get("cache_read"))))
+                             number(get("input")), number(get("output")), number(get("cache_read")), get("sku").strip()))
             except ValueError:
                 ignored.append(reader.line_num)
     return rows, ignored, others
@@ -99,13 +99,19 @@ def main():
         print(f"Autres produits non comptes : {', '.join(f'{k} ({v:.0f} lignes)' for k, v in others.items())}.\n")
     if total <= 0:
         sys.exit("Aucun credit IA dans ce rapport (ou aucune ligne pour ce login).")
-    models, days, users = defaultdict(float), defaultdict(float), defaultdict(float)
-    for date, user, model, credits, *_ in rows:
+    models, days, users, uses, reviews = defaultdict(float), defaultdict(float), defaultdict(float), defaultdict(float), 0.0
+    for date, user, model, credits, *_, sku in rows:
+        uses[sku] += credits
+        reviews += credits if re.search(r"review", f"{sku} {model}", re.I) else 0
         models[model] += credits
         days[date] += credits
         users[user] += credits
     print(f"{min(days)} au {max(days)} : {total:.0f} credits, soit {total / 100:.2f} $ au prix public (1 credit = 0,01 $)")
     table("Par modele", models, total)
+    if len(uses) > 1:
+        table("Par fonction de Copilot (colonne sku)", uses, total)
+    if reviews:
+        print(f"\nRelectures de pull requests par Copilot : {reviews / total:.0%} du total. Voir COUTS.md pour les regler.")
     table("Jours les plus chers", days, total, 5)
     tokens = [sum(r[i] for r in rows) for i in (4, 5, 6)]
     if any(tokens):

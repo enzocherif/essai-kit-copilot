@@ -4,20 +4,21 @@
   python .github/eco/mcp_econome.py mesurer --serveur X         detail, outil par outil
   python .github/eco/mcp_econome.py agent X --outils a,b        ecrit un agent qui n'a que ces outils du serveur X
   python .github/eco/mcp_econome.py filtre --outils a,b --max 4000 -- COMMANDE ARGUMENTS
-        a mettre dans mcp.json a la place de la commande du serveur : ne montre que ces outils et raccourcit les reponses
+  python .github/eco/mcp_econome.py filtre --outils a,b --max 4000 --url https://... --entete "Authorization: Bearer ${env:JETON}"
+        a mettre dans mcp.json a la place du serveur : ne montre que ces outils, allege les reponses, et ajoute un outil pour
+        fouiller une reponse coupee
 
 Mesurer lance vos serveurs locaux comme VS Code le fait, demande leur liste d'outils, puis les arrete. Aucun outil n'est appele.
 """
 import argparse
-import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
+import unicodedata
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -50,33 +51,101 @@ def stop(process):
         process.wait(5)
 
 
-# ---------------------------------------------------------------- filtre
+# ---------------------------------------------------------------- filtre : le catalogue
+
+SEARCH = "search_saved_answer"
+SEARCH_TOOL = {
+    "name": SEARCH,
+    "description": "Looks inside an answer of this server that was cut. No new request is sent. Without query: sorts or pages through it.",
+    "inputSchema": {"type": "object", "required": ["ref"], "properties": {
+        "ref": {"type": "string", "description": "Given in the cut answer, for example r3."},
+        "query": {"type": "string", "description": "Words that must all be in the item or line."},
+        "fields": {"type": "array", "items": {"type": "string"}, "description": "Fields to return."},
+        "sort": {"type": "string", "description": "Field to sort by, with - in front for descending."},
+        "offset": {"type": "integer"}, "limit": {"type": "integer", "description": "10 by default."}}}}
+
+
+def slim_schema(schema):
+    """Drop what generators add and no model uses. A property may itself be called title: keep it."""
+    if isinstance(schema, list):
+        return [slim_schema(x) for x in schema]
+    if not isinstance(schema, dict):
+        return schema
+    out = {}
+    for key, value in schema.items():
+        if key == "$schema" or key == "title" and isinstance(value, str):
+            continue
+        if key in ("properties", "$defs", "definitions", "patternProperties") and isinstance(value, dict):
+            out[key] = {name: slim_schema(x) for name, x in value.items()}
+        elif key in ("default", "const", "enum", "examples", "required"):
+            out[key] = value
+        else:
+            out[key] = slim_schema(value)
+    return out
+
 
 def slim_tool(tool):
     """What the model needs to call the tool, without the description of the answer."""
-    return {k: v for k, v in tool.items() if k not in ("outputSchema", "icons", "_meta")}
+    return {k: slim_schema(v) if k == "inputSchema" else v for k, v in tool.items() if k not in ("outputSchema", "icons", "_meta")}
 
 
-def compact(text):
-    """The same JSON without its layout. Anything else is unchanged."""
-    if text[:1] in "{[":
-        try:
-            return json.dumps(json.loads(text), ensure_ascii=False, separators=(",", ":"))
-        except ValueError:
-            pass
-    return text
+# ---------------------------------------------------------------- filtre : les reponses
+
+def dump(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def computed(text):
-    """Count, smallest and largest of each date or number field of a JSON list. Small models misread these by eye."""
+def parse(text):
     try:
-        rows = json.loads(text)
+        return json.loads(text) if text.lstrip()[:1] in ("{", "[") else None
     except ValueError:
-        return ""
-    if isinstance(rows, dict):
-        lists = [v for v in rows.values() if isinstance(v, list)]
-        rows = lists[0] if len(lists) == 1 else None
-    if not isinstance(rows, list) or len(rows) < 5 or not all(isinstance(x, dict) for x in rows):
+        return None
+
+
+def rows_of(data):
+    """(list of records, what surrounds it) for [..] or {"items": [..], "total": 9}, else (None, None)."""
+    around = {}
+    if isinstance(data, dict):
+        lists = [k for k, v in data.items() if isinstance(v, list) and v and isinstance(v[0], dict)]
+        if len(lists) != 1:
+            return None, None
+        around = {k: v for k, v in data.items() if k != lists[0]}
+        data = data[lists[0]]
+    if isinstance(data, list) and data and all(isinstance(x, dict) for x in data):
+        return data, around
+    return None, None
+
+
+def clean(value):
+    """Without empty fields and without files hidden in text."""
+    if isinstance(value, dict):
+        value = {k: clean(v) for k, v in value.items()}
+        return {k: v for k, v in value.items() if v is not None and v != "" and v != [] and v != {}}
+    if isinstance(value, list):
+        return [clean(v) for v in value]
+    if isinstance(value, str) and len(value) > 400 and re.fullmatch(r"(?:data:[\w/+.;=-]+,)?[A-Za-z0-9+/=_\r\n-]{400,}", value):
+        return f"[binary data, {len(value)} characters, not shown]"
+    return value
+
+
+def empty(value):
+    return value is None or value == "" or value == [] or value == {}
+
+
+def table(rows):
+    """Records that share their fields: write the names once. As short as possible, still JSON."""
+    plain = dump(clean(rows))
+    names = list(dict.fromkeys(k for x in rows for k in x))
+    names = [n for n in names if not all(empty(x.get(n)) for x in rows)]
+    if len(rows) < 5 or not 1 < len(names) <= 12 or sum(n in x for x in rows for n in names) < 0.8 * len(rows) * len(names):
+        return plain
+    short = dump({"columns": names, "rows": [[clean(x.get(n)) for n in names] for x in rows]})
+    return short if len(short) < len(plain) * 0.85 else plain
+
+
+def computed(rows):
+    """Count, smallest and largest of each date or number field. Small models misread these by eye."""
+    if len(rows) < 5:
         return ""
     key = next((k for k in ("id", "number", "key", "iid", "name") if all(k in x for x in rows)), None)
     label = lambda x: f" ({key} {str(x[key])[:40]})" if key else ""
@@ -90,73 +159,292 @@ def computed(text):
         low, high = min(values, key=lambda p: p[0]), max(values, key=lambda p: p[0])
         empty = f", {len(rows) - len(values)} empty" if len(values) < len(rows) else ""
         parts.append(f"{field}: lowest {low[0]}{label(low[1])}, highest {high[0]}{label(high[1])}{empty}")
-    return f"\n[Computed on this whole answer: {len(rows)} items" + "".join("; " + p for p in parts) + ". If you asked for a page or a limit and it came back full, ask for the rest.]"
+    return (f"[Computed on this whole answer: {len(rows)} items" + "".join("; " + p for p in parts) + ".]")
 
 
-def slim_result(result, limit):
-    """Compact JSON, then keep the start of a long answer. The full text stays in a temporary file."""
-    content = result.get("content")
-    is_text = lambda c: isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str)
-    texts = [c["text"] for c in content if is_text(c)] if isinstance(content, list) else []
-    if not texts:
-        return result
-    result = {k: v for k, v in result.items() if k != "structuredContent"}  # the same data a second time
-    rows = texts if len(texts) == 1 else ["[" + ",".join(texts) + "]"]  # some servers send one text per item
-    facts = computed(rows[0])
-    if not limit or sum(len(compact(t)) for t in texts) <= limit:
-        items = [{**c, "text": compact(c["text"])} if is_text(c) else c for c in content]
-        return {**result, "content": items + ([{"type": "text", "text": facts.strip()}] if facts else [])}
-    full, text = "\n".join(texts), "\n".join(compact(t) for t in texts)
-    file = Path(tempfile.gettempdir()) / f"mcp-{hashlib.sha256(full.encode('utf-8', 'replace')).hexdigest()[:12]}.txt"
-    file.write_text(full, encoding="utf-8", errors="replace")
-    text = (f"{text[:limit]}\n[CUT: {limit} of {len(text)} characters shown. Full answer in {file}. Search that file, or call again asking "
-            "for fewer fields or fewer items. Do not repeat the same call.]" + facts)
-    return {**result, "content": [{"type": "text", "text": text}, *[c for c in content if not is_text(c)]]}
+ASKED = re.compile(r"limit|per_?page|page_?size|^size$|max|first|^top$|count|take|nombre|results", re.I)
+PAGES = (10, 20, 25, 30, 40, 50, 100, 200, 250, 500, 1000)
 
 
-def proxy(command, allowed, limit):
+def partial(rows, around, asked):
+    """Say it when the server probably has more records: a small model takes one page for the whole list."""
+    number = len(rows)
+    wanted = [str(v) for k, v in asked.items() if ASKED.search(k)] if isinstance(asked, dict) else []
+    known = next((v for k, v in around.items() if "total" in k.lower() and isinstance(v, int) and v > number), None)
+    more = any(re.search(r"next|has_?more|truncated|incomplete", k, re.I) and v not in (None, False, "", "false") for k, v in around.items())
+    if known:
+        why = f"the server has {known}"
+    elif more:
+        why = "the server says there are more"
+    elif number >= 5 and str(number) in wanted:
+        why = f"the request asked for {number}, so there are probably more"
+    elif number in PAGES:
+        why = "this may be one page of a longer list"
+    else:
+        return ""
+    return (f"[MAYBE INCOMPLETE: {number} items here, {why}. Before you count, compare, or say that something does not exist,"
+            " ask the server for the next page or a larger limit.]")
+
+
+def fit(rows, limit):
+    """As many records as the limit allows, long texts shortened first. Return (text, number of records shown)."""
+    def shorten(value):
+        if isinstance(value, str) and len(value) > 200:
+            return value[:160] + f"...(+{len(value) - 160})"
+        if isinstance(value, dict):
+            return {k: shorten(v) for k, v in value.items()}
+        return [shorten(v) for v in value] if isinstance(value, list) else value
+
+    rows = [shorten(x) for x in rows]
+    low, high = 0, len(rows)
+    while low < high:  # the largest number of records that fits
+        middle = (low + high + 1) // 2
+        low, high = (middle, high) if len(table(rows[:middle])) <= limit else (low, middle - 1)
+    return (table(rows[:low]), low) if low else (dump(rows[0])[:limit], 0)
+
+
+class Answers:
+    """Makes the answers lighter and keeps the last ones that were cut, in memory, for the search tool."""
+
+    def __init__(self, limit):
+        self.limit, self.saved, self.count, self.asked = limit, {}, 0, {}
+
+    def keep(self, text):
+        self.count += 1
+        self.saved[f"r{self.count}"] = text, self.asked
+        for old in list(self.saved)[:-20]:
+            del self.saved[old]
+        return f"r{self.count}"
+
+    def slim(self, result, asked=None):
+        self.asked = asked or {}
+        content = result.get("content")
+        is_text = lambda c: isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str)
+        texts = [c["text"] for c in content if is_text(c)] if isinstance(content, list) else []
+        if not texts:
+            return result
+        rest = [c for c in content if not is_text(c)]
+        result = {k: v for k, v in result.items() if k != "structuredContent"}  # the same data a second time
+        if len(texts) > 1 and all(isinstance(parse(t), dict) for t in texts):
+            texts = ["[" + ",".join(texts) + "]"]  # some servers send one text per record
+        full = "\n".join(texts)
+        text = self.lighter(full) if not result.get("isError") else full[:self.limit or None]
+        return {**result, "content": [{"type": "text", "text": text}, *rest]}
+
+    def lighter(self, full):
+        data = parse(full)
+        if data is None:
+            if not self.limit or len(full) <= self.limit:
+                return full
+            head = full[:self.limit * 3 // 4]
+            head = head[:head.rfind("\n") + 1] or head
+            return f"{head}\n{self.cut(full, f'{len(head)} of {len(full)} characters shown')}"
+        rows, around = rows_of(data)
+        facts = "\n".join(x for x in (computed(rows), partial(rows, around, self.asked)) if x) if rows else ""
+        if rows:
+            text = "\n".join(x for x in (dump(clean(around)) if around else "", table(rows), facts) if x)
+        else:
+            text = dump(clean(data))
+        if not self.limit or len(text) <= self.limit + len(facts):
+            return text
+        if not rows:
+            return f"{text[:self.limit]}\n{self.cut(full, f'{self.limit} of {len(text)} characters shown')}"
+        shown, number = fit(rows, self.limit)
+        about = dump(clean(around))[:500] if around else ""
+        return "\n".join(x for x in (about, shown, facts, self.cut(full, f"{number} of {len(rows)} items shown, long texts shortened")) if x)
+
+    def cut(self, full, what):
+        return f"[CUT: {what}. To see more, call {SEARCH} with ref {self.keep(full)}. Do not repeat the same request.]"
+
+    def search(self, args):
+        full, asked = self.saved.get(str(args.get("ref")), (None, None))
+        if full is None:
+            return f"Unknown ref. Available: {', '.join(self.saved) or 'none, ask the server again'}."
+        plain = lambda t: unicodedata.normalize("NFKD", str(t)).encode("ascii", "ignore").decode().lower()
+        words = plain(args.get("query") or "").split()
+        whole = lambda value, usual: max(value, 0) if isinstance(value, int) else usual
+        offset, limit = whole(args.get("offset"), 0), min(whole(args.get("limit"), 10) or 10, 200)
+        rows, around = rows_of(parse(full))
+        if rows is None:
+            data = parse(full)
+            lines = (json.dumps(data, ensure_ascii=False, indent=1) if data is not None else full).split("\n")
+            found = [f"{i + 1}: {x[:600]}" for i, x in enumerate(lines) if all(w in plain(x) for w in words)]
+            page = "\n".join(found[offset:offset + limit])[:self.limit or None]
+            return f"[{len(found)} of {len(lines)} lines match, {offset + 1} to {min(offset + limit, len(found))} shown]\n{page}" if found else "[No line matches.]"
+        warning = partial(rows, around, asked)
+        found = [x for x in rows if all(w in plain(dump(x)) for w in words)]
+        order = args.get("sort")
+        if isinstance(order, str) and order.strip("-"):
+            name = order.strip("-")
+            if not any(name in x for x in rows):
+                return f"No field {name}. Fields: {', '.join(dict.fromkeys(k for x in rows for k in x))}."
+            rank = lambda v: (0, v, "") if isinstance(v, (int, float)) else (1, 0, str(v))
+            have = sorted((x for x in found if x.get(name) is not None), key=lambda x: rank(x[name]), reverse=order.startswith("-"))
+            found = have + [x for x in found if x.get(name) is None]
+        if not found:
+            return f"[No item matches among the {len(rows)} items and the fields the server sent.]\n{warning}".rstrip()
+        fields = [f for f in args.get("fields") or [] if isinstance(f, str)] if isinstance(args.get("fields"), list) else []
+        chosen = [{f: x.get(f) for f in fields} for x in found] if fields else found
+        page, shown = chosen[offset:offset + limit], limit
+        text = table(page) if page else "[]"
+        if self.limit and len(text) > self.limit:
+            text, shown = fit(page, self.limit)
+        return f"[{len(found)} of {len(rows)} items match, {min(len(page), shown)} shown from {offset}]\n" + "\n".join(x for x in (text, computed(found), warning) if x)
+
+
+# ---------------------------------------------------------------- filtre : les deux sortes de serveur
+
+class Local:
+    """A server started as a program. One message per line."""
+
+    def __init__(self, command, receive):
+        self.process, self.receive = start(command), receive
+
+    def send(self, message):
+        self.process.stdin.write(dump(message).encode("utf-8") + b"\n")
+        self.process.stdin.flush()
+
+    def run(self):
+        for line in self.process.stdout:
+            try:
+                message = json.loads(line)
+            except ValueError:
+                continue  # a server that prints text there would break the client
+            self.receive(message)
+        return self.process.wait()
+
+    def close(self):
+        stop(self.process)
+
+
+class Remote:
+    """A server reached by its address (Streamable HTTP). One request per message, answered in JSON or as events."""
+
+    def __init__(self, url, headers, receive):
+        self.url, self.receive, self.ended = url, receive, threading.Event()
+        self.headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "User-Agent": "mcp-econome", **headers}
+
+    def send(self, message):
+        if message.get("method") == "initialize":
+            self.post(message)  # its answer gives the session that the next messages need
+        else:
+            threading.Thread(target=self.post, args=(message,), daemon=True).start()
+
+    def post(self, message):
+        answered = False
+        try:
+            request = urllib.request.Request(self.url, dump(message).encode("utf-8"), self.headers)
+            with urllib.request.urlopen(request, timeout=300) as reply:
+                if reply.headers.get("Mcp-Session-Id"):
+                    self.headers["Mcp-Session-Id"] = reply.headers["Mcp-Session-Id"]
+                for item in self.messages(reply):
+                    if "method" not in item and item.get("id") == message.get("id"):
+                        answered = True
+                        if message.get("method") == "initialize":
+                            self.headers["MCP-Protocol-Version"] = str((item.get("result") or {}).get("protocolVersion") or HELLO["protocolVersion"])
+                    self.receive(item)
+            problem = "the server closed the connection without an answer"
+        except urllib.error.HTTPError as exc:
+            problem = (f"HTTP {exc.code}: the server asks for a login. Check --entete and its environment variable" if exc.code in (401, 403)
+                       else f"HTTP {exc.code} {exc.read(300).decode('utf-8', 'replace')}")
+        except (OSError, ValueError) as exc:
+            problem = str(exc)
+        if "id" in message and "method" in message and not answered:
+            self.receive({"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32000, "message": problem}})
+
+    @staticmethod
+    def messages(reply):
+        if "event-stream" not in (reply.headers.get("Content-Type") or ""):
+            body = reply.read()
+            parts = [body] if body.strip() else []
+        else:
+            parts = Remote.events(reply)
+        for part in parts:
+            data = json.loads(part)
+            for item in data if isinstance(data, list) else [data]:
+                if isinstance(item, dict):
+                    yield item
+
+    @staticmethod
+    def events(reply):
+        data = []
+        for line in reply:
+            line = line.rstrip(b"\r\n")
+            if line.startswith(b"data:"):
+                data.append(line[5:].lstrip())
+            elif not line and data:
+                yield b"\n".join(data)
+                data = []
+        if data:
+            yield b"\n".join(data)
+
+    def run(self):
+        self.ended.wait()
+        return 0
+
+    def close(self):
+        if "Mcp-Session-Id" in self.headers:
+            try:
+                urllib.request.urlopen(urllib.request.Request(self.url, headers=self.headers, method="DELETE"), timeout=5).close()
+            except (OSError, ValueError):
+                pass
+        self.ended.set()
+
+
+def proxy(connect, allowed, limit):
     """Sit between VS Code and the server: same messages, lighter list of tools, lighter answers."""
-    process = start(command)
-    waiting, lock = {}, threading.Lock()
+    waiting, lock, answers = {}, threading.Lock(), Answers(limit)
 
-    def send(message):
+    def to_client(message):
         with lock:
-            sys.stdout.buffer.write(json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n")
+            sys.stdout.buffer.write(dump(message).encode("utf-8") + b"\n")
             sys.stdout.buffer.flush()
+
+    def from_server(message):
+        if isinstance(message, dict) and "method" not in message and isinstance(message.get("result"), dict):
+            (method, asked), result = waiting.pop(dump(message.get("id")), ("", {})), message["result"]
+            if method == "tools/list" and isinstance(result.get("tools"), list):
+                tools = [slim_tool(t) for t in result["tools"] if not allowed or t.get("name") in allowed]
+                message["result"] = {**result, "tools": tools + ([SEARCH_TOOL] if limit and not result.get("nextCursor") else [])}
+            elif method == "tools/call":
+                try:
+                    message["result"] = answers.slim(result, asked)
+                except Exception as exc:  # the original answer is better than none
+                    print(f"mcp-econome: answer not shortened ({type(exc).__name__}: {exc})", file=sys.stderr)
+        to_client(message)
+
+    server = connect(from_server)
 
     def from_client():
         for line in sys.stdin.buffer:
             try:
                 message = json.loads(line)
             except ValueError:
-                message = None
-            if isinstance(message, dict) and "method" in message and "id" in message:
-                name = (message.get("params") or {}).get("name")
-                if message["method"] == "tools/call" and allowed and name not in allowed:
-                    send({"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32602, "message": f"Tool {name} is not enabled in this project."}})
+                continue
+            for item in message if isinstance(message, list) else [message]:
+                if not isinstance(item, dict):
                     continue
-                waiting[json.dumps(message["id"])] = message["method"]
-            try:
-                process.stdin.write(line)
-                process.stdin.flush()
-            except OSError:
-                break
-        stop(process)
+                if "method" in item and "id" in item:
+                    call = item.get("params") if isinstance(item.get("params"), dict) else {}
+                    if item["method"] == "tools/call" and call.get("name") == SEARCH and limit:
+                        try:
+                            text = answers.search(call.get("arguments") or {})
+                        except Exception as exc:
+                            text = f"Search failed: {type(exc).__name__}: {exc}"
+                        to_client({"jsonrpc": "2.0", "id": item["id"], "result": {"content": [{"type": "text", "text": text}]}})
+                        continue
+                    if item["method"] == "tools/call" and allowed and call.get("name") not in allowed:
+                        to_client({"jsonrpc": "2.0", "id": item["id"], "error": {"code": -32602, "message": f"Tool {call.get('name')} is not enabled in this project."}})
+                        continue
+                    waiting[dump(item["id"])] = item["method"], call.get("arguments")
+                try:
+                    server.send(item)
+                except OSError:
+                    break
+        server.close()
 
     threading.Thread(target=from_client, daemon=True).start()
-    for line in process.stdout:
-        try:
-            message = json.loads(line)
-        except ValueError:
-            continue  # a server that prints text there would break the client
-        if isinstance(message, dict) and "method" not in message and isinstance(message.get("result"), dict):
-            method, result = waiting.pop(json.dumps(message.get("id")), ""), message["result"]
-            if method == "tools/list" and isinstance(result.get("tools"), list):
-                message["result"] = {**result, "tools": [slim_tool(t) for t in result["tools"] if not allowed or t.get("name") in allowed]}
-            elif method == "tools/call":
-                message["result"] = slim_result(result, limit)
-        send(message)
-    return process.wait()
+    return server.run()
 
 
 # ---------------------------------------------------------------- mesure
@@ -277,9 +565,12 @@ tools: [{tools}]
 
 You answer one question with the {name} server. Your caller pays for every line you return.
 
-- Ask for the fewest items and fields that answer the question: use the limit, filter, and field arguments.
+- Use the server's own search, filter, and field arguments first. Do not set a small limit: long answers are shortened for you at no cost, and a small limit hides the rest.
+- An answer marked "[CUT" is kept: use search_saved_answer with its ref to search, sort, or page through it. Do not send the request again.
+- "[MAYBE INCOMPLETE" means that you hold one page. Get the rest before you count, compare, or answer "not found". If you cannot, say how many items you checked.
 - To count, rank, or find the oldest or largest: use the server's own sort or total, or the line "[Computed on this whole answer". Without either, write the values in order before you choose. Never judge by eye.
 - Never repeat a call with the same arguments. After two calls without the answer, say what is missing.
+- A field that is missing or null is empty on the server.
 - Return at most 15 lines: the facts asked for, with their identifiers or links. No raw JSON, no description of your steps.
 - Change something on the server only if the request asks for that exact change.
 """
@@ -293,7 +584,7 @@ def write_agent(args):
         print(f"{file} existe deja : le modifier ou le supprimer.")
         return 1
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(AGENT.format(name=args.nom, tools=", ".join(f"'{args.nom}/{t}'" for t in names or ["*"])), encoding="utf-8")
+    file.write_text(AGENT.format(name=args.nom, tools=", ".join(f"'{args.nom}/{t}'" for t in [*names, *([SEARCH] if names else ["*"])])), encoding="utf-8")
     print(f"Ecrit : {file}" + ("" if names else "\nSans --outils, il charge tous les outils du serveur. Mieux : en choisir 2 a 5."))
     return 0
 
@@ -316,14 +607,21 @@ def main(argv=None):
     f = sub.add_parser("filtre")
     f.add_argument("--outils", default="")
     f.add_argument("--max", type=int, default=4000)
+    f.add_argument("--url")
+    f.add_argument("--entete", action="append", default=[])
     args = parser.parse_args(argv)
     if args.action == "mesurer":
         return measure(args)
     if args.action == "agent":
         return write_agent(args)
-    if not command:
-        parser.error("filtre : donner la commande du serveur apres --")
-    return proxy(command, {x.strip() for x in args.outils.split(",") if x.strip()}, max(args.max, 0))
+    if bool(command) == bool(args.url):
+        parser.error("filtre : donner la commande du serveur apres --, ou --url")
+    try:
+        headers = {k.strip(): fill(v.strip(), Path.cwd()) for k, _, v in (h.partition(":") for h in args.entete)}
+    except ValueError as exc:
+        parser.error(str(exc))
+    connect = (lambda receive: Remote(args.url, headers, receive)) if args.url else (lambda receive: Local(command, receive))
+    return proxy(connect, {x.strip() for x in args.outils.split(",") if x.strip()}, max(args.max, 0))
 
 
 if __name__ == "__main__":

@@ -16,29 +16,36 @@ VS Code peut charger le catalogue à la demande (« tool search »). Cela aide s
 |---|---|
 | Une commande existe (`gh`, `az`, `git`) | La commande, en choisissant les champs (`--json`, `--query`). Rien au catalogue |
 | Le serveur sert de temps en temps | Un **sous-agent** qui a seul accès au serveur. L'agent principal ne voit que sa réponse, en 15 lignes au plus |
-| Le serveur est bavard | Le **filtre** : 2 à 5 outils visibles, réponses coupées à 4 000 caractères, texte complet gardé dans un fichier |
+| Le serveur est bavard | Le **filtre** : 2 à 5 outils visibles, réponses allégées puis coupées à 4 000 caractères. Le reste est gardé en mémoire et le modèle peut y chercher (`search_saved_answer`) |
 | Le serveur ne sert jamais | Le désactiver dans **Configure Tools** |
 
 ## Le faire (dans un projet où le kit est installé)
 
 1. **Mesurer** : `python .github/eco/mcp_econome.py mesurer`. Il lit `.vscode/mcp.json`, lance vos serveurs locaux et affiche leur poids. `--serveur NOM` donne le détail.
 2. **Créer le sous-agent** : `python .github/eco/mcp_econome.py agent NOM --outils outil1,outil2`. L'agent Eco l'appelle tout seul quand il en a besoin.
-3. **Brancher le filtre**, pour un serveur local (`command`), dans `.vscode/mcp.json` :
+3. **Brancher le filtre** dans `.vscode/mcp.json` :
 
    ```json
    "command": "python",
    "args": [".github/eco/mcp_econome.py", "filtre", "--outils", "outil1,outil2", "--max", "4000", "--", "npx", "-y", "le-serveur"]
    ```
 
-   Tout ce qui suit `--` est la commande d'origine du serveur.
+   Tout ce qui suit `--` est la commande d'origine du serveur. Pour un serveur distant (`url`), remplacer la fin par l'adresse :
+
+   ```json
+   "args": [".github/eco/mcp_econome.py", "filtre", "--outils", "outil1,outil2", "--url", "https://...", "--entete", "Authorization: Bearer ${env:MON_JETON}"]
+   ```
+
+   Un serveur qui ouvre une page de connexion (OAuth) reste branché normalement, avec le sous-agent seul.
 4. **Vérifier** : `python sessions.py --outils` montre les outils qui remplissent le plus vos conversations.
 
-Serveur GitHub distant : pas de filtre, mais il sait limiter ses outils lui-même, avec l'en-tête `"X-MCP-Tools": "issue_read,pull_request_read"` dans `mcp.json`.
+Le serveur GitHub sait limiter ses outils lui-même, avec l'en-tête `"X-MCP-Tools": "issue_read,pull_request_read"` dans `mcp.json`.
 
 ## À savoir
 
 - **Un petit modèle trie mal à l'œil.** Dans un essai, il a reçu les 12 bonnes dates et s'est trompé de plus ancienne. Le filtre calcule donc lui-même le nombre, le minimum et le maximum de chaque liste.
+- **Une page n'est pas toute la liste.** Dans un autre essai, le modèle a demandé 50 tickets sur 120, n'a rien trouvé, et a répondu « ce ticket n'existe pas ». Le filtre écrit maintenant `[MAYBE INCOMPLETE` quand la réponse ressemble à une page pleine, et le sous-agent ne met plus de petite limite.
 - Un sous-agent a un coût de départ. Pour une seule petite question, la commande reste moins chère.
-- Le filtre ne marche pas pour les serveurs distants (`url`). Le sous-agent, si.
+- Le mode serveur distant est testé avec de faux serveurs, pas encore avec un vrai.
 - Les poids affichés sont des estimations (4 caractères par token).
 - Si votre entreprise n'autorise que certains serveurs, un serveur derrière le filtre peut être refusé : faire valider la ligne modifiée.

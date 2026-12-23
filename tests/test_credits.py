@@ -27,3 +27,6 @@ def test_nan2(tmp_path): o=go(tmp_path,H+row("2026-12-01","a","m","nan")+row("20
 def test_cp1252(tmp_path): assert "7 credits" in go(tmp_path,H+row("2026-12-01","é","m",7),enc="cp1252").stdout
 def test_others_reported(tmp_path): assert "spark (1 lignes)" in go(tmp_path,H+row("2026-12-01","a","m",5,prod="spark")+row("2026-12-01","a","m",7)).stdout
 def test_tokens(tmp_path): assert "entree 100, sortie 20, relus" in go(tmp_path,H+row("2026-12-01","a","m",7)).stdout
+def test_reviews(tmp_path):
+    t=H+row("2026-12-01","a","m",30).replace(",x,",",Copilot AI Credits,")+row("2026-12-01","a","Code Review model",70).replace(",x,",",Copilot Code Review,")
+    o=go(tmp_path,t).stdout; assert "Par fonction" in o and "Relectures de pull requests par Copilot : 70% du total" in o and "Relectures" not in go(tmp_path,H+row("2026-12-01","a","m",7)).stdout
