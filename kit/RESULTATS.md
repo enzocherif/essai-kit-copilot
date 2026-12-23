@@ -217,3 +217,16 @@ Mesuré dans les vraies conversations de VS Code 1.151, Copilot gratuit :
 - Les contrôles de la v5 ajoutaient 0,6 à 3,3 s **à chaque action** de l'agent, 37 s sur une conversation de 81 s. Tous retirés, sauf les tests à la fin. Partis aussi : blocages, recherche de secrets, relecture automatique, raccourcissement des sorties. Les mesures ci-dessus sur ces contrôles concernent donc les anciennes versions.
 - Le premier appel envoie 18 000 ou 33 500 tokens selon que VS Code charge 25 ou 95 outils. Nous ne savons pas ce qui fait passer de l'un à l'autre. L'agent Eco limite la liste.
 - Essai piloté par `essai_vscode.py`, avant l'ajout de l'agent Eco. Erreur de pagination présente à trois endroits (Python et JavaScript) : 6 vérifications sur 6, 57 s, 0,74 crédit. Remise par client : la demande était ambiguë, Copilot a calculé le montant de la remise au lieu du total après remise ; 4 vérifications sur 6, 1,08 crédit. La demande a été précisée depuis.
+
+**Agent Eco contre agent normal**, mêmes demandes, même kit, même PC, 2 essais de chaque (22 décembre 2026) :
+
+| | Agent normal | Agent Eco | Écart |
+|---|---|---|---|
+| Outils envoyés | 95 | 14 | |
+| Premier appel | 33 500 tokens | 11 900 tokens | -64 % |
+| Demande simple | 0,738 et 0,755 crédit | 0,395 et 0,440 | -44 % |
+| Demande complexe | 1,075 et 1,050 crédit | 0,636 et 0,510 | -46 % |
+| Vérifications, demande simple | 6/6 et 5/6 | 5/6, puis 6/6 | |
+| Vérifications, demande complexe | demande ambiguë, puis 6/6 | 6/6 et 6/6 | |
+
+Le 5/6 d'Eco était un changelog oublié. Une phrase a été ajoutée dans l'agent avant le dernier essai (12 vérifications sur 12). Modèles choisis par Copilot gratuit : MAI Code 2 Flash et GPT-6 Luna. Pas essayé avec Haiku, ni quand VS Code n'envoie que 25 outils : le gain y sera plus faible. Peu d'essais, petit projet : à confirmer sur de vraies tâches avec `sessions.py`.

@@ -9,6 +9,7 @@ Il faut Git et Python 3.9 ou plus.
 1. `python installer.py CHEMIN_DU_PROJET`. Vos fichiers ne sont jamais écrasés. L'installateur trouve les tests (.NET, Python, JavaScript), garde ceux qui passent, puis essaie le contrôle dans le vrai PowerShell. Tout doit afficher `OK`.
 2. Dans VS Code : ouvrir la **racine** du projet et l'approuver.
 3. Nouveau chat, en bas de la fenêtre : cible **Copilot** (pas Local), agent **Eco**, modèle **Haiku**.
+   Si **Eco** n'apparaît pas, le dossier n'est pas approuvé : l'approuver, puis rouvrir le chat.
 4. Taper `/carte-projet` une fois et relire la carte (30 lignes).
 
 ## Au quotidien
@@ -28,7 +29,7 @@ Il faut Git et Python 3.9 ou plus.
 
 | Pièce | Effet |
 |---|---|
-| Agent **Eco** | Liste d'outils courte. VS Code peut envoyer 95 outils à chaque appel, soit environ 15 000 tokens de plus |
+| Agent **Eco** | Liste d'outils courte : 14 au lieu de 95. Crédits divisés par presque deux dans nos essais (`RESULTATS.md`) |
 | Consignes et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
 | Contrôle final (`.github/eco`) | Lance les tests des parties modifiées, une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. Aucun token s'ils passent |
 | Alerte de conversation longue | Une fois, à 80 000 tokens |

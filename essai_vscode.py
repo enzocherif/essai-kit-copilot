@@ -1,13 +1,17 @@
 """Essai complet du kit dans le vrai VS Code : cree un projet jetable, envoie des demandes a Copilot, verifie le resultat.
 
   python essai_vscode.py              tout (utilise quelques credits Copilot)
+  python essai_vscode.py --refaire    les memes demandes, dans les projets d'essai deja approuves dans VS Code
   python essai_vscode.py --preparer   sans Copilot : projet, installation, controles
+
+VS Code ne voit l'agent Eco qu'une fois le dossier approuve : le premier passage utilise donc l'agent normal, --refaire utilise Eco.
 """
 import json, os, shutil, subprocess, sys, time, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 if (HERE / "contenu.zip").exists():
+    shutil.rmtree(HERE / "v6", ignore_errors=True)  # dossier cree par ce script
     zipfile.ZipFile(HERE / "contenu.zip").extractall(HERE / "v6")
 KIT = HERE / "v6/kit" if (HERE / "v6/kit").exists() else HERE / "kit"
 SESSIONS = Path.home() / ".copilot/session-state"
@@ -58,7 +62,7 @@ ok("changelog", "emise" in open("CHANGELOG.md",encoding="utf-8").read())
 '''),
 ]
 MODE = next((a[8:] for a in sys.argv if a.startswith("--agent=")), "Eco")
-out = open(HERE / "resultat-v6.txt", "w", encoding="utf-8")
+out = open(HERE / ("resultat-v6-refait.txt" if "--refaire" in sys.argv else "resultat-v6.txt"), "w", encoding="utf-8")
 
 
 def say(text):
@@ -86,15 +90,18 @@ def events(path):
 
 
 def wait_for_copilot(begin, limit=600):
-    """The conversation started after `begin`, once nothing has moved in it for 25 seconds."""
+    """The conversation started after `begin`, once the agent has really finished (not when it waits for an approval)."""
     end = time.time() + limit
     while time.time() < end:
         time.sleep(5)
         logs = [p for p in SESSIONS.glob("*/events.jsonl") if p.stat().st_mtime > begin]
         for path in sorted(logs, key=lambda p: -p.stat().st_mtime):
             seen = events(path)
-            kinds = [e.get("type") for e in seen if str(e.get("timestamp", "")) >= time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(begin))]
-            if "user.message" in kinds and "session.usage_record" in kinds and time.time() - path.stat().st_mtime > 25:
+            seen = [e for e in seen if str(e.get("timestamp", "")) >= time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(begin))]
+            asked = any(e.get("type") == "user.message" for e in seen)
+            ended = [i for i, e in enumerate(seen) if e.get("type") == "hook.end" and (e.get("data") or {}).get("hookType") == "agentStop"]
+            resumed = ended and any(e.get("type") == "assistant.turn_start" for e in seen[ended[-1]:])  # sent back by a failed test
+            if asked and ended and not resumed and time.time() - path.stat().st_mtime > 12:
                 return path
     return None
 
@@ -103,6 +110,16 @@ def new_project(name):
     number = 1
     while (HERE / f"essai-{name}-{number}").exists():
         number += 1
+    if "--refaire" in sys.argv and number > 1:  # remise a zero d'un projet jetable cree par ce script
+        project = HERE / f"essai-{name}-{number - 1}"
+        first = run(["git", "-C", str(project), "rev-list", "--max-parents=0", "HEAD"])[1]
+        for args in (["reset", "-q", "--hard", first], ["clean", "-qfd"]):
+            run(["git", "-C", str(project), *args])
+        code, text = run([sys.executable, "-X", "utf8", str(KIT / "installer.py"), str(project)])
+        say(f"\n===== {name} (refait) : {project}\n" + text.splitlines()[-4])
+        for args in (["add", "-A"], ["-c", "user.name=essai", "-c", "user.email=essai@example.com", "commit", "-qm", "kit"]):
+            run(["git", "-C", str(project), *args])
+        return project
     project = HERE / f"essai-{name}-{number}"
     for file, text in FILES.items():
         (project / file).parent.mkdir(parents=True, exist_ok=True)
@@ -127,9 +144,9 @@ def main():
             say("Copilot non essaye." if code else "La commande `code` est absente.")
             continue
         subprocess.run([code, "-n", str(project)])
-        time.sleep(15)
+        time.sleep(25)
         begin = time.time()
-        subprocess.run([code, "chat", "-r", "-m", MODE, ask], cwd=project)
+        subprocess.run([code, "chat", "-r", "-m", MODE if "--refaire" in sys.argv else "agent", ask], cwd=project)
         say(f"Demande envoyee : {ask[:70]}...")
         log = wait_for_copilot(begin)
         say(f"Conversation : {log}" if log else "Aucune conversation terminee apres 10 minutes.")
