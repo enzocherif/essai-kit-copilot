@@ -178,7 +178,7 @@ def partial(rows, around, asked):
         why = "the server says there are more"
     elif number >= 5 and str(number) in wanted:
         why = f"the request asked for {number}, so there are probably more"
-    elif number in PAGES:
+    elif number in PAGES and not words_of(asked):  # a search gives its best results first
         why = "this may be one page of a longer list"
     else:
         return ""
@@ -186,16 +186,82 @@ def partial(rows, around, asked):
             " ask the server for the next page or a larger limit.]")
 
 
-def fit(rows, limit):
-    """As many records as the limit allows, long texts shortened first. Return (text, number of records shown)."""
-    def shorten(value):
-        if isinstance(value, str) and len(value) > 200:
-            return value[:160] + f"...(+{len(value) - 160})"
-        if isinstance(value, dict):
-            return {k: shorten(v) for k, v in value.items()}
-        return [shorten(v) for v in value] if isinstance(value, list) else value
+def plain(text):
+    return unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode().lower()
 
-    rows = [shorten(x) for x in rows]
+
+def words_of(asked):
+    """The words of a search request: they tell which part of a long answer matters."""
+    texts = [v for k, v in asked.items() if isinstance(v, str) and QUESTION.search(k) and "://" not in v] if isinstance(asked, dict) else []
+    return [w for w in dict.fromkeys(re.findall(r"\w{3,}", plain(" ".join(texts)))) if w not in COMMON][:20]
+
+
+QUESTION = re.compile(r"quer|search|question|keyword|phrase|prompt|recherche|terme|^q$|^text", re.I)
+COMMON = {"the", "and", "for", "with", "from", "what", "how", "are", "les", "des", "une", "que", "qui", "est", "pour", "dans", "sur", "avec", "quel", "quels", "site"}
+
+
+def passages(text, words, size):
+    """The parts of a long text that say most about these words, in their order. Without words: the beginning."""
+    if len(text) <= size:
+        return text
+    if not words:
+        head = text[:size]
+        return head[:head.rfind("\n") + 1].rstrip() or head
+    blocks, title = [], ""
+    for block in re.split(r"\n\s*\n", text):
+        lines = block.strip("\n").split("\n")
+        if len(lines) == 1 and lines[0].startswith("#"):
+            title = lines[0]
+            continue
+        top = "\n".join(lines[:2]) if len(lines) > 3 and re.match(r"\s*\|?[\s:|-]+$", lines[1]) else ""  # names of the columns of a table
+        part = []
+        for line in lines[2:] if top else lines:
+            for piece in [line] if len(line) <= size // 2 else re.split(r"(?<=[.!?;]) ", line):
+                if part and sum(map(len, part)) + len(piece) > max(size // 3, 200):
+                    blocks.append((title, top, "\n".join(part)))
+                    part = []
+                part.append(piece[:size // 2])
+        blocks.append((title, top, "\n".join(part)))
+    found = [{w for w in words if w in plain(" ".join(b))} for b in blocks]
+    weight = {w: 1 / max(1, sum(w in f for f in found)) ** 0.5 for w in words}  # a rare word says more than a common one
+    chosen, left = [], size
+    for i in sorted(range(len(blocks)), key=lambda i: -sum(weight[w] for w in found[i])):
+        cost = sum(len(x) + 1 for x in blocks[i]) + 6
+        if found[i] and cost <= left:
+            chosen.append(i)
+            left -= cost
+    if not chosen:
+        return passages(text, [], size)
+    out, before = [], (None, None)
+    for i in sorted(chosen):
+        title, top, body = blocks[i]
+        if i and i - 1 not in chosen:
+            out.append("[...]")
+        out += [x for x, old in ((title, before[0]), (top, before[1])) if x and x != old] + [body]
+        before = title, top
+    return "\n".join(out)
+
+
+def fit(rows, limit, words=()):
+    """As many records as the limit allows, long texts shortened first. Return (text, number of records shown)."""
+    if words:  # search results: a few useful passages say more than ten beginnings
+        for size in (1500, 1000, 700, 450, 300):
+            text, number = fill_up([shorten(x, size, words) for x in rows], limit)
+            if number >= min(len(rows), 4):
+                return text, number
+    return fill_up([shorten(x, 160, words) for x in rows], limit)
+
+
+def shorten(value, size, words=()):
+    if isinstance(value, str) and len(value) > size + 40:
+        text = passages(value, words, size) if words else value[:size]
+        return text + f"...(+{len(value) - len(text)})"
+    if isinstance(value, dict):
+        return {k: shorten(v, size, words) for k, v in value.items()}
+    return [shorten(v, size, words) for v in value] if isinstance(value, list) else value
+
+
+def fill_up(rows, limit):
     low, high = 0, len(rows)
     while low < high:  # the largest number of records that fits
         middle = (low + high + 1) // 2
@@ -207,7 +273,7 @@ class Answers:
     """Makes the answers lighter and keeps the last ones that were cut, in memory, for the search tool."""
 
     def __init__(self, limit):
-        self.limit, self.saved, self.count, self.asked = limit, {}, 0, {}
+        self.limit, self.saved, self.count, self.asked, self.words = limit, {}, 0, {}, []
 
     def keep(self, text):
         self.count += 1
@@ -218,6 +284,7 @@ class Answers:
 
     def slim(self, result, asked=None):
         self.asked = asked or {}
+        self.words = words_of(asked) or self.words  # a page is often read because of the search before it
         content = result.get("content")
         is_text = lambda c: isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str)
         texts = [c["text"] for c in content if is_text(c)] if isinstance(content, list) else []
@@ -227,18 +294,22 @@ class Answers:
         result = {k: v for k, v in result.items() if k != "structuredContent"}  # the same data a second time
         if len(texts) > 1 and all(isinstance(parse(t), dict) for t in texts):
             texts = ["[" + ",".join(texts) + "]"]  # some servers send one text per record
+        lists = [t for t in texts if rows_of(parse(t))[0]]
+        notes = []
+        if len(texts) > 1 and len(lists) == 1:  # a list, then a remark of the server
+            notes, texts = [t[:300] for t in texts if t is not lists[0]], lists
         full = "\n".join(texts)
         text = self.lighter(full) if not result.get("isError") else full[:self.limit or None]
-        return {**result, "content": [{"type": "text", "text": text}, *rest]}
+        return {**result, "content": [{"type": "text", "text": "\n".join([text, *notes])}, *rest]}
 
     def lighter(self, full):
         data = parse(full)
         if data is None:
             if not self.limit or len(full) <= self.limit:
                 return full
-            head = full[:self.limit * 3 // 4]
-            head = head[:head.rfind("\n") + 1] or head
-            return f"{head}\n{self.cut(full, f'{len(head)} of {len(full)} characters shown')}"
+            head = passages(full, self.words, self.limit * 3 // 4)
+            about = f", the parts about: {' '.join(self.words)}" if self.words else ""
+            return f"{head}\n{self.cut(full, f'{len(head)} of {len(full)} characters shown{about}')}"
         rows, around = rows_of(data)
         facts = "\n".join(x for x in (computed(rows), partial(rows, around, self.asked)) if x) if rows else ""
         if rows:
@@ -249,18 +320,22 @@ class Answers:
             return text
         if not rows:
             return f"{text[:self.limit]}\n{self.cut(full, f'{self.limit} of {len(text)} characters shown')}"
-        shown, number = fit(rows, self.limit)
+        shown, number = fit(rows, self.limit, self.words)
         about = dump(clean(around))[:500] if around else ""
         return "\n".join(x for x in (about, shown, facts, self.cut(full, f"{number} of {len(rows)} items shown, long texts shortened")) if x)
 
     def cut(self, full, what):
-        return f"[CUT: {what}. To see more, call {SEARCH} with ref {self.keep(full)}. Do not repeat the same request.]"
+        return f"[CUT: {what}. The rest is kept: call the tool {SEARCH} with ref {self.keep(full)} and, in query, one or two words you look for. Do not ask the server for the same thing again.]"
+
+    def nearest(self, lines, words):
+        text = "\n".join(lines)
+        some = [w for w in words if w in plain(text)]
+        return f"[No line has all these words. Nearest parts:]\n{passages(text, some, self.limit or 4000)}" if some else "[No line matches.]"
 
     def search(self, args):
         full, asked = self.saved.get(str(args.get("ref")), (None, None))
         if full is None:
             return f"Unknown ref. Available: {', '.join(self.saved) or 'none, ask the server again'}."
-        plain = lambda t: unicodedata.normalize("NFKD", str(t)).encode("ascii", "ignore").decode().lower()
         words = plain(args.get("query") or "").split()
         whole = lambda value, usual: max(value, 0) if isinstance(value, int) else usual
         offset, limit = whole(args.get("offset"), 0), min(whole(args.get("limit"), 10) or 10, 200)
@@ -270,7 +345,7 @@ class Answers:
             lines = (json.dumps(data, ensure_ascii=False, indent=1) if data is not None else full).split("\n")
             found = [f"{i + 1}: {x[:600]}" for i, x in enumerate(lines) if all(w in plain(x) for w in words)]
             page = "\n".join(found[offset:offset + limit])[:self.limit or None]
-            return f"[{len(found)} of {len(lines)} lines match, {offset + 1} to {min(offset + limit, len(found))} shown]\n{page}" if found else "[No line matches.]"
+            return f"[{len(found)} of {len(lines)} lines match, {offset + 1} to {min(offset + limit, len(found))} shown]\n{page}" if found else self.nearest(lines, words)
         warning = partial(rows, around, asked)
         found = [x for x in rows if all(w in plain(dump(x)) for w in words)]
         order = args.get("sort")
@@ -288,7 +363,7 @@ class Answers:
         page, shown = chosen[offset:offset + limit], limit
         text = table(page) if page else "[]"
         if self.limit and len(text) > self.limit:
-            text, shown = fit(page, self.limit)
+            text, shown = fit(page, self.limit, words)
         return f"[{len(found)} of {len(rows)} items match, {min(len(page), shown)} shown from {offset}]\n" + "\n".join(x for x in (text, computed(found), warning) if x)
 
 

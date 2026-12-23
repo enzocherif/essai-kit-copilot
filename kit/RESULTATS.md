@@ -261,3 +261,15 @@ Faux serveur de 46 outils. Question : quel ticket, parmi 120 longs tickets, parl
 - L'erreur venait de nous : la consigne « demander le moins d'éléments possible » a fait lire 50 tickets sur 120. Consigne changée, et le filtre signale les pages pleines.
 - 0,303 au lieu de 0,113 : le cache était vide, donc le début de la conversation a été payé au prix fort. Même travail, presque trois fois le prix.
 - Peu d'essais, un faux serveur : l'ordre de grandeur compte, pas le chiffre exact.
+
+## v8.1 : premier vrai serveur distant (Microsoft Learn, 22 décembre 2026)
+
+Question sur les délais d'exécution d'Azure Functions. Serveur branché normalement : 0,525 crédit, 5 appels au serveur, réponse juste.
+
+Avec le filtre de la v8, le serveur répond bien, mais le sous-agent tourne en rond (6 appels et pas encore de réponse). Trois défauts trouvés, tous corrigés :
+
+- Le serveur ajoute une remarque après sa liste : le filtre ne reconnaissait plus la liste.
+- Le filtre gardait le début des textes. Il garde maintenant les passages qui contiennent les mots cherchés : la page de 23 800 caractères tombe à 2 800, avec le tableau de la réponse entier.
+- Eco cherchait le sous-agent parmi les « skills » : deux appels perdus.
+
+La version corrigée est vérifiée sur la vraie page, mais pas encore dans VS Code.

@@ -4,6 +4,8 @@ But : moins de tokens, un modèle rapide par défaut, un modèle fort pour le co
 
 ## Par où commencer
 
+Tout est détaillé dans `AU-TRAVAIL.md`, message pour l'administrateur compris.
+
 1. `python diagnostic.py --jours 30`, sur le PC du travail, **avant** d'installer. Il classe vos fuites de crédits, de la plus grosse à la plus petite. Rien ne sort du PC et cela ne coûte aucun crédit.
 2. Lire `COUTS.md` : tout ce qui coûte et quoi faire. La relecture automatique des pull requests est à vérifier en premier.
 3. Installer, travailler une semaine, relancer le diagnostic et comparer.

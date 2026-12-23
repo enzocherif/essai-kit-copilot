@@ -40,7 +40,7 @@ def test_filter(srv):
 def test_no_options(srv): g,_=talk(flt(srv,"--max","0"),req(1,"tools/list"),req(2,"tools/call",name="t1",arguments={"n":500}));assert len(g[1]["result"]["tools"])==23 and "CUT" not in TXT(g[2]) and len(json.loads(TXT(g[2]).split("\n")[0])["rows"])==500
 def ask(p,m): p.stdin.write(json.dumps(m).encode()+b"\n");p.stdin.flush();return next(d for d in (json.loads(l) for l in p.stdout) if d.get("id")==m["id"])
 def test_search_live(srv):
-    p=subprocess.Popen(flt(srv,"--max","500"),stdin=subprocess.PIPE,stdout=subprocess.PIPE);x=TXT(ask(p,req(1,"tools/call",name="t1",arguments={"n":300})));ref=x.split("with ref ")[1].split(".")[0]
+    p=subprocess.Popen(flt(srv,"--max","500"),stdin=subprocess.PIPE,stdout=subprocess.PIPE);x=TXT(ask(p,req(1,"tools/call",name="t1",arguments={"n":300})));ref=x.split("with ref ")[1].split()[0]
     s=lambda **k:TXT(ask(p,req(2,"tools/call",name=M.SEARCH,arguments=k)))
     assert s(ref=ref,query="299")=='[1 of 300 items match, 1 shown from 0]\n[{"id":299,"titre":"'+"é"*20+'"}]' and s(ref=ref,sort="-id",fields=["id"],limit=2)=='[300 of 300 items match, 2 shown from 0]\n[{"id":299},{"id":298}]\n[Computed on this whole answer: 300 items.]'
     assert "Unknown ref. Available: r1" in s(ref="zz") and "Unknown ref" in s() and "No item" in s(ref=ref,query="absent") and "No field x. Fields: id, titre" in s(ref=ref,sort="x") and '"id":250' in s(ref=ref,offset=250,limit=1)
@@ -165,3 +165,17 @@ def test_complete(d,asked):
     for n in(0,400): assert "INCOMPLETE" not in say(d,asked,n)
 def test_page_searched(srv):
     a=A(400);a.slim({"content":[{"type":"text","text":json.dumps(rows(50))}]},{"limite":50});x=a.search({"ref":"r1","query":"B47"});assert "No item matches among the 50 items" in x and "asked for 50" in x and "INCOMPLETE" in a.search({"ref":"r1","query":"mot"})
+
+PAGE="# Titre\n\nIntro sans interet.\n\n"+"\n\n".join(f"## Partie {i}\n\n"+"Texte de remplissage sur les plans. "*12 for i in range(40))+"\n\n## Délais\n\n| Plan | Défaut | Max |\n| --- | --- | --- |\n| Consumption | 5 | 10 |\n| Flex | 30 | Illimité |\n\n"+"Suite et fin. "*200
+def test_passages_keep_the_useful_table():
+    a=A(2000);a.slim({"content":[{"type":"text","text":"ok"}]},{"query":"délais Consumption Flex"});x=a.slim({"content":[{"type":"text","text":PAGE}]},{"url":"https://x.example/consumption"})["content"][0]["text"]
+    assert "## Délais\n| Plan | Défaut | Max |\n| --- | --- | --- |\n| Consumption | 5 | 10 |\n| Flex | 30 | Illimité |" in x and len(x)<2600 and "parts about: delais consumption flex" in x
+    r=a.search({"ref":"r1","query":"Flex illimité introuvable"});assert "No line has all" in r and "Illimité" in r and a.search({"ref":"r1","query":"introuvable"})=="[No line matches.]"
+def test_without_question_the_beginning(): x=one(PAGE,1000);assert x.startswith("# Titre\n\nIntro") and "parts about" not in x
+def test_list_then_a_note():
+    d={"results":[{"title":f"P{i}","content":PAGE[i*300:]} for i in range(10)]};x=A(4000).slim({"content":[{"type":"text","text":json.dumps(d)},{"type":"text","text":"Note du serveur. "*50}]},{"query":"délais Consumption"})["content"]
+    assert len(x)==1 and "items shown" in x[0]["text"] and "| Consumption | 5 | 10 |" in x[0]["text"] and "INCOMPLETE" not in x[0]["text"] and x[0]["text"].endswith("Note du serveur. "*17+"Note du ser") and len(x[0]["text"])<5200
+def test_passages_random():
+    import random;R=random.Random(3)
+    for _ in range(300):
+        t="".join(R.choice(["mot ","capteur ","é ","\n","\n\n","# T\n\n","| a | b |\n","| --- | --- |\n","x"*50]) for _ in range(R.randint(0,300)));n=R.choice([50,200,900]);x=M.passages(t,R.choice([[],["capteur"],["absent"]]),n);assert len(x)<=n+30 and isinstance(x,str) and (len(t)>n or x==t)
