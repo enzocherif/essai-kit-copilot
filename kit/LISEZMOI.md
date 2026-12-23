@@ -1,4 +1,4 @@
-# Kit Copilot économe, v6
+# Boîte à outils Copilot économe, v7
 
 But : moins de tokens, un modèle rapide par défaut, un modèle fort pour le complexe. Rien ne ralentit Copilot pendant qu'il travaille.
 
@@ -16,7 +16,8 @@ Il faut Git et Python 3.9 ou plus.
 
 | Situation | Choix |
 |---|---|
-| Presque tout | agent **Eco**, modèle **Haiku** |
+| Presque tout, ou plusieurs langages à la fois | agent **Eco**, modèle **Haiku** |
+| Un seul domaine | l'agent spécialisé (tableau suivant), modèle **Haiku** |
 | Architecture, plusieurs parties ou langages, erreur qui a résisté à un essai | agent **Expert** (Sonnet, sinon Opus) |
 | Gros changement à faire relire | « Lance le sous-agent Verifier avec cette demande : … » |
 | Demande qui revient souvent | `/automatiser` : elle devient un script, sans crédits |
@@ -24,6 +25,25 @@ Il faut Git et Python 3.9 ou plus.
 - **Une conversation par tâche** : chaque message renvoie tout l'historique, et Haiku coûte 5 fois plus cher au-delà de 100 000 tokens.
 - Pour une demande ambiguë, donner un exemple de résultat attendu. Une seule précision évite de tout refaire.
 - Choix automatique du modèle (expérimental) : activer `chat.copilot.modelRouter.enabled`, puis modèle > **Routers** > **Eco**.
+
+## Les agents spécialisés
+
+| Agent | Pour |
+|---|---|
+| **DotNet** | C#, ASP.NET Core, EF Core, xUnit |
+| **Python** | Flask, SQLAlchemy, pytest |
+| **Web** | HTML, CSS, JavaScript, appels à l'API |
+| **Azure** | Ressources, Bicep ou Terraform, pipelines, paramètres |
+| **Donnees** | Gros journaux, CSV, Excel : un script lit le fichier, jamais le modèle |
+| **Tests** | Tests manquants, en échec ou instables |
+| **Docs** | Markdown : écrire, raccourcir, trouver ce qui est périmé |
+| **GitHub** | Tickets, pull requests, pipelines. Eco peut l'appeler tout seul |
+| **MCP …** | Un par serveur MCP, créé en une commande : voir `MCP.md` |
+| **Expert**, **Verifier** | Problème difficile ; relecture indépendante |
+
+Pourquoi pas un seul agent qui sait tout ? Ses consignes et ses outils seraient envoyés à chaque appel. Pourquoi pas cinquante ? On ne saurait plus lequel choisir. Pour un besoin de plus, copier un fichier de `.github/agents`, garder moins de 15 lignes et le minimum d'outils.
+
+Catalogues sérieux où piocher, un élément à la fois : `dotnet/skills` (équipe .NET), `microsoft/skills` (Azure), `github/awesome-copilot` (communauté). Lire avant d'installer : chaque ajout s'envoie aussi.
 
 ## Ce que fait le kit
 
@@ -34,11 +54,11 @@ Il faut Git et Python 3.9 ou plus.
 | Contrôle final (`.github/eco`) | Lance les tests des parties modifiées, une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. Aucun token s'ils passent |
 | Alerte de conversation longue | Une fois, à 80 000 tokens |
 
-À faire aussi : dans **Configure Tools**, décocher ce qui ne sert pas (navigateur, notebooks, GitHub, automatisations). Cela aide tous les agents.
+**Vous utilisez des serveurs MCP ? Lire `MCP.md`.** À faire aussi : dans **Configure Tools**, décocher ce qui ne sert pas (navigateur, notebooks, GitHub, automatisations). Cela aide tous les agents.
 
 ## Mesurer
 
-`python sessions.py --jours 7` lit sur votre PC les vrais crédits de chaque conversation. Le lancer **avant** d'installer donne le point de comparaison. `credits.py` lit le rapport d'usage GitHub de l'équipe.
+`python sessions.py --jours 7` (ou `--outils` pour voir quels outils bavardent) lit sur votre PC les vrais crédits de chaque conversation. Le lancer **avant** d'installer donne le point de comparaison. `credits.py` lit le rapport d'usage GitHub de l'équipe.
 
 ## Régler (`.github/eco/config.json`)
 

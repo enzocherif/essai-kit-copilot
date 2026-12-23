@@ -230,3 +230,19 @@ Mesuré dans les vraies conversations de VS Code 1.151, Copilot gratuit :
 | Vérifications, demande complexe | demande ambiguë, puis 6/6 | 6/6 et 6/6 | |
 
 Le 5/6 d'Eco était un changelog oublié. Une phrase a été ajoutée dans l'agent avant le dernier essai (12 vérifications sur 12). Modèles choisis par Copilot gratuit : MAI Code 2 Flash et GPT-6 Luna. Pas essayé avec Haiku, ni quand VS Code n'envoie que 25 outils : le gain y sera plus faible. Peu d'essais, petit projet : à confirmer sur de vraies tâches avec `sessions.py`.
+
+## v7 : MCP et agents spécialisés
+
+Vrai VS Code, Copilot gratuit, faux serveur de tickets (46 outils, environ 10 200 tokens de catalogue ; 2 outils et 200 tokens avec le filtre). Question : combien de tickets ouverts en priorité haute, et le plus ancien.
+
+| | Crédits | Tokens lus | Réponse |
+|---|---|---|---|
+| Serveur branché normalement, essai 1 | 0,539 | 113 900 | juste |
+| Serveur branché normalement, essai 2 | 0,402 | 95 900 | juste |
+| Eco, sous-agent et filtre (avant correction) | 0,176 | 28 700 | **fausse** : 12 tickets, mais mauvais plus ancien |
+
+Les données reçues par le sous-agent étaient complètes : GPT-6 Luna a mal comparé 12 dates. Le filtre calcule maintenant le nombre, le minimum et le maximum. Cette correction est testée hors de VS Code. Le nouvel essai réel n'est pas terminé.
+
+Dans ces essais, VS Code chargeait le catalogue à la demande. Sans cela, l'écart serait plus grand.
+
+Les agents DotNet, Python, Web, Azure, Donnees, Tests, Docs et GitHub n'ont pas été comparés à Eco sur de vraies tâches : leur avantage sur la qualité n'est pas mesuré.
