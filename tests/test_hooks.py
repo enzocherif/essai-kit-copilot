@@ -467,9 +467,22 @@ STAMP=lambda s:time.strftime("%Y-%m-%dT%H:%M:%S.123Z",time.gmtime(time.time()-s)
 def event(kind,id="c1",name="Verifier",old=5,**k): return json.dumps({"type":"subagent."+kind,"data":{"toolCallId":id,"agentName":name,**k},"timestamp":STAMP(old)})
 def review_asked(x): x.w("app/login.py","def a():\n    return 1\n");assert "Verifier" in x.stop()
 def stop_with(x,f,lines): f.write_text("\n".join(['{"type":"x"}',"not json",*lines]),encoding="utf-8");return x.ev("stop",stop_hook_active=True,transcriptPath=str(f)).get("reason","")
-def test_verifier_in_background(R1,tmp_path):
-    f=tmp_path/"e é.jsonl";review_asked(R1);assert stop_with(R1,f,[event("started")])=="";assert stop_with(R1,f,[event("started",name="vscode-agent-1",agentDisplayName="Verifier")])==""
-    R1.ev("reviewed",agentName="Verifier",response="VERDICT: PASS");assert stop_with(R1,f,[event("started"),event("completed")])==""
+def test_verifier_in_background(R1,tmp_path,J0):
+    f=tmp_path/"e é.jsonl";review_asked(R1);r=stop_with(R1,f,[event("started")]);assert "still running" in r and "Run the Verifier" not in r
+    assert stop_with(R1,f,[event("started",name="vscode-agent-1",agentDisplayName="Verifier")])==""
+    R1.ev("reviewed",agentName="Verifier",response="VERDICT: PASS");assert stop_with(R1,f,[event("started"),event("completed")])=="" and kinds().count("review_sensitive")==1
+def test_changed_while_verifier_runs(R1,tmp_path):
+    review_asked(R1);R1.w("app/login.py","def a():\n    return 2\n");assert "Run the Verifier" in stop_with(R1,tmp_path/"e.jsonl",[event("started")])
+def test_early_verdict_same_change(R1): R1.w("app/login.py","def a():\n    return 1\n");R1.ev("reviewed",agentName="Verifier",response="VERDICT: PASS");assert R1.stop()==""
+def test_early_verdict_does_not_excuse_later_change(R1):
+    R1.w("m.py","def f():\n    return 2-1\n");R1.ev("reviewed",agentName="Verifier",response="VERDICT: PASS");assert R1.stop()=="";review_asked(R1)
+def test_early_verdict_without_change(R1): R1.ev("reviewed",agentName="Verifier",response="VERDICT: PASS");assert R1.stop()=="";review_asked(R1)
+def test_batch_of_calls(R1):
+    e=lambda *c:R1.ev("guard",toolCalls=[{"id":str(i),"name":n,"args":a} for i,(n,a) in enumerate(c)])
+    assert e(("view",{"path":"a"}),("powershell",{"command":"git reset --hard"}))["permissionDecision"]=="deny"
+    R1.u("app/login.py","x=1\n");assert e(("view",{"path":"a"}),("apply_patch","*** Begin Patch\n*** Add File: app/login.py\n+x=1\n*** End Patch"))=={} and "Verifier" in R1.stop()
+@pytest.mark.parametrize("c",[None,[],"x",[None,5],[{}],[{"name":None,"args":None}]])
+def test_odd_batch(R1,c): assert R1.ev("guard",toolCalls=c)=={}
 @pytest.mark.parametrize("lines",[[],[event("started"),event("failed")],[event("started",old=2000)],[event("started",name="Other")],['{"type":"subagent.started","data":null}']])
 def test_verifier_not_running(R1,tmp_path,lines): review_asked(R1);assert "Verifier" in stop_with(R1,tmp_path/"e.jsonl",lines)
 def test_background_needs_first_request(R1,tmp_path): R1.w("app/login.py","def a():\n    return 1\n");assert "Verifier" in stop_with(R1,tmp_path/"e.jsonl",[event("started")])

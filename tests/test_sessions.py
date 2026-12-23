@@ -21,3 +21,4 @@ def test_days(tmp_path,capsys):
 def test_nothing(tmp_path,capsys): make(tmp_path,"a",[]);assert sessions.main(["--dossier",str(tmp_path)])==1 and sessions.main(["--dossier",str(tmp_path/"absent")])==1
 @pytest.mark.parametrize("bad",[{"model":None},{"inputTokens":"x"},{"copilotUsage":None},{"copilotUsage":{"totalNanoAiu":None}}])
 def test_missing_fields(tmp_path,bad): e=use(.1);e["data"]["usage"].update(bad);make(tmp_path,"a",[e]);assert sessions.read_session(tmp_path/"a/events.jsonl")["appels"]==1
+def test_started_yesterday(tmp_path,capsys): make(tmp_path,"a",[use(1,days=2),use(5)],days=2);assert sessions.main(["--dossier",str(tmp_path)])==0 and "5.000 credits" in capsys.readouterr().out

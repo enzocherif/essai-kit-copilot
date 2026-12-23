@@ -27,8 +27,8 @@ def when(text):
     return datetime.datetime.fromisoformat(str(text)[:19]).replace(tzinfo=datetime.timezone.utc).astimezone()
 
 
-def read_session(path):
-    """One dict per conversation, or None when the file holds no usage."""
+def read_session(path, since=None):
+    """One dict per conversation, with the calls made after `since` only, or None without any."""
     calls, start, project, request, agents = [], None, "", "", set()
     with open(path, encoding="utf-8", errors="replace") as file:
         for line in file:
@@ -50,6 +50,8 @@ def read_session(path):
                                       or bool(item.get("agentId") or data.get("agentId"))})
             except (ValueError, KeyError, TypeError, AttributeError):
                 continue
+    if since:
+        calls = [c for c in calls if c["heure"] >= since]
     if not calls:
         return None
     read = sum(c["lus"] for c in calls)
@@ -71,7 +73,7 @@ def main(argv=None):
     parser.add_argument("--dossier", default=str(Path.home() / ".copilot" / "session-state"))
     args = parser.parse_args(argv)
     since = (datetime.datetime.now().astimezone() - datetime.timedelta(days=max(args.jours, 1) - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    rows = [r for f in Path(args.dossier).glob("*/events.jsonl") if (r := read_session(f)) and r["debut"] >= since]
+    rows = [r for f in Path(args.dossier).glob("*/events.jsonl") if (r := read_session(f, since))]
     rows.sort(key=lambda r: r["debut"])
     if not rows:
         print(f"Aucune conversation avec un cout depuis le {since:%d/%m/%Y} dans {args.dossier}.")

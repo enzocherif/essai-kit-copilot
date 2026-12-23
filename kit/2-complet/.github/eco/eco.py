@@ -346,6 +346,10 @@ def tool_args(event):
 
 
 def guard(event):
+    calls = event.get("toolCalls")
+    if isinstance(calls, list) and not (event.get("toolName") or event.get("tool_name")):  # several actions in one event
+        answers = [guard({**event, "toolCalls": None, "toolName": c.get("name"), "toolArgs": c.get("args")}) for c in calls if isinstance(c, dict)]
+        return next((a for a in answers if a), {})
     tool = str(event.get("toolName") or event.get("tool_name") or "").lower()
     args = tool_args(event)
     protected = load_config().get("protected_paths", [])
@@ -951,6 +955,7 @@ def stop(event):
     if not event.get("stop_hook_active"):
         state["blocks"] = 0
     state.setdefault("blocks", 0)
+    early = state.pop("early", False)  # a verdict nobody asked for only counts for the change that ends here
     touched = session.touched()
     busy = any((root / git(root, "rev-parse", "--git-path", n).strip()).exists() for n in ("MERGE_HEAD", "rebase-merge", "rebase-apply"))
     if touched == set() or busy or state["blocks"] >= MAX_BLOCKS:
@@ -1000,17 +1005,22 @@ def stop(event):
             record(event, "changed")
         if size and not state.get("drawn"):
             state["drawn"] = True
-            if not why and not state.get("reviewed") and not state.get("early") and sampled(str(session.file.name) + mark, config.get("review_sample_percent", 10)):
+            if not why and not state.get("reviewed") and not early and sampled(str(session.file.name) + mark, config.get("review_sample_percent", 10)):
                 why, kind = "it was picked at random, to check small changes too", "review_sample"
-        if why and state.pop("early", False):
+        if why and early:
             state["reviewed"], why = done, None
-        if why and state.get("asked") and state.get("pending") == done and verifier_running(event):
-            why = None  # already asked, and under way
+        if why and state.get("pending_mark") == mark and verifier_running(event):
+            why = None  # already asked for exactly this change, and under way
+            if not state.get("waited"):
+                state["waited"] = True
+                reason = ("The Verifier is still running. Wait for its answer (for example with read_agent) and handle it as asked before you finish. "
+                          "Do not start a second one.")
         if why:
             record(event, kind)
             state["asked"] = state.get("asked", 0) + 1 if state.get("pending") == done and state.get("kind") == kind else 1
             state["kind"] = kind
             state["pending"] = done
+            state["pending_mark"], state["waited"] = mark, False
             if state["asked"] >= 2:  # do not insist: consider these files settled, but watch for new ones
                 state.update(reviewed=done, asked=0)
             since = f" since commit {state['base'][:12]}" if state["base"] else ""

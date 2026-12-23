@@ -207,3 +207,5 @@ Copilot écrit chaque conversation dans `~/.copilot/session-state`, avec les tok
 - **Correction d'une explication de la v4.4** : Copilot n'avait pas refusé Haiku. Il avait remplacé la liste de modèles du Verifier par « mai-code-2-flash », refusé par le service. Le Verifier hérite maintenant du modèle du chat, ce qui a marché avec GPT-6 Luna. Non vérifié avec un autre modèle.
 
 Ces corrections passent les tests automatiques mais n'ont pas été revues dans Copilot. Le format de ces fichiers n'est pas documenté et peut changer.
+
+**Audit externe de la v5**, avec les vrais enregistrements de l'essai : aucun défaut bloquant, un important, six mineurs. Corrigés avec des tests, ou décrits dans les limites de la notice. L'important : une relecture faite avant qu'on la demande pouvait dispenser un autre changement de relecture. La version corrigée n'a pas été réauditée.

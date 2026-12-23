@@ -53,7 +53,7 @@ Si un agent affiche un modèle inconnu, corriger sa ligne `model:` avec l'autoco
 - `review_words` : mots de chemin qui déclenchent le Verifier.
 - `review_min_changed_lines` : taille qui le déclenche. Baisser pour plus de sûreté, monter pour moins de coût.
 - `review_sample_percent` : part des petits changements relus au hasard. 0 = jamais.
-- `long_chat_tokens` : taille de la conversation à partir de laquelle l'agent conseille, une seule fois, `/compact` ou un nouveau chat. Copilot transmet le chiffre exact (non documenté, vu dans VS Code 1.151). 0 = jamais.
+- `long_chat_tokens` : taille de la conversation à partir de laquelle l'agent conseille, une seule fois, `/compact` ou un nouveau chat. Vérifiée seulement après une commande, pas après une simple lecture. Copilot transmet le chiffre exact (non documenté, vu dans VS Code 1.151). 0 = jamais.
 - `max_output_characters` : nombre de caractères au-delà de laquelle une sortie est raccourcie. 0 = jamais. Les commandes de lecture (`cat`, `git diff`, etc.) ont droit à 5 fois plus.
 - `journal` : `false` arrête le journal.
 - `protected_paths` : fichiers que l'agent ne peut pas modifier. `*.min.js` et autres fichiers générés, certificats et `local.settings.json` y sont déjà.
@@ -88,6 +88,8 @@ Supprimer `.github/hooks/eco.json` arrête tous les contrôles. Le reste n'est q
 - Le raccourcissement ne s'applique qu'aux commandes que Copilot considère comme réussies. Une ligne utile peut être coupée : l'agent est prévenu et doit chercher dans le texte complet.
 - Si le même problème reste après un rappel, l'agent peut finir : lire son rapport.
 - Sans Python ou hors de la racine du projet, les contrôles ne tournent pas et rien ne le signale. D'où la vérification ci-dessus.
+- Certains outils de VS Code échappent aux contrôles : tâches, notebooks, refactorings Pylance, installation de paquets Python par bouton. Les désactiver dans **Configure Tools** si vous ne vous en servez pas.
+- Un fichier sensible est relu une fois par conversation, puis seulement si le changement grossit d'au moins 80 lignes. D'où une conversation par tâche.
 - Le Verifier se trompe parfois. Un humain relit toujours les droits d'accès, l'argent et les données.
 
 ## Compléments possibles
