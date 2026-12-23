@@ -1,6 +1,6 @@
 import subprocess,sys
 from pathlib import Path
-S=str(Path(__file__).resolve().parent.parent/'kit/3-pilote/credits.py')
+S=str(Path(__file__).resolve().parent.parent/'kit/credits.py')
 H="date,username,product,sku,model,quantity,unit_type,applied_cost_per_quantity,gross_amount,discount_amount,net_amount,total_monthly_quota,organization,repository,cost_center_name,aic_quantity,aic_gross_amount,input,output,cache_read,cache_write\n"
 def row(d,u,m,q,unit="ai-credits",aic=None,prod="copilot"): return f"{d},{u},{prod},x,{m},{q},{unit},0.01,1,0,1,1900,o,r,,{q if aic is None else aic},1,100,20,50,0\n"
 def go(p,t,*a,enc="utf-8"):

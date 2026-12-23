@@ -1,7 +1,7 @@
 import csv,datetime,json,sys
 from pathlib import Path
 import pytest
-sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"kit/3-pilote"))
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"kit"))
 import sessions
 NOW=datetime.datetime.now(datetime.timezone.utc)
 def ts(days=0): return (NOW-datetime.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.123Z")

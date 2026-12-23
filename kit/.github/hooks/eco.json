@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "if command -v python3 >/dev/null 2>&1 && [ -f .github/eco/eco.py ]; then python3 -I .github/eco/eco.py start; else echo '{}'; fi; exit 0",
+        "powershell": "& { $OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; $data = if ($MyInvocation.ExpectingInput) { $input -join \"`n\" } else { [Console]::In.ReadToEnd() }; if (Test-Path '.github/eco/eco.py') { foreach ($store in $false, $true) { foreach ($n in 'python', 'py', 'python3') { foreach ($c in @(Get-Command $n -CommandType Application -All -ErrorAction SilentlyContinue)) { if (($c.Source -like '*\\WindowsApps\\*') -ne $store) { continue }; $pre = @(); if ($c.Name -like 'py.*') { $pre = @('-3') }; $out = $data | & $c.Source @pre -I '.github/eco/eco.py' start 2>$null; if ($LASTEXITCODE -eq 0 -and $out) { $out; exit 0 } } } } }; '{}'; exit 0 }",
+        "timeoutSec": 60
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "if command -v python3 >/dev/null 2>&1 && [ -f .github/eco/eco.py ]; then python3 -I .github/eco/eco.py stop; else echo '{}'; fi; exit 0",
+        "powershell": "& { $OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; $data = if ($MyInvocation.ExpectingInput) { $input -join \"`n\" } else { [Console]::In.ReadToEnd() }; if (Test-Path '.github/eco/eco.py') { foreach ($store in $false, $true) { foreach ($n in 'python', 'py', 'python3') { foreach ($c in @(Get-Command $n -CommandType Application -All -ErrorAction SilentlyContinue)) { if (($c.Source -like '*\\WindowsApps\\*') -ne $store) { continue }; $pre = @(); if ($c.Name -like 'py.*') { $pre = @('-3') }; $out = $data | & $c.Source @pre -I '.github/eco/eco.py' stop 2>$null; if ($LASTEXITCODE -eq 0 -and $out) { $out; exit 0 } } } } }; '{}'; exit 0 }",
+        "timeoutSec": 300
+      }
+    ]
+  }
+}

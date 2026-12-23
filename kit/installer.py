@@ -133,7 +133,7 @@ def find_tests(project):
 
 
 def check(project):
-    """Run the real hook commands, in the shell Copilot uses, with harmless simulated events."""
+    """Run the real hook commands, in the shell Copilot uses, on a throwaway project with a test that fails, then passes."""
     try:
         hooks = json.loads((project / ".github/hooks/eco.json").read_text(encoding="utf-8-sig"))["hooks"]
     except (OSError, ValueError, KeyError):
@@ -145,25 +145,32 @@ def check(project):
         shells = [("bash", [shutil.which("bash") or "/bin/sh", "-c"], "bash")]
     good = True
     for name, prefix, key in shells:
-        for label, tool, args, denied in (
-            ("commande dangereuse refusee", "powershell", {"command": "git reset --hard"}, True),
-            ("accents compris", "powershell", {"command": "echo '\u00e9\u201d'; git reset --hard"}, True),
-            ("commande normale acceptee", "powershell", {"command": "git status"}, False),
-            ("fichier .env protege", "edit", {"path": ".env"}, True),
-        ):
-            event = json.dumps({"sessionId": "eco-check", "cwd": tempfile.gettempdir(), "toolName": tool, "toolArgs": args}, ensure_ascii=False)
-            try:
-                done = subprocess.run(prefix + [hooks["preToolUse"][0][key]], input=event.encode("utf-8"), cwd=project,
-                                      capture_output=True, timeout=60)
-                answer = json.loads(done.stdout.decode("utf-8-sig", "replace").strip() or "null")
-                ok = done.returncode == 0 and isinstance(answer, dict) and (answer.get("permissionDecision") == "deny") == denied
-                detail = "" if ok else f"\n    sortie : {done.stdout[:300]!r}\n    erreur : {done.stderr[:500]!r}"
-            except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
-                ok, detail = False, f"\n    {type(exc).__name__}: {exc}"
-            good &= ok
-            print(f"{'OK   ' if ok else 'ECHEC'} [{name}] {label}{detail}")
-    print("Les controles repondent sur ce PC. Reste a verifier que Copilot les appelle : voir LISEZMOI.md."
-          if good else "Les controles ne marchent PAS sur ce PC. Copiez ce texte pour obtenir de l'aide.")
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) if sys.version_info >= (3, 10) else tempfile.TemporaryDirectory() as folder:
+            trial = Path(folder) / "essai \u00e9"
+            shutil.copytree(project / ".github/eco", trial / ".github/eco", ignore=shutil.ignore_patterns("__pycache__"))
+            (trial / ".github/eco/config.json").write_text('{"test_command": "git grep -q bon -- a.py"}', encoding="utf-8")
+            (trial / "a.py").write_text("bon = 1\n", encoding="utf-8")
+            for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=eco", "-c", "user.email=eco@example.com", "commit", "-qm", "eco"]):
+                subprocess.run(["git", "-C", str(trial), *args], capture_output=True)
+            for label, text, moment, blocked in (("demarrage", None, "sessionStart", False), ("rien de change : l'agent finit", None, "agentStop", False),
+                                                 ("test casse : l'agent est renvoye corriger", "mauvais = 1\n", "agentStop", True),
+                                                 ("test repare : l'agent finit", "bon = 2\n", "agentStop", False)):
+                if text:
+                    (trial / "a.py").write_text(text, encoding="utf-8")
+                event = json.dumps({"sessionId": f"eco-check-{name}-{time.time_ns()}", "cwd": str(trial)}, ensure_ascii=False)
+                if moment == "sessionStart":
+                    first = event
+                begin = time.time()
+                try:
+                    done = subprocess.run(prefix + [hooks[moment][0][key]], input=first.encode("utf-8"), cwd=trial, capture_output=True, timeout=60)
+                    answer = json.loads(done.stdout.decode("utf-8-sig", "replace").strip() or "null")
+                    ok = done.returncode == 0 and isinstance(answer, dict) and (answer.get("decision") == "block") == blocked
+                    detail = "" if ok else f"\n    sortie : {done.stdout[:300]!r}\n    erreur : {done.stderr[:500]!r}"
+                except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                    ok, detail = False, f"\n    {type(exc).__name__}: {exc}"
+                good &= ok
+                print(f"{'OK   ' if ok else 'ECHEC'} [{name}] {label} ({time.time() - begin:.1f} s){detail}")
+    print("Tout repond sur ce PC." if good else "Le controle ne marche PAS sur ce PC. Copiez ce texte pour obtenir de l'aide.")
     return good
 
 
@@ -214,13 +221,6 @@ def main():
             writes.append((aside, data, "A COMPARER"))
     merged = {**read_json(HERE / CONFIG, {}), **config}
     note = "deja configuree"
-    if config and "tests" not in config:  # settings from a version before 4: add the new protections, keep the rest
-        fresh = read_json(HERE / CONFIG, {})
-        for key in ("protected_paths", "review_words"):
-            if isinstance(config.get(key), list):
-                merged[key] = config[key] + [x for x in fresh[key] if x not in config[key]]
-        if config.get("test_command"):
-            note += " ; pour des tests par partie, vider test_command dans config.json et relancer"
     if not merged.get("test_command") and not merged.get("tests"):
         if dry:
             note = "sera cherchee a l'installation"
@@ -249,13 +249,15 @@ def main():
         print(f"  A remplir a la main dans {CONFIG.as_posix()} (test_command ou tests).")
     if compare:
         print("Fichiers a fusionner a la main : " + ", ".join(p.name for p in compare))
-    old = [n for n in ("agents/explorer.agent.md", "agents/implementer.agent.md", "eco/guard.py", "eco/gate.py") if (project / ".github" / n).exists()]
-    if old:
-        print("Restes d'une ancienne version, a supprimer : " + ", ".join(old))
+    for key in sorted(set(known) - set(manifest) - {"vu"}):  # files of an older version of the kit
+        left = project / key
+        if left.is_file() and known[key] == sha(content(left)):
+            left.unlink()
+            print(f"retire       {left} (ancienne version)")
     print("\nVerification des controles :")
     check(project)
     print("\nDans VS Code : activer le reglage chat.copilot.modelRouter.enabled, puis choisir le routeur Eco.")
-    print("Lancer /carte-projet une fois dans le chat pour ecrire la carte du projet. La suite est dans LISEZMOI.md.")
+    print("Lancer /carte-projet une fois dans le chat pour ecrire la carte du projet. ")
 
 
 if __name__ == "__main__":

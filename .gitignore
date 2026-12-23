@@ -1,4 +1,6 @@
 __pycache__/
-travail/
-resultat.txt
-projet-vscode/
+.pytest_cache/
+resultat*.txt
+essai-*-[0-9]*/
+v6/
+v6-verif.py

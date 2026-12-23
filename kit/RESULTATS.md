@@ -209,3 +209,11 @@ Copilot écrit chaque conversation dans `~/.copilot/session-state`, avec les tok
 Ces corrections passent les tests automatiques mais n'ont pas été revues dans Copilot. Le format de ces fichiers n'est pas documenté et peut changer.
 
 **Audit externe de la v5**, avec les vrais enregistrements de l'essai : aucun défaut bloquant, un important, six mineurs. Corrigés avec des tests, ou décrits dans les limites de la notice. L'important : une relecture faite avant qu'on la demande pouvait dispenser un autre changement de relecture. La version corrigée n'a pas été réauditée.
+
+## v6 : plus simple et plus rapide
+
+Mesuré dans les vraies conversations de VS Code 1.151, Copilot gratuit :
+
+- Les contrôles de la v5 ajoutaient 0,6 à 3,3 s **à chaque action** de l'agent, 37 s sur une conversation de 81 s. Tous retirés, sauf les tests à la fin. Partis aussi : blocages, recherche de secrets, relecture automatique, raccourcissement des sorties. Les mesures ci-dessus sur ces contrôles concernent donc les anciennes versions.
+- Le premier appel envoie 18 000 ou 33 500 tokens selon que VS Code charge 25 ou 95 outils. Nous ne savons pas ce qui fait passer de l'un à l'autre. L'agent Eco limite la liste.
+- Essai piloté par `essai_vscode.py`, avant l'ajout de l'agent Eco. Erreur de pagination présente à trois endroits (Python et JavaScript) : 6 vérifications sur 6, 57 s, 0,74 crédit. Remise par client : la demande était ambiguë, Copilot a calculé le montant de la remise au lieu du total après remise ; 4 vérifications sur 6, 1,08 crédit. La demande a été précisée depuis.

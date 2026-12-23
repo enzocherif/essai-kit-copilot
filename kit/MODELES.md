@@ -14,10 +14,11 @@ Prix de GitHub Copilot en dollars par million de tokens, page « Models and pric
 
 ## Que faire, dans l'ordre
 
-1. **Haiku fait le travail**, même difficile.
-2. **Haiku relit** dans une conversation neuve (agent Verifier) dès que la demande touche aux données périmées, aux droits, aux imports ou à plus de cinq fichiers.
-3. **Haiku corrige** à partir du rapport.
-4. **Sonnet ou GPT-6.2 Sol** seulement si le problème résiste, ou si une erreur coûterait cher. Sonnet a trouvé en relecture un défaut que Haiku avait raté.
+1. **Haiku fait le travail.**
+2. **Sonnet ou Opus** (agent Expert) dès le départ pour l'architecture ou un changement qui traverse plusieurs parties, et après un premier échec de Haiku.
+3. **Relire dans une conversation neuve** (agent Verifier) seulement si une erreur coûterait cher.
+
+Sur nos 14 demandes difficiles, Opus a réussi 8 essais sur 8 (essayé sur 8 demandes seulement).
 
 Trois passages de Haiku coûtent environ 15 % d'un passage de Sonnet, à volume de tokens égal.
 

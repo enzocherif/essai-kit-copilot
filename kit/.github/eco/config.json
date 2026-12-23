@@ -1,0 +1,7 @@
+{
+  "test_command": "",
+  "tests": [],
+  "tests_to_fix": [],
+  "test_timeout_seconds": 240,
+  "long_chat_tokens": 80000
+}

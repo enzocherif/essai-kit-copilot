@@ -1,19 +1,54 @@
-# Kit Copilot économe
+# Kit Copilot économe, v6
 
-Commencer par **1-leger**. Passer à **2-complet** seulement si le pilote montre que le léger ne suffit pas.
+But : moins de tokens, un modèle rapide par défaut, un modèle fort pour le complexe. Rien ne ralentit Copilot pendant qu'il travaille.
 
-| Dossier | Contenu | À faire valider par l'IT |
-|---|---|---|
-| `1-leger` | Du texte seulement : routeur, consignes, vérificateur, 2 compétences, règles Azure | L'usage de fichiers de consignes Copilot |
-| `2-complet` | Le léger, plus des contrôles automatiques en Python | L'exécution de scripts sur le poste |
-| `MODELES.md` | Quel modèle choisir, avec les prix | |
-| `3-pilote` | `sessions.py` : vos vrais crédits par conversation, lus sur votre PC. `credits.py` : où partent les crédits de l'équipe | L'export du rapport d'usage (pour `credits.py` seulement) |
+## Installer (5 minutes)
 
-## Déroulé proposé
+Il faut Git et Python 3.9 ou plus.
 
-1. **Où partent les crédits.** Un administrateur GitHub demande le rapport d'usage IA (« Get usage report »). Puis : `python 3-pilote/credits.py RAPPORT.csv`. Si presque tout passe déjà par Haiku, le routeur n'économisera rien : s'arrêter là.
-2. **Cette semaine, seul.** Prendre 10 tâches déjà résolues et repartir du même commit : une fois avec le réglage habituel, une fois avec `1-leger`. Relever les crédits avec `python 3-pilote/sessions.py`, sans rapport d'administrateur, et les noter dans le tableau de suivi.
-3. **Deux semaines, à 3.** Même tableau, sur de vraies tâches.
-4. **Décider.** Garder si les crédits par tâche réussie baissent d'au moins 50 %, sans plus de retouches ni d'échecs. Sinon, arrêter.
+1. `python installer.py CHEMIN_DU_PROJET`. Vos fichiers ne sont jamais écrasés. L'installateur trouve les tests (.NET, Python, JavaScript), garde ceux qui passent, puis essaie le contrôle dans le vrai PowerShell. Tout doit afficher `OK`.
+2. Dans VS Code : ouvrir la **racine** du projet et l'approuver.
+3. Nouveau chat, en bas de la fenêtre : cible **Copilot** (pas Local), agent **Eco**, modèle **Haiku**.
+4. Taper `/carte-projet` une fois et relire la carte (30 lignes).
 
-Les essais et leurs limites sont dans `RESULTATS.md`.
+## Au quotidien
+
+| Situation | Choix |
+|---|---|
+| Presque tout | agent **Eco**, modèle **Haiku** |
+| Architecture, plusieurs parties ou langages, erreur qui a résisté à un essai | agent **Expert** (Sonnet, sinon Opus) |
+| Gros changement à faire relire | « Lance le sous-agent Verifier avec cette demande : … » |
+| Demande qui revient souvent | `/automatiser` : elle devient un script, sans crédits |
+
+- **Une conversation par tâche** : chaque message renvoie tout l'historique, et Haiku coûte 5 fois plus cher au-delà de 100 000 tokens.
+- Pour une demande ambiguë, donner un exemple de résultat attendu. Une seule précision évite de tout refaire.
+- Choix automatique du modèle (expérimental) : activer `chat.copilot.modelRouter.enabled`, puis modèle > **Routers** > **Eco**.
+
+## Ce que fait le kit
+
+| Pièce | Effet |
+|---|---|
+| Agent **Eco** | Liste d'outils courte. VS Code peut envoyer 95 outils à chaque appel, soit environ 15 000 tokens de plus |
+| Consignes et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
+| Contrôle final (`.github/eco`) | Lance les tests des parties modifiées, une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. Aucun token s'ils passent |
+| Alerte de conversation longue | Une fois, à 80 000 tokens |
+
+À faire aussi : dans **Configure Tools**, décocher ce qui ne sert pas (navigateur, notebooks, GitHub, automatisations). Cela aide tous les agents.
+
+## Mesurer
+
+`python sessions.py --jours 7` lit sur votre PC les vrais crédits de chaque conversation. Le lancer **avant** d'installer donne le point de comparaison. `credits.py` lit le rapport d'usage GitHub de l'équipe.
+
+## Régler (`.github/eco/config.json`)
+
+- `tests` : `[{"paths": ["src/Api"], "command": "dotnet test ..."}]`. Seules les parties touchées sont testées. `test_command` couvre le reste.
+- `tests_to_fix` : tests qui échouaient déjà à l'installation.
+- `test_timeout_seconds` : 270 au plus. `long_chat_tokens` : 0 = jamais d'alerte.
+
+## Limites
+
+- Le kit ne bloque aucune commande : faire un commit avant chaque tâche.
+- En mode Local ou Ask, ou dans un dossier non approuvé, le contrôle final ne tourne pas et rien ne le signale.
+- Si vous modifiez du code pendant que l'agent travaille, ses tests portent aussi sur vos changements.
+
+Désactiver : supprimer `.github/hooks/eco.json`. Le reste n'est que du texte. Prix : `MODELES.md`. Essais : `RESULTATS.md`.

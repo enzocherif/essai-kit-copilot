@@ -1,6 +1,6 @@
 version: 1
 display-name: Eco
-description: Low-cost model by default, stronger model only for hard work.
+description: Fast low-cost model by default, strong model for complex work.
 routes:
   - name: everyday
     model: haiku
@@ -8,15 +8,14 @@ routes:
     guidance: >-
       Read the project conventions first. Confirm that the code you change is the code behind the
       exact screen or command the user named. Before editing, search for every other place with the
-      same cause or rule and fix them all. Reuse existing helpers and access checks. If the
-      request would remove a protection, say so and solve the real need. Run the tests. After two
+      same cause or rule and fix them all. Reuse existing helpers. Run the tests. After two
       failed fixes, stop and summarise goal, evidence, attempts, and the open question.
     examples:
       - Page 1 of the list skips the first items
       - Add a CSV export with the same filters as the list
   - name: hard
     model: [sonnet, opus]
-    when: Architecture decisions, a bug that already resisted a fix, login or data migration changes, or design work across many files.
+    when: Architecture decisions, a bug that already resisted a fix, concurrency or performance problems, data migrations, or design work across several parts or languages.
     guidance: >-
       State root cause or design, evidence, and main risk before editing. Check every other place
       with the same cause or rule. Run the tests.
