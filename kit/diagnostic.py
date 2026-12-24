@@ -2,6 +2,7 @@
 
   python diagnostic.py              les 30 derniers jours
   python diagnostic.py --jours 7
+  python diagnostic.py --plafond 3900    votre budget du mois, en credits (12 800 sans cette option)
   python diagnostic.py --projet NOM un seul projet
 
 Les montants viennent des prix que Copilot enregistre pour chaque appel. Les « economies possibles » sont des estimations, et elles se
@@ -131,14 +132,33 @@ ADVICE = {
 }
 
 
+def cap(calls, limit, now):
+    """Le mois en cours face au plafond de la personne. Il repart a zero le 1er du mois, a minuit UTC."""
+    first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    following = (first + datetime.timedelta(days=32)).replace(day=1)
+    spent = sum(c["cost"] for c in calls if c["when"] >= first) / 1e9
+    done, whole = now - first, following - first
+    show = lambda n: f"{n:,.0f}".replace(",", " ")
+    text = f"Ce mois-ci : {show(spent)} credits sur {show(limit)} ({spent / limit:.0%} du plafond)."
+    if spent >= limit:
+        return text + " Plafond atteint."
+    if done.days < 3 or not spent:
+        return text
+    if spent * (whole / done) <= limit:
+        return text + f" A ce rythme : environ {show(spent * (whole / done))} a la fin du mois."
+    return text + f" A ce rythme, il sera vide vers le {(first + done * (limit / spent)).day}."
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--jours", type=int, default=30)
     parser.add_argument("--projet")
+    parser.add_argument("--plafond", type=int, default=12800)
     parser.add_argument("--dossier", default=str(Path.home() / ".copilot" / "session-state"))
     args = parser.parse_args(argv)
     since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=max(args.jours, 1))
     sessions = [read(f) for f in Path(args.dossier).glob("*/events.jsonl")]
+    every = [c for s in sessions for c in s["calls"]]
     sessions = [s for s in sessions if s["calls"] and s["calls"][-1]["when"] >= since and (not args.projet or s["project"].lower() == args.projet.lower())]
     calls = [c for s in sessions for c in s["calls"]]
     total = sum(c["cost"] for c in calls)
@@ -146,7 +166,9 @@ def main(argv=None):
         print(f"Aucune conversation avec un cout depuis {args.jours} jours dans {args.dossier}.")
         return 1
     credit = lambda x: f"{x / 1e9:.2f}"
-    print(f"{len(sessions)} conversations, {len(calls)} appels au modele, {credit(total)} credits en {args.jours} jours au plus.\n")
+    print(f"{len(sessions)} conversations, {len(calls)} appels au modele, {credit(total)} credits en {args.jours} jours au plus.")
+    print(cap(every, max(args.plafond, 1), datetime.datetime.now(datetime.timezone.utc)))
+    print("Compte sur ce PC seulement : les relectures de pull requests et l'agent dans le cloud n'y sont pas.\n")
     parts = defaultdict(float)
     for c in calls:
         for name, amount in (("texte nouveau", max(c["input"] - c["cached"] - c["written"], 0) * c["price"].get("input", 0)),

@@ -306,7 +306,7 @@ Les journaux montraient que Copilot chargeait une compétence générique au dé
 
 Le vrai moteur de Copilot (CLI 1.0.129, Windows), un faux modèle, une vraie application .NET et trois faux serveurs MCP. Onze demandes, quatre réglages, aucun crédit. Écart moyen avec les vraies conversations : 15 %.
 
-- La relecture automatique au niveau par défaut prendrait environ 80 % du budget d'une équipe de 7 personnes. Sans elle, la boîte à outils économise environ un tiers.
+- La relecture automatique au niveau par défaut prendrait environ 80 % des crédits. Sans elle, la boîte à outils économise environ un tiers. (Le budget était alors compté pour toute l'équipe, à tort : corrigé en v8.6.)
 - Trois serveurs MCP branchés en permanence font passer une demande de code de 0,56 à 0,93 crédit. Avec Eco : 0,49, serveurs branchés ou non.
 - Quand VS Code charge peu d'outils, le gain sur le code n'est que de 12 à 20 %.
 - Cinq petites demandes dans une conversation : 1,76 crédit. Dans cinq conversations : 1,97. Le conseil « une conversation par tâche » a été corrigé.
@@ -320,3 +320,12 @@ Vingt tests, cent variantes chacun, avec et sans la boîte à outils, dans le vr
 - Demandes réussies : 2 000 sur 2 000 avec la boîte à outils, 1 917 sans. L'écart vient surtout du contrôle final, et du rythme d'erreurs choisi pour le faux modèle.
 - Quinze métiers ensemble : 16 600 crédits par mois aujourd'hui, 11 400 avec la boîte à outils. De 10 % à 38 % de moins, selon le nombre d'outils que VS Code charge.
 - Deux défauts trouvés et corrigés : la cause d'un échec de CI cachée par des centaines de « 0 Error(s) », et le contrôle final qui ignorait les YAML, les JSON et les documents.
+
+## v8.6 : un plafond par personne (23 décembre 2026)
+
+**Correction** : les 12 800 crédits sont pour chaque personne, pas pour l'équipe. La simulation d'équipe est retirée.
+
+- Usage courant : aucun des quinze métiers n'approche son plafond (de 1 % à 30 %).
+- Usage intensif avec Sonnet : 2 métiers sur 15 le dépassent, 1 avec la boîte à outils, aucun si le modèle fort sert deux fois moins.
+- Usage intensif avec Opus : 4 le dépassent, 3 avec la boîte à outils, 1 si Opus sert deux fois moins.
+- `diagnostic.py` montre où vous en êtes de votre plafond.

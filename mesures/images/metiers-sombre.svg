@@ -1,86 +1,88 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 652" width="840" height="652" role="img" aria-label="Crédits par mois et par métier, aujourd'hui et avec la boîte à outils" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
-<rect width="840" height="652" rx="10" fill="#0d1117"/>
-<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#efefef">Crédits par mois et par personne</text>
-<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Simulation, relecture automatique éteinte. Budget de chacun : 12 800.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 668" width="840" height="668" role="img" aria-label="Crédits par mois et par métier en usage intensif, avec le plafond de chacun" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<rect width="840" height="668" rx="10" fill="#0d1117"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#efefef">Usage intensif : crédits par mois et par personne</text>
+<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Simulation. Chacun a son propre plafond : au-delà du trait, Copilot s'arrête.</text>
 <path d="M24 72h10.0a4 4 0 0 1 4 4v4a4 4 0 0 1 -4 4h-10.0z" fill="#e76624"/>
 <text x="44" y="83" font-size="12" font-weight="400" text-anchor="start" fill="#a3a3a3">Aujourd'hui</text>
 <path d="M137.2 72h10.0a4 4 0 0 1 4 4v4a4 4 0 0 1 -4 4h-10.0z" fill="#474c55"/>
 <text x="157.2" y="83" font-size="12" font-weight="400" text-anchor="start" fill="#a3a3a3">Boîte à outils</text>
 <path d="M272 72h10.0a4 4 0 0 1 4 4v4a4 4 0 0 1 -4 4h-10.0z" fill="#338ced"/>
 <text x="292" y="83" font-size="12" font-weight="400" text-anchor="start" fill="#a3a3a3">Et modèle fort deux fois moins souvent</text>
-<text x="206" y="122" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Architecte logiciel</text>
-<path d="M218 104h469.7a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-469.7z" fill="#e76624"/>
-<path d="M218 113h353.9a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-353.9z" fill="#474c55"/>
-<path d="M218 122h189.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-189.0z" fill="#338ced"/>
-<text x="699.684" y="122" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">3 800 → 1 600</text>
-<text x="206" y="158" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Développeur C# / .NET</text>
-<path d="M218 140h271.8a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-271.8z" fill="#e76624"/>
-<path d="M218 149h195.9a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-195.9z" fill="#474c55"/>
-<path d="M218 158h111.3a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-111.3z" fill="#338ced"/>
-<text x="501.804" y="158" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">2 200 → 930</text>
-<text x="206" y="194" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Développeur Python</text>
-<path d="M218 176h187.8a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-187.8z" fill="#e76624"/>
-<path d="M218 185h128.8a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-128.8z" fill="#474c55"/>
-<path d="M218 194h77.1a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-77.1z" fill="#338ced"/>
-<text x="417.833" y="194" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">1 600 → 660</text>
-<text x="206" y="230" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Développeur embarqué</text>
-<path d="M218 212h164.7a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-164.7z" fill="#e76624"/>
-<path d="M218 221h111.7a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-111.7z" fill="#474c55"/>
-<path d="M218 230h62.1a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-62.1z" fill="#338ced"/>
-<text x="394.704" y="230" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">1 400 → 530</text>
-<text x="206" y="266" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Développeur web</text>
-<path d="M218 248h136.1a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-136.1z" fill="#e76624"/>
-<path d="M218 257h93.6a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-93.6z" fill="#474c55"/>
-<path d="M218 266h57.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-57.2z" fill="#338ced"/>
-<text x="366.056" y="266" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">1 100 → 500</text>
-<text x="206" y="302" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur DevOps</text>
-<path d="M218 284h127.1a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-127.1z" fill="#e76624"/>
-<path d="M218 293h80.5a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-80.5z" fill="#474c55"/>
-<path d="M218 302h47.3a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-47.3z" fill="#338ced"/>
-<text x="357.118" y="302" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">1 100 → 420</text>
-<text x="206" y="338" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur cloud Azure</text>
-<path d="M218 320h123.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-123.0z" fill="#e76624"/>
-<path d="M218 329h74.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-74.0z" fill="#474c55"/>
-<path d="M218 338h41.7a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-41.7z" fill="#338ced"/>
-<text x="352.954" y="338" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">1 000 → 370</text>
-<text x="206" y="374" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur CI</text>
-<path d="M218 356h100.5a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-100.5z" fill="#e76624"/>
-<path d="M218 365h58.7a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-58.7z" fill="#474c55"/>
-<path d="M218 374h34.4a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-34.4z" fill="#338ced"/>
-<text x="330.473" y="374" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">850 → 310</text>
-<text x="206" y="410" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Relecteur de documents</text>
-<path d="M218 392h79.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-79.2z" fill="#e76624"/>
-<path d="M218 401h55.3a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-55.3z" fill="#474c55"/>
-<path d="M218 410h32.6a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-32.6z" fill="#338ced"/>
-<text x="309.166" y="410" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">670 → 300</text>
-<text x="206" y="446" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Analyste de données</text>
-<path d="M218 428h75.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-75.0z" fill="#e76624"/>
-<path d="M218 437h43.7a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-43.7z" fill="#474c55"/>
-<path d="M218 446h24.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-24.0z" fill="#338ced"/>
-<text x="304.982" y="446" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">640 → 230</text>
-<text x="206" y="482" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur configuration</text>
-<path d="M218 464h73.9a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-73.9z" fill="#e76624"/>
-<path d="M218 473h44.7a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-44.7z" fill="#474c55"/>
-<path d="M218 482h27.9a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-27.9z" fill="#338ced"/>
-<text x="303.944" y="482" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">630 → 260</text>
-<text x="206" y="518" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur test</text>
-<path d="M218 500h69.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-69.2z" fill="#e76624"/>
-<path d="M218 509h40.9a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-40.9z" fill="#474c55"/>
-<path d="M218 518h23.7a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-23.7z" fill="#338ced"/>
-<text x="299.215" y="518" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">590 → 220</text>
-<text x="206" y="554" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur exigences</text>
-<path d="M218 536h54.4a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-54.4z" fill="#e76624"/>
-<path d="M218 545h32.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-32.2z" fill="#474c55"/>
-<path d="M218 554h18.4a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-18.4z" fill="#338ced"/>
-<text x="284.352" y="554" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">470 → 180</text>
-<text x="206" y="590" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Support logiciel</text>
-<path d="M218 572h48.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-48.0z" fill="#e76624"/>
-<path d="M218 581h21.9a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-21.9z" fill="#474c55"/>
-<path d="M218 590h13.5a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-13.5z" fill="#338ced"/>
-<text x="277.997" y="590" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">420 → 140</text>
-<text x="206" y="626" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Chef de projet technique</text>
-<path d="M218 608h16.3a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-16.3z" fill="#e76624"/>
-<path d="M218 617h6.5a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-6.5z" fill="#474c55"/>
-<path d="M218 626h3.3a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-3.3z" fill="#338ced"/>
-<text x="246.324" y="626" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">160 → 60</text>
+<line x1="606" x2="606" y1="116" y2="656" stroke="#a3a3a3" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="606.393" y="110" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">plafond : 12 800</text>
+<text x="206" y="138" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Architecte logiciel</text>
+<path d="M218 120h486.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-486.2z" fill="#e76624"/>
+<path d="M218 129h407.9a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-407.9z" fill="#474c55"/>
+<path d="M218 138h217.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-217.2z" fill="#338ced"/>
+<text x="716.196" y="138" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">16 200 → 7 300</text>
+<text x="206" y="174" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Développeur C# / .NET</text>
+<path d="M218 156h399.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-399.0z" fill="#e76624"/>
+<path d="M218 165h312.6a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-312.6z" fill="#474c55"/>
+<path d="M218 174h168.4a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-168.4z" fill="#338ced"/>
+<text x="628.958" y="174" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">13 300 → 5 700</text>
+<text x="206" y="210" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Développeur Python</text>
+<path d="M218 192h259.4a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-259.4z" fill="#e76624"/>
+<path d="M218 201h199.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-199.0z" fill="#474c55"/>
+<path d="M218 210h109.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-109.2z" fill="#338ced"/>
+<text x="489.385" y="210" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">8 700 → 3 700</text>
+<text x="206" y="246" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Développeur embarqué</text>
+<path d="M218 228h242.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-242.2z" fill="#e76624"/>
+<path d="M218 237h184.1a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-184.1z" fill="#474c55"/>
+<path d="M218 246h99.6a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-99.6z" fill="#338ced"/>
+<text x="472.196" y="246" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">8 100 → 3 400</text>
+<text x="206" y="282" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Développeur web</text>
+<path d="M218 264h183.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-183.2z" fill="#e76624"/>
+<path d="M218 273h144.6a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-144.6z" fill="#474c55"/>
+<path d="M218 282h80.9a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-80.9z" fill="#338ced"/>
+<text x="413.18" y="282" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">6 200 → 2 800</text>
+<text x="206" y="318" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur DevOps</text>
+<path d="M218 300h169.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-169.2z" fill="#e76624"/>
+<path d="M218 309h122.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-122.2z" fill="#474c55"/>
+<path d="M218 318h66.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-66.2z" fill="#338ced"/>
+<text x="399.189" y="318" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">5 700 → 2 300</text>
+<text x="206" y="354" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur cloud Azure</text>
+<path d="M218 336h166.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-166.2z" fill="#e76624"/>
+<path d="M218 345h118.3a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-118.3z" fill="#474c55"/>
+<path d="M218 354h64.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-64.2z" fill="#338ced"/>
+<text x="396.25" y="354" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">5 600 → 2 200</text>
+<text x="206" y="390" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur CI</text>
+<path d="M218 372h121.5a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-121.5z" fill="#e76624"/>
+<path d="M218 381h88.3a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-88.3z" fill="#474c55"/>
+<path d="M218 390h48.3a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-48.3z" fill="#338ced"/>
+<text x="351.454" y="390" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">4 100 → 1 700</text>
+<text x="206" y="426" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Relecteur de documents</text>
+<path d="M218 408h116.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-116.2z" fill="#e76624"/>
+<path d="M218 417h92.6a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-92.6z" fill="#474c55"/>
+<path d="M218 426h50.5a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-50.5z" fill="#338ced"/>
+<text x="346.231" y="426" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">4 000 → 1 800</text>
+<text x="206" y="462" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur configuration</text>
+<path d="M218 444h90.1a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-90.1z" fill="#e76624"/>
+<path d="M218 453h63.7a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-63.7z" fill="#474c55"/>
+<path d="M218 462h35.5a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-35.5z" fill="#338ced"/>
+<text x="320.116" y="462" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">3 100 → 1 300</text>
+<text x="206" y="498" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Analyste de données</text>
+<path d="M218 480h88.8a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-88.8z" fill="#e76624"/>
+<path d="M218 489h58.7a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-58.7z" fill="#474c55"/>
+<path d="M218 498h30.9a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-30.9z" fill="#338ced"/>
+<text x="318.8" y="498" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">3 100 → 1 200</text>
+<text x="206" y="534" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur test</text>
+<path d="M218 516h78.8a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-78.8z" fill="#e76624"/>
+<path d="M218 525h57.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-57.0z" fill="#474c55"/>
+<path d="M218 534h30.1a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-30.1z" fill="#338ced"/>
+<text x="308.774" y="534" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">2 700 → 1 100</text>
+<text x="206" y="570" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Ingénieur exigences</text>
+<path d="M218 552h71.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-71.0z" fill="#e76624"/>
+<path d="M218 561h50.6a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-50.6z" fill="#474c55"/>
+<path d="M218 570h27.1a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-27.1z" fill="#338ced"/>
+<text x="301.038" y="570" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">2 500 → 1 000</text>
+<text x="206" y="606" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Support logiciel</text>
+<path d="M218 588h42.2a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-42.2z" fill="#e76624"/>
+<path d="M218 597h23.9a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-23.9z" fill="#474c55"/>
+<path d="M218 606h13.1a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-13.1z" fill="#338ced"/>
+<text x="272.17" y="606" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">1 500 → 560</text>
+<text x="206" y="642" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Chef de projet technique</text>
+<path d="M218 624h14.1a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-14.1z" fill="#e76624"/>
+<path d="M218 633h7.5a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-7.5z" fill="#474c55"/>
+<path d="M218 642h3.0a4 4 0 0 1 4 4v-1a4 4 0 0 1 -4 4h-3.0z" fill="#338ced"/>
+<text x="244.078" y="642" font-size="12" font-weight="600" text-anchor="start" fill="#efefef">600 → 230</text>
 </svg>

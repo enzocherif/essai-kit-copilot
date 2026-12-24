@@ -1,62 +1,131 @@
-# Quinze métiers, 12 800 crédits chacun
+# Quinze métiers, 12 800 crédits par personne
 
 Page écrite par `metiers.py --ecrire`. Ne pas la modifier à la main.
 
-**4 000 conversations dans le vrai moteur de Copilot, avec un faux modèle : aucun crédit dépensé.** Vingt types de demandes, cent variantes chacun, avec et sans la boîte à outils. Le détail de chaque test est dans [les fiches](FICHES.md).
+**4 000 conversations dans le vrai moteur de Copilot, avec un faux modèle : aucun crédit dépensé.** Le détail de chaque test est dans [les fiches](FICHES.md).
 
-## Un mois par personne
+## Ce que veulent dire 12 800 crédits
+
+| | Crédits par personne et par mois | En dollars |
+|---|---|---|
+| Inclus dans Copilot Business | 1 900 | 19 $ |
+| Inclus dans Copilot Enterprise | 3 900 | 39 $ |
+| **Votre chiffre** | **12 800** | **128 $** |
+
+- **Un crédit vaut 0,01 $.** 12 800 crédits, c'est environ 610 par jour de travail, soit 6,10 $.
+- **Ce n'est pas le montant inclus dans une licence.** Les crédits inclus sont mis en commun par l'entreprise. 12 800 par personne ressemble donc à un [budget par utilisateur](https://docs.github.com/en/copilot/concepts/billing-and-usage/organizations-and-enterprises/budgets), réglé par un administrateur. À lui faire confirmer.
+- **C'est un arrêt net.** Ce budget compte tout ce que la personne consomme, crédits inclus compris. Une fois vide, Copilot s'arrête pour elle jusqu'au 1er du mois suivant (minuit UTC). Rien ne se reporte.
+- **Le budget d'un collègue ne change pas le vôtre**, mais l'entreprise peut avoir une limite globale en plus.
+- **Les suggestions pendant la frappe restent gratuites et illimitées**, même budget vide.
+
+Sources : [facturation](https://docs.github.com/en/copilot/concepts/billing-and-usage/organizations-and-enterprises/billing), [prix des modèles](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing).
+
+### Combien de demandes par jour ?
+
+Avec 12 800 crédits pour 21 jours, si tout va au même modèle. Aujourd'hui → avec la boîte à outils.
+
+| Modèle | Demandes courtes | Longues (×5) |
+|---|---|---|
+| Haiku 5.5, GPT-6 Luna | 760 → **1 300** | 230 → **290** |
+| Sonnet 5.5 | 44 → **72** | 16 → **19** |
+| Opus 5.5 | 22 → **36** | 8 → **10** |
+| Fable 5.2 | 12 → **19** | 5 → **6** |
+
+**Le choix du modèle compte bien plus que tout le reste** : avec un modèle rapide, le plafond est presque hors d'atteinte.
+
+## Usage courant
+
+| Métier | Aujourd'hui (part du plafond) | Boîte à outils | Écart | Et modèle fort 2 fois moins | Écart |
+|---|---|---|---|---|---|
+| **Développeur C# / .NET** : logiciel de supervision | 2 200 (17 %) | 1 600 | -28 % | 930 | -58 % |
+| **Développeur Python** : outils internes, Flask | 1 600 (12 %) | 1 100 | -31 % | 660 | -58 % |
+| **Développeur web** : écrans et tableaux de bord | 1 100 (9 %) | 790 | -30 % | 500 | -56 % |
+| **Développeur embarqué** : C, sur calculateur | 1 400 (11 %) | 940 | -31 % | 530 | -61 % |
+| **Architecte logiciel** : choix techniques, relecture | 3 800 (30 %) | 2 900 | -24 % | 1 600 | -59 % |
+| **Ingénieur DevOps** : déploiements, scripts | 1 100 (8 %) | 680 | -36 % | 420 | -61 % |
+| **Ingénieur CI** : chaînes de construction | 850 (7 %) | 510 | -40 % | 310 | -63 % |
+| **Ingénieur cloud Azure** : Bicep, réseaux, droits | 1 000 (8 %) | 630 | -39 % | 370 | -64 % |
+| **Ingénieur configuration** : paramètres et versions par site | 630 (5 %) | 390 | -38 % | 260 | -59 % |
+| **Ingénieur test** : essais et validation | 590 (5 %) | 360 | -39 % | 220 | -62 % |
+| **Ingénieur exigences** : traçabilité, spécifications | 470 (4 %) | 290 | -38 % | 180 | -62 % |
+| **Relecteur de documents** : manuels et spécifications | 670 (5 %) | 480 | -29 % | 300 | -56 % |
+| **Analyste de données** : journaux d'exploitation | 640 (5 %) | 390 | -40 % | 230 | -65 % |
+| **Support logiciel** : incidents du terrain | 420 (3 %) | 210 | -50 % | 140 | -66 % |
+| **Chef de projet technique** : suivi, synthèses | 160 (1 %) | 80 | -49 % | 60 | -64 % |
+
+**Personne n'approche son plafond.** Le gain ici, c'est de l'argent pour l'entreprise, ou de la place pour utiliser un modèle fort plus souvent.
+
+## Usage intensif
+
+Deux fois plus de demandes, deux fois plus longues, et le modèle fort (Sonnet) deux fois plus souvent.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../mesures/images/metiers-sombre.svg">
-<img alt="Crédits par mois et par métier" src="../mesures/images/metiers-clair.svg" width="100%">
+<img alt="Crédits par mois et par métier, en usage intensif" src="../mesures/images/metiers-clair.svg" width="100%">
 </picture>
 
-Relecture automatique des pull requests **éteinte**.
-
-| Métier | Aujourd'hui | Boîte à outils | Écart | Et modèle fort 2 fois moins | Écart | Demandes payées par 12 800 crédits |
-|---|---|---|---|---|---|---|
-| **Développeur C# / .NET** : logiciel de supervision | 2 200 | 1 600 | **-28 %** | 930 | -58 % | 1 400 → 3 500 |
-| **Développeur Python** : outils internes, Flask | 1 600 | 1 100 | **-31 %** | 660 | -58 % | 2 100 → 4 900 |
-| **Développeur web** : écrans et tableaux de bord | 1 100 | 790 | **-30 %** | 500 | -56 % | 2 400 → 5 400 |
-| **Développeur embarqué** : C, sur calculateur | 1 400 | 940 | **-31 %** | 530 | -61 % | 1 400 → 3 500 |
-| **Architecte logiciel** : choix techniques, relecture | 3 800 | 2 900 | **-24 %** | 1 600 | -59 % | 420 → 1 000 |
-| **Ingénieur DevOps** : déploiements, scripts | 1 100 | 680 | **-36 %** | 420 | -61 % | 2 500 → 6 500 |
-| **Ingénieur CI** : chaînes de construction | 850 | 510 | **-40 %** | 310 | -63 % | 3 200 → 8 700 |
-| **Ingénieur cloud Azure** : Bicep, réseaux, droits | 1 000 | 630 | **-39 %** | 370 | -64 % | 2 100 → 5 800 |
-| **Ingénieur configuration** : paramètres et versions par site | 630 | 390 | **-38 %** | 260 | -59 % | 3 800 → 9 400 |
-| **Ingénieur test** : essais et validation | 590 | 360 | **-39 %** | 220 | -62 % | 4 100 → 10 800 |
-| **Ingénieur exigences** : traçabilité, spécifications | 470 | 290 | **-38 %** | 180 | -62 % | 3 400 → 8 900 |
-| **Relecteur de documents** : manuels et spécifications | 670 | 480 | **-29 %** | 300 | -56 % | 2 400 → 5 400 |
-| **Analyste de données** : journaux d'exploitation | 640 | 390 | **-40 %** | 230 | -65 % | 3 400 → 9 500 |
-| **Support logiciel** : incidents du terrain | 420 | 210 | **-50 %** | 140 | -66 % | 7 700 → 22 800 |
-| **Chef de projet technique** : suivi, synthèses | 160 | 80 | **-49 %** | 60 | -64 % | 8 200 → 22 800 |
-| **Les quinze ensemble** | **16 600** | **11 400** | **-32 %** | **6 700** | **-60 %** | |
-
-- **Si chacun a 12 800 crédits**, personne ne vide son budget avec ces habitudes. Le gain sert alors à en faire plus : voir la dernière colonne.
-- **Si les 12 800 crédits sont partagés entre les quinze**, il en faudrait 16 600 aujourd'hui, 11 400 avec la boîte à outils, et 6 700 avec le modèle fort deux fois moins souvent.
-
-## Avec la relecture automatique des pull requests
-
-| Métier | Pull requests par semaine | Aujourd'hui, niveau par défaut, 1,5 passage | Boîte à outils, modèle fort 2 fois moins, relecture Lite, 1 passage |
+| Métier | Aujourd'hui | Boîte à outils | Et modèle fort 2 fois moins |
 |---|---|---|---|
-| Développeur C# / .NET | 4 | 5 900 | 1 300 |
-| Développeur Python | 4 | 5 200 | 1 100 |
-| Développeur web | 4 | 4 900 | 920 |
-| Développeur embarqué | 2 | 3 200 | 730 |
-| Architecte logiciel | 1 | 4 600 | 1 700 |
-| Ingénieur DevOps | 4 | 4 800 | 820 |
-| Ingénieur CI | 5 | 5 400 | 820 |
-| Ingénieur cloud Azure | 3 | 3 900 | 700 |
-| Ingénieur configuration | 3 | 3 400 | 570 |
-| Ingénieur test | 3 | 3 300 | 530 |
-| Analyste de données | 1 | 1 500 | 320 |
-| **Les quinze ensemble** | | **47 800** | **10 200** |
+| Développeur C# / .NET | **13 300** (arrêt vers le jour 20) | 10 400 | 5 700 |
+| Développeur Python | 8 700 | 6 700 | 3 700 |
+| Développeur web | 6 200 | 4 900 | 2 800 |
+| Développeur embarqué | 8 100 | 6 200 | 3 400 |
+| Architecte logiciel | **16 200** (arrêt vers le jour 17) | **13 600** (arrêt vers le jour 20) | 7 300 |
+| Ingénieur DevOps | 5 700 | 4 200 | 2 300 |
+| Ingénieur CI | 4 100 | 3 000 | 1 700 |
+| Ingénieur cloud Azure | 5 600 | 4 000 | 2 200 |
+| Ingénieur configuration | 3 100 | 2 200 | 1 300 |
+| Ingénieur test | 2 700 | 2 000 | 1 100 |
+| Ingénieur exigences | 2 500 | 1 800 | 1 000 |
+| Relecteur de documents | 4 000 | 3 200 | 1 800 |
+| Analyste de données | 3 100 | 2 100 | 1 200 |
+| Support logiciel | 1 500 | 920 | 560 |
+| Chef de projet technique | 600 | 380 | 230 |
 
-**C'est le premier réglage à vérifier** : allumée au niveau par défaut, la relecture multiplie la dépense du groupe par 2,9.
+Métiers bloqués avant la fin du mois : **2 aujourd'hui, 1 avec la boîte à outils, 0 avec le modèle fort deux fois moins souvent.**
+
+### Le même usage, avec Opus à la place de Sonnet
+
+Seuls les métiers qui risquent de dépasser sont montrés.
+
+| Métier | Aujourd'hui | Boîte à outils | Et Opus 2 fois moins |
+|---|---|---|---|
+| Développeur C# / .NET | **26 200** (arrêt vers le jour 11) | **20 600** (arrêt vers le jour 14) | 10 700 |
+| Développeur Python | **16 800** (arrêt vers le jour 16) | **13 000** (arrêt vers le jour 21) | 6 900 |
+| Développeur web | 11 800 (39 mois sur 100 dépassent) | 9 400 | 5 000 |
+| Développeur embarqué | **16 100** (arrêt vers le jour 17) | 12 300 (35 mois sur 100 dépassent) | 6 500 |
+| Architecte logiciel | **32 300** (arrêt vers le jour 9) | **27 200** (arrêt vers le jour 11) | **14 100** (arrêt vers le jour 20) |
+| Ingénieur DevOps | 11 100 (19 mois sur 100 dépassent) | 8 100 | 4 300 |
+| Ingénieur cloud Azure | 11 000 (20 mois sur 100 dépassent) | 7 900 | 4 200 |
+
+Métiers bloqués : **4 aujourd'hui, 3 avec la boîte à outils, 1 avec Opus deux fois moins souvent.**
+
+## Les relectures automatiques de pull requests
+
+Environ 150 crédits chacune au niveau par défaut, 25 en *Lite*. **Qui paie ?**
+
+- **Jusqu'au 29 décembre 2026**, si l'administrateur n'a rien choisi : l'auteur de la pull request, sur son propre plafond.
+- **À partir du 30 décembre 2026**, si rien n'est choisi : [l'organisation](https://github.blog/changelog/2026-11-25-copilot-code-review-billing-will-default-to-the-organization/). Le plafond de la personne n'est plus touché, mais l'entreprise paie toujours.
+
+Usage courant, quand la personne paie :
+
+| Métier | Pull requests par semaine | Sans relecture | Relecture par défaut, 1,5 passage | Boîte à outils, *Lite*, 1 passage |
+|---|---|---|---|---|
+| Développeur C# / .NET | 4 | 2 200 | 5 900 (46 %) | 2 000 (15 %) |
+| Développeur Python | 4 | 1 600 | 5 200 (41 %) | 1 500 (12 %) |
+| Développeur web | 4 | 1 100 | 4 900 (38 %) | 1 200 (9 %) |
+| Développeur embarqué | 2 | 1 400 | 3 200 (25 %) | 1 100 (9 %) |
+| Architecte logiciel | 1 | 3 800 | 4 600 (36 %) | 3 000 (24 %) |
+| Ingénieur DevOps | 4 | 1 100 | 4 800 (38 %) | 1 100 (8 %) |
+| Ingénieur CI | 5 | 850 | 5 400 (42 %) | 1 000 (8 %) |
+| Ingénieur cloud Azure | 3 | 1 000 | 3 900 (30 %) | 970 (8 %) |
+| Ingénieur configuration | 3 | 630 | 3 400 (27 %) | 700 (5 %) |
+| Ingénieur test | 3 | 590 | 3 300 (26 %) | 680 (5 %) |
+| Analyste de données | 1 | 640 | 1 500 (12 %) | 470 (4 %) |
 
 ## L'économie dépend du poste
 
-Boîte à outils seule, comparée à trois façons dont Copilot est réglé aujourd'hui. Les vrais essais du dépôt ont été faits avec 95 outils.
+Usage courant, boîte à outils seule, comparée à trois façons dont Copilot est réglé aujourd'hui.
 
 | Métier | Peu d'outils | 95 outils | 3 serveurs MCP |
 |---|---|---|---|
@@ -98,7 +167,7 @@ Boîte à outils seule, comparée à trois façons dont Copilot est réglé aujo
 
 ## Limites
 
-- **Les habitudes sont des suppositions** : nombre de demandes, longueur, part du modèle fort. Elles se changent en haut de `metiers.py`.
-- Le faux modèle fait les mêmes gestes des deux côtés. Un vrai modèle peut se tromper autrement.
+- **Les habitudes sont des suppositions** : nombre de demandes, longueur, part du modèle fort. Elles se changent en haut de `metiers.py`. « Intensif » aussi.
+- Le faux modèle fait les mêmes gestes des deux côtés. Un vrai modèle peut se tromper autrement, et un modèle fort écrit souvent plus.
 - **Longueur** : une vraie demande est supposée une à quatre fois plus longue que l'essai. Plus elle est longue, plus le gain de la boîte à outils baisse.
 - Le contrôle des fichiers C#, C et Bicep est un script qui les lit : rien n'est compilé.

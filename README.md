@@ -115,26 +115,29 @@ Trois réussites sur trois ne prouvent presque rien. Nous avons donc écrit **20
 
 Ces chiffres jugent **l'outillage**, pas l'intelligence du modèle : le faux modèle se trompe exprès, à un rythme que nous avons choisi. Chaque test a sa fiche, avec son but, ce qui varie et son critère : [les 20 fiches](simulation/FICHES.md).
 
-## Quinze métiers, 12 800 crédits chacun
+## Quinze métiers, 12 800 crédits par personne
 
-Développeurs, DevOps, CI, cloud, configuration, test, exigences, documents, support : un mois simulé pour chacun.
+Développeurs, DevOps, CI, cloud, configuration, test, exigences, documents, support : un mois simulé pour chacun, avec **son propre plafond**.
+
+**12 800 crédits, c'est 128 $ par mois**, environ 610 crédits par jour de travail. Une licence n'en inclut que 1 900 ou 3 900 : il s'agit donc sans doute d'un budget par utilisateur. Une fois vide, Copilot s'arrête jusqu'au mois suivant.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="mesures/images/metiers-sombre.svg">
-<img alt="Crédits par mois pour quinze métiers, aujourd'hui, avec la boîte à outils, et avec le modèle fort deux fois moins souvent" src="mesures/images/metiers-clair.svg" width="100%">
+<img alt="Crédits par mois pour quinze métiers en usage intensif, avec le plafond de 12 800 crédits de chacun" src="mesures/images/metiers-clair.svg" width="100%">
 </picture>
 
-| Les quinze ensemble, en un mois | Crédits | Écart |
-|---|---|---|
-| Aujourd'hui | 16 600 | |
-| Boîte à outils | 11 400 | **-32 %** |
-| Et modèle fort deux fois moins souvent | 6 700 | **-60 %** |
+| Métiers bloqués avant la fin du mois, sur 15 | Aujourd'hui | Boîte à outils | Et modèle fort 2 fois moins |
+|---|---|---|---|
+| Usage courant | 0 | 0 | 0 |
+| Usage intensif, avec Sonnet | 2 | 1 | 0 |
+| Usage intensif, avec Opus | 4 | 3 | 1 |
 
-- **Le gain dépend du poste** : 10 % quand VS Code charge peu d'outils, 38 % quand il en charge 95.
-- **La relecture automatique des pull requests passe avant tout.** Allumée au niveau par défaut, elle fait monter le groupe à 47 800 crédits. À vérifier en premier : [comment faire](kit/AU-TRAVAIL.md).
-- **Un serveur MCP coûte même quand on ne s'en sert pas.** L'agent Eco n'envoie pas son catalogue.
+- **Usage courant** : personne n'approche son plafond. La boîte à outils économise de 24 à 50 % selon le métier.
+- **Le modèle choisi compte plus que tout** : avec un modèle rapide, le plafond est presque hors d'atteinte. Avec Opus toute la journée, un architecte le vide en neuf jours environ.
+- **Le gain dépend du poste** : environ 10 % quand VS Code charge peu d'outils, 38 % quand il en charge 95.
+- **Relectures automatiques de pull requests** : au niveau par défaut, elles font plus que doubler la dépense d'un développeur. Qui les paie change le 30 décembre 2026 : [comment faire](kit/AU-TRAVAIL.md).
 
-Les habitudes de chaque métier sont **supposées**. Tableau complet et limites : [métiers](simulation/METIERS.md). Une équipe qui partage un seul budget : [simulation d'équipe](simulation/SIMULATION.md).
+Les habitudes de chaque métier sont **supposées**. Tableau complet et limites : [métiers](simulation/METIERS.md). Est-ce fidèle à la réalité ? [Comparaison](simulation/SIMULATION.md).
 
 ## Les tests
 

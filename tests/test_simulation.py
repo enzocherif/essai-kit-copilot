@@ -3,14 +3,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "simulation"), str(ROOT / "mesures")]
-import equipe as Q
+import fidelite as Q
 import faux_modele, moteur, serveur
-
-
-def small(**k):
-    p = Q.options([]); p.essais = 20
-    for a, b in k.items(): setattr(p, a, b)
-    return p
 
 
 def test_close_to_real_conversations():
@@ -28,13 +22,6 @@ def test_cost_matches_the_measures():
         for setting in (*Q.NORMAL, "boite"):
             assert abs(Q.cost(task, setting, 1, "rapide") - sum(c["credits"] for c in Q.MEASURES[task, setting])) < 0.03
         assert Q.cost(task, "boite", 3, "rapide") > Q.cost(task, "boite", 1, "rapide") and 8 < Q.cost(task, "boite", 1, "fort") / Q.cost(task, "boite", 1, "rapide") < 21
-
-
-def test_month():
-    today = Q.simulate(small(), **Q.TODAY); again = Q.simulate(small(), **Q.TODAY)
-    assert today == again and abs(sum(today["causes"].values()) - today["moyenne"]) < 1 and today["bas"] <= today["moyenne"] <= today["haut"]
-    tool = Q.simulate(small(pr=0), boite=True); none = Q.simulate(small(pr=0), boite=False)
-    assert tool["moyenne"] < none["moyenne"] and none["causes"]["relectures"] == 0 and Q.simulate(small(credits=10**9), **Q.TODAY)["jour"] is None
 
 
 def test_bill_uses_the_cache():
@@ -60,4 +47,4 @@ def test_fake_servers():
 
 def test_page_is_there():
     page = (ROOT / "simulation/SIMULATION.md").read_text(encoding="utf-8")
-    assert "Écart moyen" in page and "None" not in page and "nan" not in page
+    assert page == Q.report() and "Écart moyen" in page and "None" not in page and "nan" not in page

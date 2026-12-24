@@ -40,6 +40,9 @@ def test_pages_and_images_up_to_date():
     for name, image in images.items():
         assert (ROOT / f"mesures/images/metiers-{name}.svg").read_text(encoding="utf-8") == image
     readme = (ROOT / "README.md").read_text(encoding="utf-8").replace("\u00a0", " ")
+    rows, x = metiers.results(metiers.options([])), metiers.options([])
+    for name, k in (("Usage courant", 1), ("Usage intensif, avec Sonnet", 2), ("Usage intensif, avec Opus", 3)):
+        assert f"| {name} | " + " | ".join(str(sum(r[k][i]["jour"] <= x.jours for r in rows)) for i in range(3)) + " |" in readme
     good = [sum(metiers.count(t, s)[0] for t in TASKS) for s in ("boite", "normal")]
     assert f"{good[0]:,} sur 2 000".replace(",", " ") in readme and f"{good[1]:,} sur 2 000".replace(",", " ") in readme
 
@@ -51,7 +54,15 @@ def test_certainty():
 def test_profiles_month():
     p = metiers.PROFILES[0]
     a, b = metiers.simulate(p, FEW), metiers.simulate(p, FEW, "boite")
-    assert a == metiers.simulate(p, FEW) and b["mois"] < a["mois"] and b["bas"] <= b["mois"] <= b["haut"] and metiers.simulate(p, metiers.options(["--mois", "20", "--credits", "50"]))["vide"] == 1
+    assert a == metiers.simulate(p, FEW) and b["mois"] < a["mois"] and b["bas"] <= b["mois"] <= b["haut"] and metiers.simulate(p, metiers.options(["--mois", "20", "--credits", "50"]))["jour"] < 5
+
+
+def test_heavy_use_and_stronger_models():
+    p = metiers.PROFILES[0]
+    q = metiers.heavy(p)
+    assert (q.asks, q.size, p.asks) == (24, 6, 12) and metiers.simulate(q, FEW)["mois"] > 2 * metiers.simulate(p, FEW)["mois"]
+    prices = [metiers.price("boite", 2, m) for m in ("rapide", "fort", "opus", "fable")]
+    assert prices == sorted(prices) and metiers.price("boite", 2, "fort") < metiers.price(None, 2, "fort")
 
 
 @pytest.mark.parametrize("name", TASKS)

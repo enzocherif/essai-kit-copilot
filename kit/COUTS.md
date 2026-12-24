@@ -12,7 +12,7 @@
 | Option « Review draft pull requests » | relit même les brouillons | La couper |
 | Agent dans le cloud | variable, plus des minutes GitHub Actions | Le réserver aux tâches bien décrites |
 
-Avec 12 800 crédits, 85 relectures au niveau normal vident tout le budget. **Le niveau normal est devenu le réglage par défaut le 28 septembre 2026**, sauf si *Lite* avait été choisi. Où cliquer et message prêt pour l'administrateur : `AU-TRAVAIL.md`. Les suggestions grises pendant la frappe, elles, ne coûtent rien.
+Avec 12 800 crédits par personne, 85 relectures au niveau normal vident tout votre budget du mois, si c'est vous qui payez (`AU-TRAVAIL.md`). **Le niveau normal est devenu le réglage par défaut le 28 septembre 2026**, sauf si *Lite* avait été choisi. Où cliquer et message prêt pour l'administrateur : `AU-TRAVAIL.md`. Les suggestions grises pendant la frappe, elles, ne coûtent rien.
 
 ## Ce qui se passe dans VS Code
 

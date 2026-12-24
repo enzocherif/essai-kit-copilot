@@ -1,4 +1,4 @@
-"""Un mois de travail pour 15 metiers d'une entreprise industrielle, avec 12 800 credits chacun.
+"""Un mois de travail pour 15 metiers d'une entreprise industrielle. Chaque personne a son propre plafond de 12 800 credits.
 
   python simulation/metiers.py                        les tableaux
   python simulation/metiers.py --ecrire               ecrit METIERS.md, FICHES.md et les images
@@ -7,13 +7,13 @@
 Mesure : les credits et la reussite de chaque demande (essais-metiers.json, 100 variantes, vrai moteur Copilot, faux modele).
 Suppose : ce que fait chaque metier dans sa journee. A changer ici, dans PROFILES.
 """
-import argparse, functools, json, math, random, sys
+import argparse, copy, functools, json, math, random, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "mesures")]
 from demandes import ERROR, SELF_TEST, TASKS
-from equipe import MODELS, REVIEW, poisson
+from fidelite import MODELS, REVIEW, poisson
 from statistiques import THEMES, bar, number, svg, text
 
 RUNS = json.loads((HERE / "essais-metiers.json").read_text(encoding="utf-8"))
@@ -67,7 +67,14 @@ def mean(task, setting):
     return sum(cost(task, setting, i, 1, "rapide") for i in range(len(RUNS[task]["boite"]))) / len(RUNS[task]["boite"])
 
 
-def month(p, x, rng, setting, strong, review):
+def heavy(p):
+    """Usage intensif : deux fois plus de demandes, deux fois plus longues, et le modele fort deux fois plus souvent."""
+    q = copy.copy(p)
+    q.asks, q.size, q.strong = p.asks * 2, p.size * 2, min(1, p.strong * 2)
+    return q
+
+
+def month(p, x, rng, setting, strong, review, top="fort"):
     """Credits par jour. `review` : niveau de relecture automatique et nombre de passages, ou None."""
     days = []
     for _ in range(x.jours):
@@ -75,7 +82,7 @@ def month(p, x, rng, setting, strong, review):
         for _ in range(poisson(p.asks, rng)):
             task = rng.choices(list(p.tasks), p.tasks.values())[0]
             size = min(20, max(1, round(rng.lognormvariate(math.log(p.size), 0.8))))
-            spent += cost(task, setting, rng.randrange(len(RUNS[task]["boite"])), size, "fort" if rng.random() < strong else "rapide")
+            spent += cost(task, setting, rng.randrange(len(RUNS[task]["boite"])), size, top if rng.random() < strong else "rapide")
         for _ in range(poisson(p.pulls / 5 * review[1], rng) if review else 0):
             middle, low, high = REVIEW[review[0]]
             spent += min(high, max(low, rng.lognormvariate(math.log(middle) - 0.245, 0.7)))
@@ -83,11 +90,11 @@ def month(p, x, rng, setting, strong, review):
     return days
 
 
-def simulate(p, x, setting=None, strong=1, review=None):
+def simulate(p, x, setting=None, strong=1, review=None, top="fort"):
     """Moyenne de x.mois mois. Sans reglage donne : un des trois reglages normaux, au hasard, selon le poste."""
     rng, totals, ends = random.Random(p.name), [], []
     for _ in range(x.mois):
-        days = month(p, x, rng, setting or rng.choice(list(NORMAL)), p.strong * strong, review)
+        days = month(p, x, rng, setting or rng.choice(list(NORMAL)), p.strong * strong, review, top)
         totals.append(sum(days))
         left = x.credits
         for i, d in enumerate(days):
@@ -96,7 +103,7 @@ def simulate(p, x, setting=None, strong=1, review=None):
                 break
         ends.append(i + 1 if left < 0 else None)
     totals.sort()
-    return {"mois": sum(totals) / len(totals), "bas": totals[len(totals) // 10], "haut": totals[len(totals) * 9 // 10], "vide": sum(e is not None for e in ends) / len(ends)}
+    return {"mois": sum(totals) / len(totals), "bas": totals[len(totals) // 10], "haut": totals[len(totals) * 9 // 10], "vide": sum(e is not None for e in ends) / len(ends), "jour": sorted(e or x.jours + 1 for e in ends)[len(ends) // 2]}
 
 
 def sure(good, number_):
@@ -120,14 +127,20 @@ def caught():
 
 
 def results(x):
+    """Par metier : [aujourd'hui, boite a outils, et modele fort deux fois moins] pour chaque usage, et les relectures."""
     rows = []
     for p in PROFILES:
-        now, tool = simulate(p, x), simulate(p, x, "boite")
-        both = simulate(p, x, "boite", 0.5)
-        reviewed = simulate(p, x, None, 1, ("equilibre", 1.5)) if p.pulls else None
-        light = simulate(p, x, "boite", 0.5, ("lite", 1)) if p.pulls else None
-        rows.append((p, now, tool, both, reviewed, light))
+        three = lambda q, top="fort": [simulate(q, x, None, 1, None, top), simulate(q, x, "boite", 1, None, top), simulate(q, x, "boite", 0.5, None, top)]
+        reviews = [simulate(p, x, None, 1, ("equilibre", 1.5)), simulate(p, x, "boite", 1, ("lite", 1))] if p.pulls else None
+        rows.append((p, three(p), three(heavy(p)), three(heavy(p), "opus"), reviews))
     return rows
+
+
+def price(setting, size, model):
+    """Credits d'une demande moyenne, tous metiers confondus."""
+    shares = {t: sum(p.tasks.get(t, 0) for p in PROFILES) for t in TASKS}
+    settings = [setting] if setting else list(NORMAL)
+    return sum(n * sum(cost(t, s, i, size, model) for i in range(0, 100, 5) for s in settings) for t, n in shares.items()) / (20 * len(settings) * sum(shares.values()))
 
 
 def whole(n):
@@ -138,73 +151,123 @@ def less(a, b):
     return f"-{round(100 * (1 - b / a))} %"
 
 
-def chart(rows, theme):
-    top, x0, step = 104, 218, 36
-    most = max(r[1]["mois"] for r in rows) * 1.14
-    scale = 540 / most
-    body = [text(24, 34, "Crédits par mois et par personne", theme, 18, weight=600), text(24, 56, "Simulation, relecture automatique éteinte. Budget de chacun : 12 800.", theme, 13, True)]
-    x = 24
+def chart(rows, x, theme):
+    top, x0, step = 120, 218, 36
+    scale = 500 / (max(r[2][0]["mois"] for r in rows) * 1.02)
+    body = [text(24, 34, "Usage intensif : crédits par mois et par personne", theme, 18, weight=600), text(24, 56, "Simulation. Chacun a son propre plafond : au-delà du trait, Copilot s'arrête.", theme, 13, True)]
+    left = 24
     for name, color in (("Aujourd'hui", theme["normal"]), ("Boîte à outils", theme["rest"]), ("Et modèle fort deux fois moins souvent", theme["tool"])):
-        body += [bar(x, 72, 14, 12, color), text(x + 20, 83, name, theme, 12, True)]
-        x += 34 + 7.2 * len(name)
-    for i, (p, now, tool, both, *_) in enumerate(sorted(rows, key=lambda r: -r[1]["mois"])):
+        body += [bar(left, 72, 14, 12, color), text(left + 20, 83, name, theme, 12, True)]
+        left += 34 + 7.2 * len(name)
+    limit, bottom = x0 + x.credits * scale, top + step * len(rows)
+    body += [f'<line x1="{limit:.0f}" x2="{limit:.0f}" y1="{top - 4}" y2="{bottom - 4}" stroke="{theme["soft"]}" stroke-width="1.5" stroke-dasharray="6 4"/>', text(limit, top - 10, f"plafond : {whole(x.credits)}", theme, 12, True, anchor="middle")]
+    for i, (p, _, use, *_) in enumerate(sorted(rows, key=lambda r: -r[2][0]["mois"])):
         y = top + step * i
         body.append(text(x0 - 12, y + 18, p.name, theme, 13, weight=500, anchor="end"))
-        for j, (r, color) in enumerate(((now, theme["normal"]), (tool, theme["rest"]), (both, theme["tool"]))):
+        for j, (r, color) in enumerate(zip(use, (theme["normal"], theme["rest"], theme["tool"]))):
             body.append(bar(x0, y + 9 * j, max(2, r["mois"] * scale), 7, color))
-        body.append(text(x0 + now["mois"] * scale + 8, y + 18, f"{whole(now['mois'])} → {whole(both['mois'])}", theme, 12, weight=600))
-    return svg(840, top + step * len(rows) + 8, theme, "Crédits par mois et par métier, aujourd'hui et avec la boîte à outils", body)
+        body.append(text(x0 + use[0]["mois"] * scale + 8 + (12 if 0 < limit - x0 - use[0]["mois"] * scale < 90 else 0), y + 18, f"{whole(use[0]['mois'])} → {whole(use[2]['mois'])}", theme, 12, weight=600))
+    return svg(840, bottom + 8, theme, "Crédits par mois et par métier en usage intensif, avec le plafond de chacun", body)
 
 
 def report(x):
     rows = results(x)
-    total = [sum(r[k]["mois"] for r in rows) for k in (1, 2, 3)]
-    with_pulls = [r for r in rows if r[4]]
     good = {s: [sum(v) for v in zip(*(count(t, s) for t in TASKS))] for s in ("normal", "boite")}
     held = caught()
-    runs = good["boite"][1] + good["normal"][1]
-    paid = lambda p, r: whole(x.credits / (r["mois"] / (p.asks * x.jours)))
-    table = "\n".join(f"| **{p.name}** : {p.day} | {whole(a['mois'])} | {whole(b['mois'])} | **{less(a['mois'], b['mois'])}** | {whole(c['mois'])} | {less(a['mois'], c['mois'])} | {paid(p, a)} → {paid(p, c)} |" for p, a, b, c, *_ in rows)
-    all_pulls = [sum((r[k] or r[j])["mois"] for r in rows) for k, j in ((4, 1), (5, 3))]
-    say = lambda r: f"{whole(r['mois'])}" + (f" (budget vide {round(100 * r['vide'])} mois sur 100)" if r["vide"] >= 0.01 else "")
-    pulls = "\n".join(f"| {p.name} | {p.pulls} | {say(r)} | {say(l)} |" for p, _, _, _, r, l in with_pulls)
-    ranges = "\n".join(f"| {p.name} | " + " | ".join(less(simulate(p, x, s)["mois"], b["mois"]) for s in NORMAL) + " |" for p, _, b, *_ in rows)
+    runs = f"{good['boite'][1] + good['normal'][1]:,}".replace(",", "\u00a0")
+    part = lambda r: f"{number(100 * r['mois'] / x.credits, 0)} %"
+    stop = lambda r: f"**{whole(r['mois'])}** (arrêt vers le jour {r['jour']})" if r["jour"] <= x.jours else whole(r["mois"]) + (f" ({round(100 * r['vide'])} mois sur 100 dépassent)" if r["vide"] >= 0.05 else "")
+    table = "\n".join(f"| **{p.name}** : {p.day} | {whole(a['mois'])} ({part(a)}) | {whole(b['mois'])} | {less(a['mois'], b['mois'])} | {whole(c['mois'])} | {less(a['mois'], c['mois'])} |" for p, (a, b, c), *_ in rows)
+    hard = "\n".join(f"| {p.name} | {stop(a)} | {stop(b)} | {stop(c)} |" for p, _, (a, b, c), *_ in rows)
+    opus = "\n".join(f"| {p.name} | {stop(a)} | {stop(b)} | {stop(c)} |" for p, _, _, (a, b, c), _ in rows if a["jour"] <= x.jours or a["vide"] >= 0.05)
+    over = lambda k, i: sum(r[k][i]["jour"] <= x.jours for r in rows)
+    pulls = "\n".join(f"| {p.name} | {p.pulls} | {whole(now[0]['mois'])} | {whole(r[0]['mois'])} ({part(r[0])}) | {whole(r[1]['mois'])} ({part(r[1])}) |" for p, now, _, _, r in rows if r)
+    ranges = "\n".join(f"| {p.name} | " + " | ".join(less(simulate(p, x, s)["mois"], now[1]["mois"]) for s in NORMAL) + " |" for p, now, *_ in rows)
     work = "\n".join(f"| {p.name} | {number(p.asks, 0)} | {round(100 * p.strong)} % | ×{p.size} | " + ", ".join(f"{TASKS[t].title.lower()} ({n} %)" for t, n in p.tasks.items()) + " |" for p in PROFILES)
-    page = f"""# Quinze métiers, 12 800 crédits chacun
+    models = (("Haiku 5.5, GPT-6 Luna", "rapide"), ("Sonnet 5.5", "fort"), ("Opus 5.5", "opus"), ("Fable 5.2", "fable"))
+    daily = lambda s, size, m: (lambda n: whole(n) if n >= 100 else f"{n:.0f}")(x.credits / price(s, size, m) / x.jours)
+    buys = "\n".join(f"| {name} | " + " | ".join(f"{daily(None, size, m)} → **{daily('boite', size, m)}**" for size in (2, 10)) + " |" for name, m in models)
+    page = f"""# Quinze métiers, {whole(x.credits)} crédits par personne
 
 Page écrite par `metiers.py --ecrire`. Ne pas la modifier à la main.
 
-**{runs:,} conversations dans le vrai moteur de Copilot, avec un faux modèle : aucun crédit dépensé.** Vingt types de demandes, cent variantes chacun, avec et sans la boîte à outils. Le détail de chaque test est dans [les fiches](FICHES.md).
+**{runs} conversations dans le vrai moteur de Copilot, avec un faux modèle : aucun crédit dépensé.** Le détail de chaque test est dans [les fiches](FICHES.md).
 
-""".replace(f"{runs:,}", f"{runs:,}".replace(",", "\u00a0")) + f"""## Un mois par personne
+## Ce que veulent dire {whole(x.credits)} crédits
+
+| | Crédits par personne et par mois | En dollars |
+|---|---|---|
+| Inclus dans Copilot Business | 1 900 | 19 $ |
+| Inclus dans Copilot Enterprise | 3 900 | 39 $ |
+| **Votre chiffre** | **{whole(x.credits)}** | **{number(x.credits / 100, 0)} $** |
+
+- **Un crédit vaut 0,01 $.** {whole(x.credits)} crédits, c'est environ {whole(x.credits / x.jours)} par jour de travail, soit {number(x.credits / x.jours / 100, 2)} $.
+- **Ce n'est pas le montant inclus dans une licence.** Les crédits inclus sont mis en commun par l'entreprise. {whole(x.credits)} par personne ressemble donc à un [budget par utilisateur](https://docs.github.com/en/copilot/concepts/billing-and-usage/organizations-and-enterprises/budgets), réglé par un administrateur. À lui faire confirmer.
+- **C'est un arrêt net.** Ce budget compte tout ce que la personne consomme, crédits inclus compris. Une fois vide, Copilot s'arrête pour elle jusqu'au 1er du mois suivant (minuit UTC). Rien ne se reporte.
+- **Le budget d'un collègue ne change pas le vôtre**, mais l'entreprise peut avoir une limite globale en plus.
+- **Les suggestions pendant la frappe restent gratuites et illimitées**, même budget vide.
+
+Sources : [facturation](https://docs.github.com/en/copilot/concepts/billing-and-usage/organizations-and-enterprises/billing), [prix des modèles](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing).
+
+### Combien de demandes par jour ?
+
+Avec {whole(x.credits)} crédits pour {x.jours} jours, si tout va au même modèle. Aujourd'hui → avec la boîte à outils.
+
+| Modèle | Demandes courtes | Longues (×5) |
+|---|---|---|
+{buys}
+
+**Le choix du modèle compte bien plus que tout le reste** : avec un modèle rapide, le plafond est presque hors d'atteinte.
+
+## Usage courant
+
+| Métier | Aujourd'hui (part du plafond) | Boîte à outils | Écart | Et modèle fort 2 fois moins | Écart |
+|---|---|---|---|---|---|
+{table}
+
+**Personne n'approche son plafond.** Le gain ici, c'est de l'argent pour l'entreprise, ou de la place pour utiliser un modèle fort plus souvent.
+
+## Usage intensif
+
+Deux fois plus de demandes, deux fois plus longues, et le modèle fort (Sonnet) deux fois plus souvent.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../mesures/images/metiers-sombre.svg">
-<img alt="Crédits par mois et par métier" src="../mesures/images/metiers-clair.svg" width="100%">
+<img alt="Crédits par mois et par métier, en usage intensif" src="../mesures/images/metiers-clair.svg" width="100%">
 </picture>
 
-Relecture automatique des pull requests **éteinte**.
-
-| Métier | Aujourd'hui | Boîte à outils | Écart | Et modèle fort 2 fois moins | Écart | Demandes payées par {whole(x.credits)} crédits |
-|---|---|---|---|---|---|---|
-{table}
-| **Les quinze ensemble** | **{whole(total[0])}** | **{whole(total[1])}** | **{less(total[0], total[1])}** | **{whole(total[2])}** | **{less(total[0], total[2])}** | |
-
-- **Si chacun a {whole(x.credits)} crédits**, personne ne vide son budget avec ces habitudes. Le gain sert alors à en faire plus : voir la dernière colonne.
-- **Si les {whole(x.credits)} crédits sont partagés entre les quinze**, il en faudrait {whole(total[0])} aujourd'hui, {whole(total[1])} avec la boîte à outils, et {whole(total[2])} avec le modèle fort deux fois moins souvent.
-
-## Avec la relecture automatique des pull requests
-
-| Métier | Pull requests par semaine | Aujourd'hui, niveau par défaut, 1,5 passage | Boîte à outils, modèle fort 2 fois moins, relecture Lite, 1 passage |
+| Métier | Aujourd'hui | Boîte à outils | Et modèle fort 2 fois moins |
 |---|---|---|---|
-{pulls}
-| **Les quinze ensemble** | | **{whole(all_pulls[0])}** | **{whole(all_pulls[1])}** |
+{hard}
 
-**C'est le premier réglage à vérifier** : allumée au niveau par défaut, la relecture multiplie la dépense du groupe par {number(all_pulls[0] / total[0], 1)}.
+Métiers bloqués avant la fin du mois : **{over(2, 0)} aujourd'hui, {over(2, 1)} avec la boîte à outils, {over(2, 2)} avec le modèle fort deux fois moins souvent.**
+
+### Le même usage, avec Opus à la place de Sonnet
+
+Seuls les métiers qui risquent de dépasser sont montrés.
+
+| Métier | Aujourd'hui | Boîte à outils | Et Opus 2 fois moins |
+|---|---|---|---|
+{opus}
+
+Métiers bloqués : **{over(3, 0)} aujourd'hui, {over(3, 1)} avec la boîte à outils, {over(3, 2)} avec Opus deux fois moins souvent.**
+
+## Les relectures automatiques de pull requests
+
+Environ 150 crédits chacune au niveau par défaut, 25 en *Lite*. **Qui paie ?**
+
+- **Jusqu'au 29 décembre 2026**, si l'administrateur n'a rien choisi : l'auteur de la pull request, sur son propre plafond.
+- **À partir du 30 décembre 2026**, si rien n'est choisi : [l'organisation](https://github.blog/changelog/2026-11-25-copilot-code-review-billing-will-default-to-the-organization/). Le plafond de la personne n'est plus touché, mais l'entreprise paie toujours.
+
+Usage courant, quand la personne paie :
+
+| Métier | Pull requests par semaine | Sans relecture | Relecture par défaut, 1,5 passage | Boîte à outils, *Lite*, 1 passage |
+|---|---|---|---|---|
+{pulls}
 
 ## L'économie dépend du poste
 
-Boîte à outils seule, comparée à trois façons dont Copilot est réglé aujourd'hui. Les vrais essais du dépôt ont été faits avec 95 outils.
+Usage courant, boîte à outils seule, comparée à trois façons dont Copilot est réglé aujourd'hui.
 
 | Métier | {' | '.join(n[0].upper() + n[1:] for n in NORMAL.values())} |
 |---|---|---|---|
@@ -218,8 +281,8 @@ Boîte à outils seule, comparée à trois façons dont Copilot est réglé aujo
 
 ## Limites
 
-- **Les habitudes sont des suppositions** : nombre de demandes, longueur, part du modèle fort. Elles se changent en haut de `metiers.py`.
-- Le faux modèle fait les mêmes gestes des deux côtés. Un vrai modèle peut se tromper autrement.
+- **Les habitudes sont des suppositions** : nombre de demandes, longueur, part du modèle fort. Elles se changent en haut de `metiers.py`. « Intensif » aussi.
+- Le faux modèle fait les mêmes gestes des deux côtés. Un vrai modèle peut se tromper autrement, et un modèle fort écrit souvent plus.
 - **Longueur** : une vraie demande est supposée une à quatre fois plus longue que l'essai. Plus elle est longue, plus le gain de la boîte à outils baisse.
 - Le contrôle des fichiers C#, C et Bicep est un script qui les lit : rien n'est compilé.
 """
@@ -277,7 +340,7 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 
 {cards}
 """
-    return page, fiches, {name: chart(rows, theme) for name, theme in THEMES.items()}
+    return page, fiches, {name: chart(rows, x, theme) for name, theme in THEMES.items()}
 
 
 SIZE = "les noms, les valeurs, la taille des fichiers, les autres fichiers lus, l'erreur du modèle"
@@ -312,4 +375,4 @@ if __name__ == "__main__":
         print("METIERS.md, FICHES.md et les images sont ecrits.")
     else:
         sys.stdout.reconfigure(encoding="utf-8")
-        print(page[page.index("Relecture automatique"):page.index("## Ce que fait")])
+        print(page[page.index("## Ce que veulent"):page.index("## Ce que fait")])

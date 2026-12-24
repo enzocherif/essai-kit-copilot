@@ -35,3 +35,7 @@ def test_report(tmp_path,capsys):
     go(tmp_path,call(100000,0,2000,tools=30000,p=(200,10,1000),model="sonnet"),*tool("1",5000,"git",ok=False),{"type":"session.error","data":{}},call(106000,0,10,s=9000,tools=30000,p=(200,10,1000),model="sonnet"));go(tmp_path,call(10),name="b",project="Q")
     assert D.main(["--dossier",str(tmp_path)])==0;o=capsys.readouterr().out;assert "2 conversations" in o and "1. " in o and "Modele cher" in o and "pause trop longue" in o and "1 erreur(s) de Copilot et 1 action(s)" in o
     assert D.main(["--dossier",str(tmp_path),"--projet","q"])==0 and "1 conversations, 1 appels" in capsys.readouterr().out;assert D.main(["--dossier",str(tmp_path/"absent")])==1 and D.main(["--dossier",str(tmp_path),"--projet","zz"])==1
+@pytest.mark.parametrize("day,spent,words",[(11,1000,"1 000 credits sur 12 800 (8% du plafond). A ce rythme : environ 3 1"),(11,8000,"vide vers le 17"),(11,13000,"(102% du plafond). Plafond atteint."),(2,8000,"(62% du plafond)."),(20,0," 0 credits sur 12 800 (0% du plafond).")])
+def test_cap(day,spent,words):
+    now=datetime.datetime(2026,12,day,tzinfo=datetime.timezone.utc);old={"cost":9e15,"when":now-datetime.timedelta(days=40)}
+    o=D.cap([old,{"cost":spent*1e9,"when":now-datetime.timedelta(hours=1)}],12800,now);assert words in o and ("rythme" in o)==(day==11 and spent<12800)
