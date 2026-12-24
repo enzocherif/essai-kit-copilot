@@ -1,0 +1,35 @@
+name: Metiers, 100 essais
+on:
+  push:
+    branches: [metiers]
+  workflow_dispatch:
+    inputs:
+      fois:
+        description: Nombre de variantes par demande
+        default: "100"
+permissions:
+  contents: read
+concurrency:
+  group: metiers-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  essais:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        demande: [RegleDotnet, OutilPython, PageWeb, CodeEmbarque, Deploiement, Infrastructure, ParametreSites, AjoutTests, MajDocument, EcartsConfig, Journal, Exigences, RelireDocument, RevueCode, Architecture, ChercherTicket, CompterTickets, LireWiki, CauseEchec, ReparerCI]
+    env:
+      FOIS: ${{ inputs.fois || (contains(github.event.head_commit.message, 'essai rapide') && '5') || (contains(github.event.head_commit.message, 'sans essai') && '1') || '100' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install -g @github/copilot
+      - run: python -X utf8 simulation/essais_metiers.py ${{ matrix.demande }} --fois $env:FOIS --sortie resultats.json
+      - run: python -X utf8 -c "import base64,zlib;d=base64.b64encode(zlib.compress(open('resultats.json','rb').read(),9)).decode();print('\n'.join('DONNEES '+d[i:i+4000] for i in range(0,len(d),4000)))"

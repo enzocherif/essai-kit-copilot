@@ -1,8 +1,13 @@
 """Faux serveurs MCP d'entreprise : tickets, wiki, pipelines, et « vscode » (les outils que VS Code ajoute a ceux de Copilot).
 
-  python serveur.py tickets
+  python serveur.py tickets           toujours les memes donnees (moteur.py)
+  python serveur.py tickets 17        donnees tirees au sort, numero 17 (metiers.py)
 """
 import json, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import donnees
 
 SUBJECTS = ["paiement", "stock", "authentification", "export", "facturation", "catalogue", "livraison", "notifications", "capteur"]
 
@@ -62,9 +67,36 @@ def vscode():
                 ("navigateur", "notebook", "terminal", "extension", "tache", "environnement", "diagramme"), "dans l'editeur")[:76], lambda name, a: "ok"
 
 
+def drawn(name, seed):
+    """Le meme catalogue d'outils, avec d'autres donnees."""
+    if name == "tickets":
+        tools, _ = tickets()
+        tools[0]["inputSchema"]["properties"]["page"] = {"type": "integer", "description": "Numero de page, a partir de 1."}
+        d = donnees.tickets(seed)
+
+        def call(name, a):
+            found = [t for t in d["items"] if all(a.get(k) in (None, t[k]) for k in ("etat", "priorite", "id"))]
+            size = min(a.get("limite") or 10**6, d["page"] or 10**6)
+            begin = (max(a.get("page") or 1, 1) - 1) * size
+            page = [{k: v for k, v in t.items() if not a.get("champs") or k in a["champs"]} for t in found[begin:begin + size]]
+            return {"tickets": page, "total": len(found)} if d["annonce"] else page
+        return tools, call
+    if name == "wiki":
+        d = donnees.wiki(seed)
+        others = [donnees.wiki(f"{seed}-{i}") for i in range(12)]
+        pages = {**{o["sujet"]: o["page"] for o in others}, d["sujet"]: d["page"]}
+        return wiki()[0], lambda name, a: pages.get(a.get("titre"), "Page introuvable.") if name == "lire_page" else {"resultats": [{"titre": s, "extrait": p[:1500], "url": f"https://wiki.example/{s}"} for s, p in pages.items()]}
+    if name == "pipelines":
+        sdk = str(seed).startswith("sdk")
+        d = donnees.pipelines(seed)
+        log = donnees.journal(d, sdk)
+        return pipelines()[0], lambda name, a: (log if a.get("execution") == d["execution"] else "Reussi.") if name == "lire_journal" else [x for x in d["executions"] if a.get("etat") in (None, x["etat"])]
+    return vscode()
+
+
 if __name__ == "__main__":
     name = sys.argv[1]
-    tools, call = {"tickets": tickets, "wiki": wiki, "pipelines": pipelines, "vscode": vscode}[name]()
+    tools, call = drawn(name, sys.argv[2]) if len(sys.argv) > 2 else {"tickets": tickets, "wiki": wiki, "pipelines": pipelines, "vscode": vscode}[name]()
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stdin.reconfigure(encoding="utf-8")
     for line in sys.stdin:
