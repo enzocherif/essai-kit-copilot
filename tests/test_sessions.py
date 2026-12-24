@@ -27,3 +27,20 @@ def test_tools(tmp_path,capsys):
     make(tmp_path,"a",t("1","github-list","x"*4000)+t("2","github-list","y"*400)+t("3","view",None)+[{"type":"tool.execution_complete","timestamp":ts(),"data":{"toolCallId":"9","result":None}}])
     assert sessions.main(["--dossier",str(tmp_path),"--outils"])==0;o=capsys.readouterr().out.split("\n")[1].split();assert o==["github-list","2","1100","1000"]
 def test_no_tools(tmp_path): assert sessions.main(["--dossier",str(tmp_path),"--outils"])==1
+
+def test_waiting_for_a_subagent(tmp_path, monkeypatch):
+    import importlib.util, json, os, pathlib, sys, time
+    monkeypatch.setattr(sys, "argv", ["x", "--refaire"])
+    root = pathlib.Path(__file__).parent.parent
+    text = (root / "essai_vscode.py").read_text(encoding="utf-8")
+    code = text[text.index("def wait_for_copilot"):text.index("def new_project")]
+    log = tmp_path / "s/events.jsonl"; log.parent.mkdir()
+    now = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+    kinds = [("user.message", {}), ("subagent.started", {"toolCallId": "a"}), ("hook.end", {"hookType": "agentStop"})]
+    space = {"time": type("T", (), {"time": time.time, "sleep": lambda s: time.sleep(.02), "strftime": time.strftime, "gmtime": time.gmtime}), "SESSIONS": tmp_path,
+             "events": lambda p: [json.loads(x) for x in p.read_text().splitlines()]}
+    exec(code, space)
+    def write(items):
+        log.write_text("\n".join(json.dumps({"type": k, "timestamp": now, "data": d}) for k, d in items)); os.utime(log, (time.time() - 20,) * 2)
+    write(kinds); assert space["wait_for_copilot"](time.time() - 60, .3) is None
+    write([*kinds, ("subagent.completed", {"toolCallId": "a"}), kinds[2]]); assert space["wait_for_copilot"](time.time() - 60, 3) == log

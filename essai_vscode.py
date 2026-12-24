@@ -101,7 +101,9 @@ def wait_for_copilot(begin, limit=1200):
             asked = any(e.get("type") == "user.message" for e in seen)
             ended = [i for i, e in enumerate(seen) if e.get("type") == "hook.end" and (e.get("data") or {}).get("hookType") == "agentStop"]
             resumed = ended and any(e.get("type") == "assistant.turn_start" for e in seen[ended[-1]:])  # sent back by a failed test
-            if asked and ended and not resumed and time.time() - path.stat().st_mtime > 12:
+            ids = lambda kind: {(e.get("data") or {}).get("toolCallId") for e in seen if e.get("type") in kind}
+            helping = ids(("subagent.started",)) - ids(("subagent.completed", "subagent.failed"))  # Copilot says "stop" while a subagent still works
+            if asked and ended and not resumed and not helping and time.time() - path.stat().st_mtime > 12:
                 return path
     return None
 

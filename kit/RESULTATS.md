@@ -225,7 +225,7 @@ Mesuré dans les vraies conversations de VS Code 1.151, Copilot gratuit :
 | Outils envoyés | 95 | 14 | |
 | Premier appel | 33 500 tokens | 11 900 tokens | -64 % |
 | Demande simple | 0,738 et 0,755 crédit | 0,395 et 0,440 | -44 % |
-| Demande complexe | 1,075 et 1,050 crédit | 0,636 et 0,510 | -46 % |
+| Demande complexe | 1,075 et 1,050 crédit | 0,636 et 0,510, puis 0,634 et 0,938 le 23 décembre | -36 % en moyenne |
 | Vérifications, demande simple | 6/6 et 5/6 | 5/6, puis 6/6 | |
 | Vérifications, demande complexe | demande ambiguë, puis 6/6 | 6/6 et 6/6 | |
 
@@ -272,8 +272,20 @@ Avec le filtre de la v8, le serveur répond bien, mais le sous-agent s'y reprend
 - Le filtre gardait le début des textes. Il garde maintenant les passages qui contiennent les mots cherchés : la page de 23 800 caractères tombe à 2 800, avec le tableau de la réponse entier.
 - Eco cherchait le sous-agent parmi les « skills » : deux appels perdus.
 
-La version corrigée est vérifiée sur la vraie page, mais pas encore dans VS Code.
+La version corrigée, dans VS Code : **0,288 crédit**, réponse juste, 3 appels au lieu de 6. Soit 45 % de moins que le serveur branché normalement (0,525). Un seul essai de chaque.
 
 ## Un modèle demandé peut être remplacé sans avertissement (23 décembre 2026)
 
 L'agent Eco réglé sur Haiku 5.5 a tourné sur GPT-6 Luna, sans aucun message, avec un abonnement personnel. Tâche complexe réussie (6 contrôles sur 6) pour 0,634 crédit, mais **ce n'est pas un essai de Haiku**.
+
+## Agent spécialisé contre Eco (23 décembre 2026)
+
+Même tâche Python complexe, même modèle (GPT-6 Luna), 6 contrôles sur 6 dans tous les cas.
+
+| Agent | Crédits | Appels au modèle |
+|---|---|---|
+| Python | 0,712 | 7 |
+| Eco | 0,634 et 0,938 | 7 et 10 |
+
+- **Pas de différence démontrée** : l'agent Python tombe entre les deux essais d'Eco. Sur une tâche ordinaire, Eco suffit. Un agent spécialisé sert à apporter des consignes propres à un langage, pas à économiser.
+- Le même agent, avec la même demande, varie de moitié. L'essai à 0,938 a relu et retouché son travail une fois de plus. Ne jamais juger un réglage sur une seule conversation.
