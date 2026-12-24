@@ -31,6 +31,6 @@ Même prix par token, mais pas la même consommation. Des mesures publiques ind�
 ## Pièges
 
 - **Le niveau d'effort compte autant que le modèle.** Rester sur moyen ou par défaut. À l'effort maximal, Haiku consomme beaucoup plus et perd son avantage.
-- **Haiku coûte 5 fois plus cher au-delà de 100 000 tokens** de contexte : une conversation par tâche, `/compact` si elle s'allonge. GPT-6 Luna ne double qu'au-delà de 272 000.
+- **Haiku coûte 5 fois plus cher au-delà de 100 000 tokens** de contexte : changer de conversation avec le sujet, `/compact` si elle s'allonge. GPT-6 Luna ne double qu'au-delà de 272 000.
 - Éviter les anciens modèles : Claude Haiku 4.5 coûte 10 fois plus cher que Haiku 5.5.
 - Changer de modèle au milieu d'une conversation perd le cache. Ouvrir plutôt un nouveau chat.

@@ -2,14 +2,15 @@
 
 **Question posée : la boîte à outils coûte-t-elle moins, sans donner de moins bonnes réponses ?** Une économie avec une réponse fausse compte comme un échec.
 
-## Les quatre niveaux
+## Les cinq niveaux
 
 | Niveau | Quoi | Quand | Coût |
 |---|---|---|---|
 | 1. Tests automatiques | Chaque script, chaque cas limite | À chaque envoi, sous Windows, Python 3.9 et 3.13 | rien |
 | 2. Installation à blanc | Deux projets jetables installés et vérifiés dans PowerShell | À chaque envoi | rien |
-| 3. Essais réels | De vraies demandes dans VS Code et Copilot, réponse contrôlée par un script | Avant chaque version | environ 0,5 crédit par essai |
-| 4. Essai au travail | Vos tâches, votre projet, deux semaines | Une fois, avant de partager à l'équipe | votre usage normal |
+| 3. Simulation | Le vrai moteur Copilot, un faux modèle, une fausse entreprise ([détails](simulation/SIMULATION.md)) | À chaque changement des agents | rien |
+| 4. Essais réels | De vraies demandes dans VS Code et Copilot, réponse contrôlée par un script | Avant chaque version | environ 0,5 crédit par essai |
+| 5. Essai au travail | Vos tâches, votre projet, deux semaines | Une fois, avant de partager à l'équipe | votre usage normal |
 
 ## Niveau 1 : tests automatiques
 
@@ -22,9 +23,10 @@
 | `test_diagnostic.py` | Montants du diagnostic égaux à ceux que Copilot enregistre |
 | `test_sessions.py` | Lecture des conversations, attente des sous-agents |
 | `test_credits.py` | Rapport d'usage GitHub, part des relectures automatiques |
+| `test_simulation.py` | Faux modèle, faux serveurs, calcul des crédits, écart avec les vraies conversations |
 | `test_statistiques.py` | Chiffres du README et graphiques à jour, liens valides |
 
-## Niveau 3 : essais réels
+## Niveau 4 : essais réels
 
 Chaque demande est posée avec Copilot normal, puis avec la boîte à outils, sur un projet remis à zéro.
 
@@ -55,7 +57,7 @@ Chaque demande est posée avec Copilot normal, puis avec la boîte à outils, su
 - Noter si le cache était vide (premier essai de la journée) : il peut presque tripler le prix.
 - Un changement à la fois.
 
-## Niveau 4 : essai au travail
+## Niveau 5 : essai au travail
 
 | Étape | Quoi faire | Mesure |
 |---|---|---|
@@ -79,4 +81,5 @@ Chaque demande est posée avec Copilot normal, puis avec la boîte à outils, su
 | v8 | Un vrai serveur ajoute une note après sa liste : filtre perdu | note traitée à part |
 | v8 | La coupe gardait le début, pas le passage utile | choix des passages selon la question |
 | v8.2 | Une compétence inutile chargée à chaque tâche Python, vérification en plusieurs fois | deux consignes : de 0,68 à 0,47 crédit |
+| v8.3, par la simulation | Conseil « une conversation par tâche » : 12 % plus cher pour de petites demandes à la suite | conseil corrigé, alerte à 50 000 tokens au lieu de 80 000 |
 | Copilot | Modèle demandé remplacé par un autre sans avertissement | vérifier le nom affiché sous la réponse |

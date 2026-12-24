@@ -9,7 +9,7 @@ Agents courts, filtre MCP et diagnostic, pour VS Code sous Windows.</p>
 <img alt="Aucune dépendance" src="https://img.shields.io/badge/d%C3%A9pendances-aucune-257de0">
 </p>
 
-<p align="center"><a href="#installer">Installer</a> · <a href="#les-résultats">Résultats</a> · <a href="#comment-ça-marche">Comment ça marche</a> · <a href="PLAN-DE-TEST.md">Plan de test</a> · <a href="mesures/STATISTIQUES.md">Statistiques</a></p>
+<p align="center"><a href="#installer">Installer</a> · <a href="#les-résultats">Résultats</a> · <a href="#comment-ça-marche">Comment ça marche</a> · <a href="PLAN-DE-TEST.md">Plan de test</a> · <a href="mesures/STATISTIQUES.md">Statistiques</a> · <a href="simulation/SIMULATION.md">Simulation</a></p>
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="mesures/images/comparaison-sombre.svg">
@@ -104,10 +104,27 @@ De vraies conversations dans VS Code, avec les crédits enregistrés par Copilot
 
 Tous les essais, échecs compris : [statistiques](mesures/STATISTIQUES.md).
 
+## Un mois en entreprise, simulé
+
+Le **vrai moteur de Copilot** travaille dans une fausse entreprise, avec un faux modèle : aucun crédit dépensé. Une vraie application .NET, des serveurs MCP de tickets, de wiki et de pipelines, sept personnes, 12 800 crédits. Écart moyen avec nos vraies conversations : 15 %.
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/equipe-sombre.svg">
+<img alt="Crédits d'une équipe de sept personnes en un mois : la relecture automatique des pull requests domine tout" src="mesures/images/equipe-clair.svg" width="100%">
+</picture>
+
+- **La relecture automatique des pull requests passe avant tout.** Allumée au niveau par défaut, elle prend environ 80 % du budget. À vérifier en premier : [comment faire](kit/AU-TRAVAIL.md).
+- **Éteinte, la boîte à outils fait passer l'équipe d'environ 5 100 à 3 400 crédits.**
+- **Un serveur MCP coûte même quand on ne s'en sert pas** : trois serveurs branchés doublent presque le prix d'une demande de code. L'agent Eco n'envoie pas leur catalogue.
+- **Plus la tâche est longue, plus le gain est petit** : environ 16 à 20 % sur les très longues.
+
+L'équipe et ses habitudes sont supposées. Avec les vôtres : `python simulation/equipe.py --personnes 12 --demandes 8 --fort 0.5 --pr 4`. Détails et limites : [simulation](simulation/SIMULATION.md).
+
 ## Les tests
 
 - **Tests automatiques** à chaque envoi, sous Windows, avec Python 3.9 et 3.13.
 - **Installation à blanc** sur deux projets, dans le vrai PowerShell.
+- **Vrai moteur Copilot, faux modèle** : onze demandes dans une fausse entreprise. Le test échoue si une mise à jour de Copilot ou de la boîte à outils change les coûts de plus de 15 %.
 - **Essais réels** dans VS Code (dossier `essais`) : un script contrôle la réponse, pas seulement le prix.
 
 ```

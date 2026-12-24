@@ -14,6 +14,8 @@ Il affiche des chiffres, des conseils et des noms d'outils ou de modèles : ni c
 
 ## 2. Vérifier la relecture automatique des pull requests
 
+**C'est le plus gros poste possible** : dans notre simulation d'une équipe de 7 personnes, elle prend environ 80 % des crédits quand elle est allumée au niveau par défaut.
+
 Depuis le **28 septembre 2026**, le niveau par défaut est *Balanced* (environ 150 crédits en moyenne) au lieu de *Lite* (environ 25), sauf si *Lite* avait été choisi. Vous payez donc peut-être plus sans avoir rien changé.
 
 **Vous-même** : photo de profil GitHub > **Copilot settings** > **Code review**.

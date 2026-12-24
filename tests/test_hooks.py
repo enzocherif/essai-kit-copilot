@@ -130,7 +130,7 @@ def test_skip(R1): p=R1.r/"tests/test_m.py";p.write_text(p.read_text().replace("
 def test_binary_and_deleted(R1): (R1.r/"a.bin").write_bytes(bytes(range(256))*50);(R1.r/"m.py").unlink();assert "failed" in R1.stop()
 def test_diff_prefix(R1): git(R1.r,"config","diff.noprefix","true");R1.w("m.py","<<<<<<< a\n");assert "m.py still" in R1.stop()
 def log(R1,size): f=R1.r.parent/"t é.jsonl";f.write_text('{"a":1}\n{"data":{"toolTelemetry":{"metrics":{"context_current_tokens":5}}}}\n{"metrics":{"context_current_tokens": %d}}\n'%size);return R1.ev("stop",transcriptPath=str(f)).get("reason","")
-def test_long_chat_once(R1): assert log(R1,79999)=="";assert "91,000 tokens" in log(R1,91234);assert log(R1,95000)==""
+def test_long_chat_once(R1): assert log(R1,49999)=="";assert "91,000 tokens" in log(R1,91234);assert log(R1,95000)==""
 def test_long_chat_off(R1): R1.cfg(long_chat_tokens=0);assert log(R1,900000)==""
 @pytest.mark.parametrize("v",[None,"x",[1]])
 def test_long_chat_bad(R1,v): R1.cfg(long_chat_tokens=v);assert log(R1,900000)==""

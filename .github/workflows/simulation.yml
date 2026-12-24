@@ -1,14 +1,14 @@
 name: Simulation
 on:
   push:
-    branches: [simulation]
+    paths: ["kit/.github/**", "simulation/**", ".github/workflows/simulation.yml"]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   simulation:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,4 +19,3 @@ jobs:
           node-version: "24"
       - run: npm install -g @github/copilot
       - run: python -X utf8 simulation/moteur.py
-      - run: cat simulation/mesures.json

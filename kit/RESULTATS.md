@@ -301,3 +301,14 @@ Les journaux montraient que Copilot chargeait une compétence générique au dé
 | Eco, version 8.3 | **0,486 et 0,453** | **0,47** |
 
 6 contrôles sur 6 dans les deux nouveaux essais. Soit 56 % de moins que Copilot normal. Deux essais seulement.
+
+## v8.4 : simulation d'une entreprise (23 décembre 2026)
+
+Le vrai moteur de Copilot (CLI 1.0.129, Windows), un faux modèle, une vraie application .NET et trois faux serveurs MCP. Onze demandes, quatre réglages, aucun crédit. Écart moyen avec les vraies conversations : 15 %.
+
+- La relecture automatique au niveau par défaut prendrait environ 80 % du budget d'une équipe de 7 personnes. Sans elle, la boîte à outils économise environ un tiers.
+- Trois serveurs MCP branchés en permanence font passer une demande de code de 0,56 à 0,93 crédit. Avec Eco : 0,49, serveurs branchés ou non.
+- Quand VS Code charge peu d'outils, le gain sur le code n'est que de 12 à 20 %.
+- Cinq petites demandes dans une conversation : 1,76 crédit. Dans cinq conversations : 1,97. Le conseil « une conversation par tâche » a été corrigé.
+
+Tout est dans le dossier `simulation` du dépôt.

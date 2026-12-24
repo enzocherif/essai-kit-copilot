@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 312" width="800" height="312" role="img" aria-label="Crédits de l'équipe en un mois, selon les réglages" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<rect width="800" height="312" rx="10" fill="#0d1117"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#efefef">Crédits de l'équipe en un mois</text>
+<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Simulation : 7 personnes, 6 demandes par jour chacune, 30 % avec un modèle fort</text>
+<text x="286" y="112" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Aujourd'hui</text>
+<path d="M300 96h371.0a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-371.0z" fill="#e76624"/>
+<text x="685" y="112" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">24 400</text>
+<text x="286" y="154" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Relectures en Lite, une par PR, seul</text>
+<path d="M300 138h109.0a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-109.0z" fill="#474c55"/>
+<text x="422.968" y="154" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">7 400</text>
+<text x="286" y="196" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Boîte à outils, seul</text>
+<path d="M300 180h345.1a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-345.1z" fill="#474c55"/>
+<text x="659.104" y="196" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">22 800</text>
+<text x="286" y="238" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Modèle fort deux fois moins souvent, seul</text>
+<path d="M300 222h338.5a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-338.5z" fill="#474c55"/>
+<text x="652.549" y="238" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">22 300</text>
+<text x="286" y="280" font-size="13" font-weight="500" text-anchor="end" fill="#efefef">Les trois ensemble</text>
+<path d="M300 264h60.3a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-60.3z" fill="#338ced"/>
+<text x="374.324" y="280" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">4 200</text>
+<line x1="496" x2="496" y1="88" y2="298" stroke="#a3a3a3" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="496.322" y="82" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">budget : 12 800</text>
+</svg>

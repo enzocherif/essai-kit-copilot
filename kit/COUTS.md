@@ -22,7 +22,7 @@ Avec 12 800 crédits, 85 relectures au niveau normal vident tout le budget. **Le
 | Serveurs MCP | Leur catalogue, puis leurs réponses gardées dans la conversation | `MCP.md` : sous-agent et filtre |
 | Modèle | Sonnet coûte 20 fois Haiku par token, Opus 40 fois | Haiku par défaut, `MODELES.md` |
 | Effort de réflexion élevé | Le modèle écrit beaucoup plus, et l'écrit est le plus cher | Effort normal, plus haut seulement si besoin |
-| Conversation longue | Tout l'historique repart à chaque étape. Haiku coûte 5 fois plus au-delà de 100 000 tokens | Une conversation par tâche, `/compact` |
+| Conversation longue | Tout l'historique repart à chaque étape. Haiku coûte 5 fois plus au-delà de 100 000 tokens | Enchaîner les petites demandes liées, changer de conversation quand le sujet change ou vers 50 000 tokens, `/compact` |
 | Cache perdu | Le texte déjà envoyé est repayé 10 fois plus cher | Choisir modèle, effort et outils **avant** de commencer, ne plus y toucher. Après une longue pause : nouveau chat |
 | Grosses sorties de commandes, gros fichiers | Gardés jusqu'à la fin de la conversation | Options courtes ; agent **Donnees** pour les journaux |
 | Demande floue | Tout est à refaire | Un exemple du résultat attendu, et quand s'arrêter |

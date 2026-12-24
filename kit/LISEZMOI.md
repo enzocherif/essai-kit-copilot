@@ -1,4 +1,4 @@
-# Boîte à outils Copilot économe, v8.3
+# Boîte à outils Copilot économe, v8.4
 
 But : moins de tokens, un modèle rapide par défaut, un modèle fort pour le complexe. Rien ne ralentit Copilot pendant qu'il travaille.
 
@@ -30,7 +30,7 @@ Il faut Git et Python 3.9 ou plus.
 | Gros changement à faire relire | « Lance le sous-agent Verifier avec cette demande : … » |
 | Demande qui revient souvent | `/automatiser` : elle devient un script, sans crédits |
 
-- **Une conversation par tâche** : chaque message renvoie tout l'historique, et Haiku coûte 5 fois plus cher au-delà de 100 000 tokens.
+- **Enchaîner les petites demandes liées dans la même conversation.** En ouvrir une nouvelle quand le sujet change, ou vers 50 000 tokens : chaque ouverture repaie le début au prix fort, mais une longue conversation renvoie tout l'historique. Haiku coûte 5 fois plus cher au-delà de 100 000 tokens.
 - Pour une demande ambiguë, donner un exemple de résultat attendu. Une seule précision évite de tout refaire.
 - Choix automatique du modèle (expérimental) : activer `chat.copilot.modelRouter.enabled`, puis modèle > **Routers** > **Eco**.
 
@@ -60,7 +60,7 @@ Catalogues sérieux où piocher, un élément à la fois : `dotnet/skills` (équ
 | Agent **Eco** | Liste d'outils courte : 14 au lieu de 95. Crédits divisés par presque deux dans nos essais (`RESULTATS.md`) |
 | Consignes et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
 | Contrôle final (`.github/eco`) | Lance les tests des parties modifiées, une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. Aucun token s'ils passent |
-| Alerte de conversation longue | Une fois, à 80 000 tokens |
+| Alerte de conversation longue | Une fois, à 50 000 tokens |
 
 **Vous utilisez des serveurs MCP ? Lire `MCP.md`** (les dépôts comparés sont dans `DEPOTS.md`). À faire aussi : dans **Configure Tools**, décocher ce qui ne sert pas (navigateur, notebooks, GitHub, automatisations). Cela aide tous les agents.
 

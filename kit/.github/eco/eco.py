@@ -373,7 +373,7 @@ def stop(event):
     problems = []
     if state["blocks"] < MAX_BLOCKS and not session.busy:
         problems = check_changes(root, state, config)
-    size, limit = chat_size(event), config.get("long_chat_tokens", 80000)
+    size, limit = chat_size(event), config.get("long_chat_tokens", 50000)
     if isinstance(limit, (int, float)) and 0 < limit <= size and not state.get("long_chat"):
         state["long_chat"] = True
         problems.append(f"This conversation now holds about {size // 1000},000 tokens, sent again at each step, and some models cost several "

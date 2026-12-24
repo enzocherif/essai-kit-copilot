@@ -1,7 +1,8 @@
 """Fait travailler le vrai Copilot CLI, avec un faux modele, dans une fausse entreprise. Aucun credit, aucun compte.
 
   npm install -g @github/copilot
-  python simulation/moteur.py             toutes les demandes, ecrit simulation/mesures.json
+  python simulation/moteur.py             toutes les demandes, comparees a mesures.json (echoue si Copilot ou la boite a outils a change)
+  python simulation/moteur.py --ecrire    remplace mesures.json
   python simulation/moteur.py wiki -v     une demande, en montrant chaque appel
 
 Le vrai moteur decide ce qui part au modele : consignes, outils, fichiers lus, sous-agents, cache. Le faux modele suit un scenario ecrit d'avance :
@@ -282,9 +283,20 @@ def main():
     version = run([shutil.which("copilot"), "--version"]).stdout.strip().splitlines()[0]
     print(version, flush=True)
     results = [ask((name,), setting, base) for name in wanted or TASKS for setting in SETTINGS]
-    if not wanted:
-        results += [ask(LONG, setting, base) for setting in SETTINGS]
-        (HERE / "mesures.json").write_text(json.dumps({"copilot": version, "systeme": sys.platform, "mesures": results}, indent=1, ensure_ascii=False), encoding="utf-8")
+    if wanted:
+        return
+    results += [ask(LONG, setting, base) for setting in SETTINGS]
+    file = HERE / "mesures.json"
+    if "--ecrire" in sys.argv:
+        file.write_text(json.dumps({"copilot": version, "systeme": sys.platform, "mesures": results}, indent=1, ensure_ascii=False), encoding="utf-8")
+    old = {(m["demande"], m["reglage"]): m["credits"] for m in json.loads(file.read_text(encoding="utf-8"))["mesures"]}
+    wrong = [f"{m['demande']}, {m['reglage']} : {m['credits']:.3f} au lieu de {old[m['demande'], m['reglage']]:.3f}" for m in results if abs(m["credits"] / old[m["demande"], m["reglage"]] - 1) > 0.15]
+    mine = {m["demande"]: m for m in results if m["reglage"] == "boite"}
+    wrong += [f"{n} : {m['appels'][0]['outils']} outils envoyes par l'agent" for n, m in mine.items() if m["appels"][0]["outils"] > 16]
+    if any("export.py" in line for line in mine["test_rate"]["projet"]):
+        wrong.append("test_rate : le controle final n'a pas renvoye l'agent corriger")
+    print("A REGARDER\n" + "\n".join(wrong) if wrong else "TOUT EST CONFORME aux mesures enregistrees.")
+    sys.exit(bool(wrong))
 
 
 if __name__ == "__main__":

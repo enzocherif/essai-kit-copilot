@@ -1,0 +1,2802 @@
+{
+ "copilot": "GitHub Copilot CLI 1.0.129.",
+ "systeme": "win32",
+ "mesures": [
+  {
+   "demande": "question",
+   "reglage": "normal25",
+   "credits": 0.3369,
+   "appels": [
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 0,
+     "nouveau": 16131,
+     "ecrit": 170,
+     "credits": 0.2101
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16131,
+     "nouveau": 731,
+     "ecrit": 170,
+     "credits": 0.0338
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16862,
+     "nouveau": 3694,
+     "ecrit": 600,
+     "credits": 0.093
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "question",
+   "reglage": "normal95",
+   "credits": 0.6065,
+   "appels": [
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 0,
+     "nouveau": 34718,
+     "ecrit": 170,
+     "credits": 0.4425
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34718,
+     "nouveau": 731,
+     "ecrit": 170,
+     "credits": 0.0524
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 35450,
+     "nouveau": 3694,
+     "ecrit": 600,
+     "credits": 0.1116
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "question",
+   "reglage": "normal_mcp",
+   "credits": 0.6407,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37079,
+     "ecrit": 170,
+     "credits": 0.472
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37079,
+     "nouveau": 732,
+     "ecrit": 170,
+     "credits": 0.0547
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37812,
+     "nouveau": 3695,
+     "ecrit": 600,
+     "credits": 0.114
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "question",
+   "reglage": "boite",
+   "credits": 0.2801,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12210,
+     "ecrit": 170,
+     "credits": 0.1611
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12210,
+     "nouveau": 730,
+     "ecrit": 170,
+     "credits": 0.0298
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12940,
+     "nouveau": 3692,
+     "ecrit": 600,
+     "credits": 0.0891
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "correction",
+   "reglage": "normal25",
+   "credits": 0.3899,
+   "appels": [
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 0,
+     "nouveau": 16144,
+     "ecrit": 170,
+     "credits": 0.2103
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16144,
+     "nouveau": 196,
+     "ecrit": 200,
+     "credits": 0.0286
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16340,
+     "nouveau": 753,
+     "ecrit": 1200,
+     "credits": 0.0858
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 17093,
+     "nouveau": 510,
+     "ecrit": 150,
+     "credits": 0.031
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 17602,
+     "nouveau": 133,
+     "ecrit": 300,
+     "credits": 0.0343
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/commandes.py",
+    " M boutique/pages.py",
+    " M web/pages.js",
+    ""
+   ]
+  },
+  {
+   "demande": "correction",
+   "reglage": "normal95",
+   "credits": 0.6966,
+   "appels": [
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 0,
+     "nouveau": 34731,
+     "ecrit": 170,
+     "credits": 0.4426
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34731,
+     "nouveau": 196,
+     "ecrit": 200,
+     "credits": 0.0472
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34927,
+     "nouveau": 753,
+     "ecrit": 1200,
+     "credits": 0.1043
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 35680,
+     "nouveau": 510,
+     "ecrit": 150,
+     "credits": 0.0495
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 36190,
+     "nouveau": 133,
+     "ecrit": 300,
+     "credits": 0.0529
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/commandes.py",
+    " M boutique/pages.py",
+    " M web/pages.js",
+    ""
+   ]
+  },
+  {
+   "demande": "correction",
+   "reglage": "normal_mcp",
+   "credits": 0.7357,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37093,
+     "ecrit": 170,
+     "credits": 0.4722
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37093,
+     "nouveau": 198,
+     "ecrit": 200,
+     "credits": 0.0496
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37290,
+     "nouveau": 756,
+     "ecrit": 1200,
+     "credits": 0.1067
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 38046,
+     "nouveau": 514,
+     "ecrit": 150,
+     "credits": 0.052
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 38560,
+     "nouveau": 133,
+     "ecrit": 300,
+     "credits": 0.0552
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/commandes.py",
+    " M boutique/pages.py",
+    " M web/pages.js",
+    ""
+   ]
+  },
+  {
+   "demande": "correction",
+   "reglage": "boite",
+   "credits": 0.3412,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12223,
+     "ecrit": 170,
+     "credits": 0.1613
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12223,
+     "nouveau": 193,
+     "ecrit": 200,
+     "credits": 0.0246
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12416,
+     "nouveau": 749,
+     "ecrit": 1200,
+     "credits": 0.0818
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 13165,
+     "nouveau": 503,
+     "ecrit": 150,
+     "credits": 0.027
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 13669,
+     "nouveau": 133,
+     "ecrit": 300,
+     "credits": 0.0303
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 13802,
+     "nouveau": 113,
+     "ecrit": 20,
+     "credits": 0.0162
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/commandes.py",
+    " M boutique/pages.py",
+    " M web/pages.js",
+    ""
+   ]
+  },
+  {
+   "demande": "fonction",
+   "reglage": "normal25",
+   "credits": 0.5586,
+   "appels": [
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 0,
+     "nouveau": 16140,
+     "ecrit": 380,
+     "credits": 0.2208
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16140,
+     "nouveau": 890,
+     "ecrit": 440,
+     "credits": 0.0493
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 17031,
+     "nouveau": 510,
+     "ecrit": 2400,
+     "credits": 0.1434
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 17541,
+     "nouveau": 417,
+     "ecrit": 800,
+     "credits": 0.0628
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 17958,
+     "nouveau": 173,
+     "ecrit": 150,
+     "credits": 0.0276
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 18131,
+     "nouveau": 136,
+     "ecrit": 700,
+     "credits": 0.0548
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/export.py",
+    " M tests/test_boutique.py",
+    "?? boutique/remises.py",
+    ""
+   ]
+  },
+  {
+   "demande": "fonction",
+   "reglage": "normal95",
+   "credits": 0.8839,
+   "appels": [
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 0,
+     "nouveau": 34728,
+     "ecrit": 380,
+     "credits": 0.4531
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34728,
+     "nouveau": 890,
+     "ecrit": 440,
+     "credits": 0.0679
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 35618,
+     "nouveau": 510,
+     "ecrit": 2400,
+     "credits": 0.162
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 36128,
+     "nouveau": 417,
+     "ecrit": 800,
+     "credits": 0.0813
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 36545,
+     "nouveau": 173,
+     "ecrit": 150,
+     "credits": 0.0462
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 36718,
+     "nouveau": 136,
+     "ecrit": 700,
+     "credits": 0.0734
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/export.py",
+    " M tests/test_boutique.py",
+    "?? boutique/remises.py",
+    ""
+   ]
+  },
+  {
+   "demande": "fonction",
+   "reglage": "normal_mcp",
+   "credits": 0.9254,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37089,
+     "ecrit": 380,
+     "credits": 0.4826
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37089,
+     "nouveau": 893,
+     "ecrit": 440,
+     "credits": 0.0703
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37982,
+     "nouveau": 514,
+     "ecrit": 2400,
+     "credits": 0.1644
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 38496,
+     "nouveau": 420,
+     "ecrit": 800,
+     "credits": 0.0837
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 38916,
+     "nouveau": 174,
+     "ecrit": 150,
+     "credits": 0.0486
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 39090,
+     "nouveau": 136,
+     "ecrit": 700,
+     "credits": 0.0758
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/export.py",
+    " M tests/test_boutique.py",
+    "?? boutique/remises.py",
+    ""
+   ]
+  },
+  {
+   "demande": "fonction",
+   "reglage": "boite",
+   "credits": 0.4898,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12220,
+     "ecrit": 380,
+     "credits": 0.1717
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12220,
+     "nouveau": 886,
+     "ecrit": 440,
+     "credits": 0.0453
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 13105,
+     "nouveau": 505,
+     "ecrit": 2400,
+     "credits": 0.1394
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 13610,
+     "nouveau": 412,
+     "ecrit": 800,
+     "credits": 0.0588
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 14023,
+     "nouveau": 171,
+     "ecrit": 150,
+     "credits": 0.0237
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 14194,
+     "nouveau": 136,
+     "ecrit": 700,
+     "credits": 0.0509
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/export.py",
+    " M tests/test_boutique.py",
+    "?? boutique/remises.py",
+    ""
+   ]
+  },
+  {
+   "demande": "dotnet",
+   "reglage": "normal25",
+   "credits": 0.5648,
+   "appels": [
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 0,
+     "nouveau": 16133,
+     "ecrit": 200,
+     "credits": 0.2117
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16133,
+     "nouveau": 975,
+     "ecrit": 250,
+     "credits": 0.0408
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 17108,
+     "nouveau": 4203,
+     "ecrit": 300,
+     "credits": 0.0846
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 21311,
+     "nouveau": 1740,
+     "ecrit": 1800,
+     "credits": 0.1331
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 23052,
+     "nouveau": 168,
+     "ecrit": 300,
+     "credits": 0.0402
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 23220,
+     "nouveau": 100,
+     "ecrit": 600,
+     "credits": 0.0545
+    }
+   ],
+   "projet": [
+    "?? src/Ordering.API/Application/Commands/CancelReason.cs",
+    ""
+   ]
+  },
+  {
+   "demande": "dotnet",
+   "reglage": "normal95",
+   "credits": 0.8901,
+   "appels": [
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 0,
+     "nouveau": 34721,
+     "ecrit": 200,
+     "credits": 0.444
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34721,
+     "nouveau": 975,
+     "ecrit": 250,
+     "credits": 0.0594
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 35696,
+     "nouveau": 4203,
+     "ecrit": 300,
+     "credits": 0.1032
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 39899,
+     "nouveau": 1740,
+     "ecrit": 1800,
+     "credits": 0.1517
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 41639,
+     "nouveau": 168,
+     "ecrit": 300,
+     "credits": 0.0587
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 41807,
+     "nouveau": 100,
+     "ecrit": 600,
+     "credits": 0.0731
+    }
+   ],
+   "projet": [
+    "?? src/Ordering.API/Application/Commands/CancelReason.cs",
+    ""
+   ]
+  },
+  {
+   "demande": "dotnet",
+   "reglage": "normal_mcp",
+   "credits": 0.9315,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37082,
+     "ecrit": 200,
+     "credits": 0.4735
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37082,
+     "nouveau": 976,
+     "ecrit": 250,
+     "credits": 0.0618
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 38058,
+     "nouveau": 4204,
+     "ecrit": 300,
+     "credits": 0.1056
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 42262,
+     "nouveau": 1744,
+     "ecrit": 1800,
+     "credits": 0.1541
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 44007,
+     "nouveau": 169,
+     "ecrit": 300,
+     "credits": 0.0611
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 44176,
+     "nouveau": 100,
+     "ecrit": 600,
+     "credits": 0.0754
+    }
+   ],
+   "projet": [
+    "?? src/Ordering.API/Application/Commands/CancelReason.cs",
+    ""
+   ]
+  },
+  {
+   "demande": "dotnet",
+   "reglage": "boite",
+   "credits": 0.5185,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12213,
+     "ecrit": 200,
+     "credits": 0.1627
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12213,
+     "nouveau": 974,
+     "ecrit": 250,
+     "credits": 0.0369
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 13186,
+     "nouveau": 4201,
+     "ecrit": 300,
+     "credits": 0.0807
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 17387,
+     "nouveau": 1734,
+     "ecrit": 1800,
+     "credits": 0.1291
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 19121,
+     "nouveau": 167,
+     "ecrit": 300,
+     "credits": 0.0362
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 19288,
+     "nouveau": 100,
+     "ecrit": 600,
+     "credits": 0.0505
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 19387,
+     "nouveau": 167,
+     "ecrit": 20,
+     "credits": 0.0225
+    }
+   ],
+   "projet": [
+    "?? src/Ordering.API/Application/Commands/CancelReason.cs",
+    ""
+   ]
+  },
+  {
+   "demande": "test_rate",
+   "reglage": "normal25",
+   "credits": 0.4074,
+   "appels": [
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 0,
+     "nouveau": 16134,
+     "ecrit": 200,
+     "credits": 0.2117
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16134,
+     "nouveau": 381,
+     "ecrit": 900,
+     "credits": 0.0659
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16515,
+     "nouveau": 133,
+     "ecrit": 150,
+     "credits": 0.0257
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16648,
+     "nouveau": 249,
+     "ecrit": 500,
+     "credits": 0.0448
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16897,
+     "nouveau": 133,
+     "ecrit": 150,
+     "credits": 0.0261
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 17031,
+     "nouveau": 107,
+     "ecrit": 300,
+     "credits": 0.0334
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "test_rate",
+   "reglage": "normal95",
+   "credits": 0.7327,
+   "appels": [
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 0,
+     "nouveau": 34721,
+     "ecrit": 200,
+     "credits": 0.444
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34721,
+     "nouveau": 381,
+     "ecrit": 900,
+     "credits": 0.0845
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 35102,
+     "nouveau": 133,
+     "ecrit": 150,
+     "credits": 0.0443
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 35235,
+     "nouveau": 249,
+     "ecrit": 500,
+     "credits": 0.0634
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 35485,
+     "nouveau": 133,
+     "ecrit": 150,
+     "credits": 0.0446
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 35618,
+     "nouveau": 107,
+     "ecrit": 300,
+     "credits": 0.052
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "test_rate",
+   "reglage": "normal_mcp",
+   "credits": 0.7741,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37082,
+     "ecrit": 200,
+     "credits": 0.4735
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37082,
+     "nouveau": 382,
+     "ecrit": 900,
+     "credits": 0.0869
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37465,
+     "nouveau": 134,
+     "ecrit": 150,
+     "credits": 0.0466
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37599,
+     "nouveau": 250,
+     "ecrit": 500,
+     "credits": 0.0657
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37849,
+     "nouveau": 134,
+     "ecrit": 150,
+     "credits": 0.047
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37983,
+     "nouveau": 107,
+     "ecrit": 300,
+     "credits": 0.0543
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "test_rate",
+   "reglage": "boite",
+   "credits": 0.3196,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12213,
+     "ecrit": 200,
+     "credits": 0.1627
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12213,
+     "nouveau": 380,
+     "ecrit": 900,
+     "credits": 0.062
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12593,
+     "nouveau": 132,
+     "ecrit": 200,
+     "credits": 0.0242
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12724,
+     "nouveau": 267,
+     "ecrit": 500,
+     "credits": 0.0411
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12991,
+     "nouveau": 132,
+     "ecrit": 300,
+     "credits": 0.0296
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "documentation",
+   "reglage": "normal25",
+   "credits": 0.3996,
+   "appels": [
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 0,
+     "nouveau": 16137,
+     "ecrit": 170,
+     "credits": 0.2102
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16137,
+     "nouveau": 132,
+     "ecrit": 170,
+     "credits": 0.0263
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16268,
+     "nouveau": 5096,
+     "ecrit": 900,
+     "credits": 0.125
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 21364,
+     "nouveau": 145,
+     "ecrit": 300,
+     "credits": 0.0382
+    }
+   ],
+   "projet": [
+    " M docs/exploitation.md",
+    ""
+   ]
+  },
+  {
+   "demande": "documentation",
+   "reglage": "normal95",
+   "credits": 0.6877,
+   "appels": [
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 0,
+     "nouveau": 34724,
+     "ecrit": 170,
+     "credits": 0.4425
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34724,
+     "nouveau": 132,
+     "ecrit": 170,
+     "credits": 0.0449
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34856,
+     "nouveau": 5096,
+     "ecrit": 900,
+     "credits": 0.1436
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 39951,
+     "nouveau": 145,
+     "ecrit": 300,
+     "credits": 0.0568
+    }
+   ],
+   "projet": [
+    " M docs/exploitation.md",
+    ""
+   ]
+  },
+  {
+   "demande": "documentation",
+   "reglage": "normal_mcp",
+   "credits": 0.7244,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37085,
+     "ecrit": 170,
+     "credits": 0.4721
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37085,
+     "nouveau": 133,
+     "ecrit": 170,
+     "credits": 0.0472
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37218,
+     "nouveau": 5096,
+     "ecrit": 900,
+     "credits": 0.1459
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 42314,
+     "nouveau": 146,
+     "ecrit": 300,
+     "credits": 0.0591
+    }
+   ],
+   "projet": [
+    " M docs/exploitation.md",
+    ""
+   ]
+  },
+  {
+   "demande": "documentation",
+   "reglage": "boite",
+   "credits": 0.3388,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12216,
+     "ecrit": 170,
+     "credits": 0.1612
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12216,
+     "nouveau": 130,
+     "ecrit": 170,
+     "credits": 0.0223
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12346,
+     "nouveau": 5095,
+     "ecrit": 900,
+     "credits": 0.121
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 17441,
+     "nouveau": 143,
+     "ecrit": 300,
+     "credits": 0.0342
+    }
+   ],
+   "projet": [
+    " M docs/exploitation.md",
+    ""
+   ]
+  },
+  {
+   "demande": "journal",
+   "reglage": "normal25",
+   "credits": 0.4215,
+   "appels": [
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 0,
+     "nouveau": 16135,
+     "ecrit": 150,
+     "credits": 0.2092
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16135,
+     "nouveau": 121,
+     "ecrit": 200,
+     "credits": 0.0277
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16257,
+     "nouveau": 103,
+     "ecrit": 200,
+     "credits": 0.0275
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16360,
+     "nouveau": 3418,
+     "ecrit": 200,
+     "credits": 0.0691
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 19778,
+     "nouveau": 3457,
+     "ecrit": 500,
+     "credits": 0.088
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "journal",
+   "reglage": "normal95",
+   "credits": 0.7282,
+   "appels": [
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 0,
+     "nouveau": 34723,
+     "ecrit": 150,
+     "credits": 0.4415
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34723,
+     "nouveau": 121,
+     "ecrit": 200,
+     "credits": 0.0462
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34844,
+     "nouveau": 103,
+     "ecrit": 200,
+     "credits": 0.0461
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34948,
+     "nouveau": 3418,
+     "ecrit": 200,
+     "credits": 0.0877
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 38366,
+     "nouveau": 3457,
+     "ecrit": 500,
+     "credits": 0.1066
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "journal",
+   "reglage": "normal_mcp",
+   "credits": 0.7672,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37084,
+     "ecrit": 150,
+     "credits": 0.4711
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37084,
+     "nouveau": 122,
+     "ecrit": 200,
+     "credits": 0.0486
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37206,
+     "nouveau": 104,
+     "ecrit": 200,
+     "credits": 0.0485
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37310,
+     "nouveau": 3419,
+     "ecrit": 200,
+     "credits": 0.09
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 40729,
+     "nouveau": 3457,
+     "ecrit": 500,
+     "credits": 0.1089
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "journal",
+   "reglage": "boite",
+   "credits": 0.2242,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12265,
+     "ecrit": 150,
+     "credits": 0.1608
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12265,
+     "nouveau": 159,
+     "ecrit": 400,
+     "credits": 0.0343
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12424,
+     "nouveau": 137,
+     "ecrit": 300,
+     "credits": 0.0291
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "tickets",
+   "reglage": "normal25",
+   "credits": 0.4755,
+   "appels": [
+    {
+     "outils": 65,
+     "catalogue": 20783,
+     "cache": 0,
+     "nouveau": 27150,
+     "ecrit": 150,
+     "credits": 0.3469
+    },
+    {
+     "outils": 65,
+     "catalogue": 20783,
+     "cache": 27150,
+     "nouveau": 291,
+     "ecrit": 150,
+     "credits": 0.0383
+    },
+    {
+     "outils": 65,
+     "catalogue": 20783,
+     "cache": 27441,
+     "nouveau": 318,
+     "ecrit": 150,
+     "credits": 0.0389
+    },
+    {
+     "outils": 65,
+     "catalogue": 20783,
+     "cache": 27759,
+     "nouveau": 295,
+     "ecrit": 400,
+     "credits": 0.0514
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "tickets",
+   "reglage": "normal95",
+   "credits": 0.7636,
+   "appels": [
+    {
+     "outils": 141,
+     "catalogue": 39370,
+     "cache": 0,
+     "nouveau": 45738,
+     "ecrit": 150,
+     "credits": 0.5792
+    },
+    {
+     "outils": 141,
+     "catalogue": 39370,
+     "cache": 45738,
+     "nouveau": 291,
+     "ecrit": 150,
+     "credits": 0.0569
+    },
+    {
+     "outils": 141,
+     "catalogue": 39370,
+     "cache": 46029,
+     "nouveau": 318,
+     "ecrit": 150,
+     "credits": 0.0575
+    },
+    {
+     "outils": 141,
+     "catalogue": 39370,
+     "cache": 46347,
+     "nouveau": 295,
+     "ecrit": 400,
+     "credits": 0.07
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "tickets",
+   "reglage": "normal_mcp",
+   "credits": 0.6294,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37078,
+     "ecrit": 150,
+     "credits": 0.471
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37078,
+     "nouveau": 291,
+     "ecrit": 150,
+     "credits": 0.0482
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37369,
+     "nouveau": 318,
+     "ecrit": 150,
+     "credits": 0.0488
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37686,
+     "nouveau": 295,
+     "ecrit": 400,
+     "credits": 0.0614
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "tickets",
+   "reglage": "boite",
+   "credits": 0.2536,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12208,
+     "ecrit": 200,
+     "credits": 0.1626
+    },
+    {
+     "outils": 3,
+     "catalogue": 386,
+     "cache": 0,
+     "nouveau": 1534,
+     "ecrit": 100,
+     "credits": 0.0242
+    },
+    {
+     "outils": 3,
+     "catalogue": 386,
+     "cache": 1534,
+     "nouveau": 1218,
+     "ecrit": 100,
+     "credits": 0.0218
+    },
+    {
+     "outils": 3,
+     "catalogue": 386,
+     "cache": 2752,
+     "nouveau": 282,
+     "ecrit": 200,
+     "credits": 0.0163
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12208,
+     "nouveau": 125,
+     "ecrit": 300,
+     "credits": 0.0288
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "wiki",
+   "reglage": "normal25",
+   "credits": 0.4046,
+   "appels": [
+    {
+     "outils": 41,
+     "catalogue": 14680,
+     "cache": 0,
+     "nouveau": 21051,
+     "ecrit": 150,
+     "credits": 0.2706
+    },
+    {
+     "outils": 41,
+     "catalogue": 14680,
+     "cache": 21051,
+     "nouveau": 4498,
+     "ecrit": 150,
+     "credits": 0.0848
+    },
+    {
+     "outils": 41,
+     "catalogue": 14680,
+     "cache": 25549,
+     "nouveau": 288,
+     "ecrit": 400,
+     "credits": 0.0492
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "wiki",
+   "reglage": "normal95",
+   "credits": 0.6741,
+   "appels": [
+    {
+     "outils": 117,
+     "catalogue": 33268,
+     "cache": 0,
+     "nouveau": 39639,
+     "ecrit": 150,
+     "credits": 0.503
+    },
+    {
+     "outils": 117,
+     "catalogue": 33268,
+     "cache": 39639,
+     "nouveau": 4498,
+     "ecrit": 150,
+     "credits": 0.1034
+    },
+    {
+     "outils": 117,
+     "catalogue": 33268,
+     "cache": 44137,
+     "nouveau": 288,
+     "ecrit": 400,
+     "credits": 0.0677
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "wiki",
+   "reglage": "normal_mcp",
+   "credits": 0.637,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37081,
+     "ecrit": 150,
+     "credits": 0.471
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37081,
+     "nouveau": 4498,
+     "ecrit": 150,
+     "credits": 0.1008
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 41579,
+     "nouveau": 288,
+     "ecrit": 400,
+     "credits": 0.0652
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "wiki",
+   "reglage": "boite",
+   "credits": 0.2567,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12212,
+     "ecrit": 200,
+     "credits": 0.1626
+    },
+    {
+     "outils": 3,
+     "catalogue": 302,
+     "cache": 0,
+     "nouveau": 1435,
+     "ecrit": 100,
+     "credits": 0.0229
+    },
+    {
+     "outils": 3,
+     "catalogue": 302,
+     "cache": 1435,
+     "nouveau": 1089,
+     "ecrit": 100,
+     "credits": 0.0201
+    },
+    {
+     "outils": 3,
+     "catalogue": 302,
+     "cache": 2525,
+     "nouveau": 802,
+     "ecrit": 200,
+     "credits": 0.0226
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12212,
+     "nouveau": 106,
+     "ecrit": 300,
+     "credits": 0.0285
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "pipeline",
+   "reglage": "normal25",
+   "credits": 0.3809,
+   "appels": [
+    {
+     "outils": 41,
+     "catalogue": 14768,
+     "cache": 0,
+     "nouveau": 21139,
+     "ecrit": 150,
+     "credits": 0.2717
+    },
+    {
+     "outils": 41,
+     "catalogue": 14768,
+     "cache": 21139,
+     "nouveau": 335,
+     "ecrit": 150,
+     "credits": 0.0328
+    },
+    {
+     "outils": 41,
+     "catalogue": 14768,
+     "cache": 21474,
+     "nouveau": 289,
+     "ecrit": 150,
+     "credits": 0.0326
+    },
+    {
+     "outils": 41,
+     "catalogue": 14768,
+     "cache": 21763,
+     "nouveau": 159,
+     "ecrit": 400,
+     "credits": 0.0438
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "pipeline",
+   "reglage": "normal95",
+   "credits": 0.669,
+   "appels": [
+    {
+     "outils": 117,
+     "catalogue": 33355,
+     "cache": 0,
+     "nouveau": 39726,
+     "ecrit": 150,
+     "credits": 0.5041
+    },
+    {
+     "outils": 117,
+     "catalogue": 33355,
+     "cache": 39726,
+     "nouveau": 335,
+     "ecrit": 150,
+     "credits": 0.0514
+    },
+    {
+     "outils": 117,
+     "catalogue": 33355,
+     "cache": 40062,
+     "nouveau": 289,
+     "ecrit": 150,
+     "credits": 0.0512
+    },
+    {
+     "outils": 117,
+     "catalogue": 33355,
+     "cache": 40351,
+     "nouveau": 159,
+     "ecrit": 400,
+     "credits": 0.0623
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "pipeline",
+   "reglage": "normal_mcp",
+   "credits": 0.628,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37081,
+     "ecrit": 150,
+     "credits": 0.471
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37081,
+     "nouveau": 335,
+     "ecrit": 150,
+     "credits": 0.0488
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37416,
+     "nouveau": 289,
+     "ecrit": 150,
+     "credits": 0.0485
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37705,
+     "nouveau": 159,
+     "ecrit": 400,
+     "credits": 0.0597
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "pipeline",
+   "reglage": "boite",
+   "credits": 0.2555,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12212,
+     "ecrit": 200,
+     "credits": 0.1626
+    },
+    {
+     "outils": 3,
+     "catalogue": 299,
+     "cache": 0,
+     "nouveau": 1437,
+     "ecrit": 100,
+     "credits": 0.023
+    },
+    {
+     "outils": 3,
+     "catalogue": 299,
+     "cache": 1437,
+     "nouveau": 271,
+     "ecrit": 100,
+     "credits": 0.0098
+    },
+    {
+     "outils": 3,
+     "catalogue": 299,
+     "cache": 1708,
+     "nouveau": 867,
+     "ecrit": 100,
+     "credits": 0.0175
+    },
+    {
+     "outils": 3,
+     "catalogue": 299,
+     "cache": 2575,
+     "nouveau": 110,
+     "ecrit": 200,
+     "credits": 0.014
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12212,
+     "nouveau": 108,
+     "ecrit": 300,
+     "credits": 0.0286
+    }
+   ],
+   "projet": [
+    ""
+   ]
+  },
+  {
+   "demande": "longue",
+   "reglage": "normal25",
+   "credits": 1.8773,
+   "appels": [
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 0,
+     "nouveau": 16140,
+     "ecrit": 170,
+     "credits": 0.2103
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16140,
+     "nouveau": 738,
+     "ecrit": 170,
+     "credits": 0.0339
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16878,
+     "nouveau": 3700,
+     "ecrit": 600,
+     "credits": 0.0931
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 16140,
+     "nouveau": 4597,
+     "ecrit": 170,
+     "credits": 0.0821
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 20737,
+     "nouveau": 206,
+     "ecrit": 200,
+     "credits": 0.0333
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 20943,
+     "nouveau": 766,
+     "ecrit": 1200,
+     "credits": 0.0905
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 21709,
+     "nouveau": 530,
+     "ecrit": 150,
+     "credits": 0.0358
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 22239,
+     "nouveau": 133,
+     "ecrit": 300,
+     "credits": 0.0389
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 20737,
+     "nouveau": 1720,
+     "ecrit": 380,
+     "credits": 0.0612
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 22457,
+     "nouveau": 916,
+     "ecrit": 440,
+     "credits": 0.0559
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 23372,
+     "nouveau": 533,
+     "ecrit": 2400,
+     "credits": 0.15
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 23906,
+     "nouveau": 437,
+     "ecrit": 800,
+     "credits": 0.0694
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 24343,
+     "nouveau": 180,
+     "ecrit": 150,
+     "credits": 0.0341
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 24523,
+     "nouveau": 153,
+     "ecrit": 700,
+     "credits": 0.0614
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 22457,
+     "nouveau": 2449,
+     "ecrit": 200,
+     "credits": 0.0631
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 24906,
+     "nouveau": 983,
+     "ecrit": 250,
+     "credits": 0.0497
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 25889,
+     "nouveau": 4215,
+     "ecrit": 300,
+     "credits": 0.0936
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 30104,
+     "nouveau": 1771,
+     "ecrit": 1800,
+     "credits": 0.1422
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 31875,
+     "nouveau": 176,
+     "ecrit": 300,
+     "credits": 0.0491
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 32051,
+     "nouveau": 204,
+     "ecrit": 600,
+     "credits": 0.0646
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 24906,
+     "nouveau": 7470,
+     "ecrit": 170,
+     "credits": 0.1268
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 32376,
+     "nouveau": 136,
+     "ecrit": 170,
+     "credits": 0.0426
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 32512,
+     "nouveau": 5098,
+     "ecrit": 900,
+     "credits": 0.1412
+    },
+    {
+     "outils": 19,
+     "catalogue": 9761,
+     "cache": 37610,
+     "nouveau": 149,
+     "ecrit": 300,
+     "credits": 0.0545
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/commandes.py",
+    " M boutique/export.py",
+    " M boutique/pages.py",
+    " M docs/exploitation.md",
+    " M tests/test_boutique.py",
+    " M web/pages.js",
+    "?? boutique/remises.py",
+    "?? src/Ordering.API/Application/Commands/CancelReason.cs",
+    ""
+   ]
+  },
+  {
+   "demande": "longue",
+   "reglage": "normal95",
+   "credits": 2.5371,
+   "appels": [
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 0,
+     "nouveau": 34728,
+     "ecrit": 170,
+     "credits": 0.4426
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34728,
+     "nouveau": 738,
+     "ecrit": 170,
+     "credits": 0.0524
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 35465,
+     "nouveau": 3700,
+     "ecrit": 600,
+     "credits": 0.1117
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 34728,
+     "nouveau": 4597,
+     "ecrit": 170,
+     "credits": 0.1007
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 39324,
+     "nouveau": 206,
+     "ecrit": 200,
+     "credits": 0.0519
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 39530,
+     "nouveau": 766,
+     "ecrit": 1200,
+     "credits": 0.1091
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 40296,
+     "nouveau": 530,
+     "ecrit": 150,
+     "credits": 0.0544
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 40826,
+     "nouveau": 133,
+     "ecrit": 300,
+     "credits": 0.0575
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 39324,
+     "nouveau": 1720,
+     "ecrit": 380,
+     "credits": 0.0798
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 41044,
+     "nouveau": 916,
+     "ecrit": 440,
+     "credits": 0.0745
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 41960,
+     "nouveau": 533,
+     "ecrit": 2400,
+     "credits": 0.1686
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 42493,
+     "nouveau": 437,
+     "ecrit": 800,
+     "credits": 0.088
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 42930,
+     "nouveau": 180,
+     "ecrit": 150,
+     "credits": 0.0527
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 43110,
+     "nouveau": 153,
+     "ecrit": 700,
+     "credits": 0.08
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 41044,
+     "nouveau": 2449,
+     "ecrit": 200,
+     "credits": 0.0817
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 43494,
+     "nouveau": 983,
+     "ecrit": 250,
+     "credits": 0.0683
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 44476,
+     "nouveau": 4215,
+     "ecrit": 300,
+     "credits": 0.1122
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 48692,
+     "nouveau": 1771,
+     "ecrit": 1800,
+     "credits": 0.1608
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 50462,
+     "nouveau": 176,
+     "ecrit": 300,
+     "credits": 0.0677
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 50638,
+     "nouveau": 204,
+     "ecrit": 600,
+     "credits": 0.0832
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 43494,
+     "nouveau": 7470,
+     "ecrit": 170,
+     "credits": 0.1454
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 50964,
+     "nouveau": 136,
+     "ecrit": 170,
+     "credits": 0.0612
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 51099,
+     "nouveau": 5098,
+     "ecrit": 900,
+     "credits": 0.1598
+    },
+    {
+     "outils": 95,
+     "catalogue": 28349,
+     "cache": 56198,
+     "nouveau": 149,
+     "ecrit": 300,
+     "credits": 0.0731
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/commandes.py",
+    " M boutique/export.py",
+    " M boutique/pages.py",
+    " M docs/exploitation.md",
+    " M tests/test_boutique.py",
+    " M web/pages.js",
+    "?? boutique/remises.py",
+    "?? src/Ordering.API/Application/Commands/CancelReason.cs",
+    ""
+   ]
+  },
+  {
+   "demande": "longue",
+   "reglage": "normal_mcp",
+   "credits": 2.6221,
+   "appels": [
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 0,
+     "nouveau": 37089,
+     "ecrit": 170,
+     "credits": 0.4721
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37089,
+     "nouveau": 739,
+     "ecrit": 170,
+     "credits": 0.0548
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37827,
+     "nouveau": 3701,
+     "ecrit": 600,
+     "credits": 0.1141
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 37089,
+     "nouveau": 4599,
+     "ecrit": 170,
+     "credits": 0.1031
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 41687,
+     "nouveau": 208,
+     "ecrit": 200,
+     "credits": 0.0543
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 41895,
+     "nouveau": 769,
+     "ecrit": 1200,
+     "credits": 0.1115
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 42664,
+     "nouveau": 534,
+     "ecrit": 150,
+     "credits": 0.0568
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 43198,
+     "nouveau": 133,
+     "ecrit": 300,
+     "credits": 0.0599
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 41687,
+     "nouveau": 1729,
+     "ecrit": 380,
+     "credits": 0.0823
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 43416,
+     "nouveau": 919,
+     "ecrit": 440,
+     "credits": 0.0769
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 44335,
+     "nouveau": 537,
+     "ecrit": 2400,
+     "credits": 0.171
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 44872,
+     "nouveau": 440,
+     "ecrit": 800,
+     "credits": 0.0904
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 45312,
+     "nouveau": 181,
+     "ecrit": 150,
+     "credits": 0.0551
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 45493,
+     "nouveau": 153,
+     "ecrit": 700,
+     "credits": 0.0824
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 43416,
+     "nouveau": 2462,
+     "ecrit": 200,
+     "credits": 0.0842
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 45878,
+     "nouveau": 984,
+     "ecrit": 250,
+     "credits": 0.0707
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 46862,
+     "nouveau": 4217,
+     "ecrit": 300,
+     "credits": 0.1146
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 51079,
+     "nouveau": 1775,
+     "ecrit": 1800,
+     "credits": 0.1633
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 52854,
+     "nouveau": 177,
+     "ecrit": 300,
+     "credits": 0.0701
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 53031,
+     "nouveau": 204,
+     "ecrit": 600,
+     "credits": 0.0856
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 45878,
+     "nouveau": 7478,
+     "ecrit": 170,
+     "credits": 0.1479
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 53356,
+     "nouveau": 137,
+     "ecrit": 170,
+     "credits": 0.0636
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 53493,
+     "nouveau": 5099,
+     "ecrit": 900,
+     "credits": 0.1622
+    },
+    {
+     "outils": 109,
+     "catalogue": 30708,
+     "cache": 58592,
+     "nouveau": 150,
+     "ecrit": 300,
+     "credits": 0.0755
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/commandes.py",
+    " M boutique/export.py",
+    " M boutique/pages.py",
+    " M docs/exploitation.md",
+    " M tests/test_boutique.py",
+    " M web/pages.js",
+    "?? boutique/remises.py",
+    "?? src/Ordering.API/Application/Commands/CancelReason.cs",
+    ""
+   ]
+  },
+  {
+   "demande": "longue",
+   "reglage": "boite",
+   "credits": 1.7594,
+   "appels": [
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 0,
+     "nouveau": 12220,
+     "ecrit": 170,
+     "credits": 0.1612
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12220,
+     "nouveau": 736,
+     "ecrit": 170,
+     "credits": 0.0299
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12956,
+     "nouveau": 3698,
+     "ecrit": 600,
+     "credits": 0.0892
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 12220,
+     "nouveau": 4594,
+     "ecrit": 170,
+     "credits": 0.0781
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 16813,
+     "nouveau": 203,
+     "ecrit": 200,
+     "credits": 0.0293
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 17016,
+     "nouveau": 762,
+     "ecrit": 1200,
+     "credits": 0.0865
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 17778,
+     "nouveau": 524,
+     "ecrit": 150,
+     "credits": 0.0318
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 18302,
+     "nouveau": 133,
+     "ecrit": 300,
+     "credits": 0.035
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 18435,
+     "nouveau": 113,
+     "ecrit": 20,
+     "credits": 0.0209
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 16813,
+     "nouveau": 1786,
+     "ecrit": 380,
+     "credits": 0.0581
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 18599,
+     "nouveau": 911,
+     "ecrit": 440,
+     "credits": 0.052
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 19510,
+     "nouveau": 530,
+     "ecrit": 2400,
+     "credits": 0.1461
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 20039,
+     "nouveau": 432,
+     "ecrit": 800,
+     "credits": 0.0654
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 20472,
+     "nouveau": 178,
+     "ecrit": 150,
+     "credits": 0.0302
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 20650,
+     "nouveau": 153,
+     "ecrit": 700,
+     "credits": 0.0576
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 18599,
+     "nouveau": 2432,
+     "ecrit": 200,
+     "credits": 0.059
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 21030,
+     "nouveau": 981,
+     "ecrit": 250,
+     "credits": 0.0458
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 22012,
+     "nouveau": 4213,
+     "ecrit": 300,
+     "credits": 0.0897
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 26224,
+     "nouveau": 1765,
+     "ecrit": 1800,
+     "credits": 0.1383
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 27989,
+     "nouveau": 174,
+     "ecrit": 300,
+     "credits": 0.0452
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 28163,
+     "nouveau": 204,
+     "ecrit": 600,
+     "credits": 0.0607
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 21030,
+     "nouveau": 7459,
+     "ecrit": 170,
+     "credits": 0.1228
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 28489,
+     "nouveau": 134,
+     "ecrit": 170,
+     "credits": 0.0387
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 28623,
+     "nouveau": 5097,
+     "ecrit": 900,
+     "credits": 0.1373
+    },
+    {
+     "outils": 15,
+     "catalogue": 5454,
+     "cache": 33721,
+     "nouveau": 147,
+     "ecrit": 300,
+     "credits": 0.0506
+    }
+   ],
+   "projet": [
+    " M CHANGELOG.md",
+    " M boutique/commandes.py",
+    " M boutique/export.py",
+    " M boutique/pages.py",
+    " M docs/exploitation.md",
+    " M tests/test_boutique.py",
+    " M web/pages.js",
+    "?? boutique/remises.py",
+    "?? src/Ordering.API/Application/Commands/CancelReason.cs",
+    ""
+   ]
+  }
+ ]
+}
