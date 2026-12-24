@@ -1,0 +1,21 @@
+name: Simulation
+on:
+  push:
+    branches: [simulation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sonde:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install -g @github/copilot
+      - run: python -X utf8 simulation/sonde.py aide
