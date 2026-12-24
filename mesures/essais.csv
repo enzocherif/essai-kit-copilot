@@ -1,0 +1,27 @@
+date,demande,reglage,version,modele,credits,controles_reussis,controles,juste,remarque
+2026-12-22,simple,normal,-,MAI Code 2 Flash,0.738,6,6,oui,
+2026-12-22,simple,normal,-,MAI Code 2 Flash,0.755,5,6,oui,un contrôle raté
+2026-12-22,simple,boite,6.1,MAI Code 2 Flash,0.395,5,6,oui,journal des changements oublié : consigne ajoutée depuis
+2026-12-22,simple,boite,6.1,MAI Code 2 Flash,0.440,6,6,oui,
+2026-12-22,complexe,normal,-,GPT-6 Luna,1.075,4,6,oui,demande ambiguë : précisée depuis
+2026-12-22,complexe,normal,-,GPT-6 Luna,1.050,6,6,oui,
+2026-12-22,complexe,boite-avant,6.1,GPT-6 Luna,0.636,6,6,oui,
+2026-12-22,complexe,boite-avant,6.1,GPT-6 Luna,0.510,6,6,oui,
+2026-12-23,complexe,boite-avant,8.1,GPT-6 Luna,0.634,6,6,oui,
+2026-12-23,complexe,boite-avant,8.2,GPT-6 Luna,0.938,6,6,oui,travail relu et retouché une fois de plus
+2026-12-23,complexe,agent-python,8.2,GPT-6 Luna,0.712,6,6,oui,agent Python au lieu d'Eco
+2026-12-23,complexe,boite,8.3,GPT-6 Luna,0.486,6,6,oui,
+2026-12-23,complexe,boite,8.3,GPT-6 Luna,0.453,6,6,oui,
+2026-12-22,mcp-compter,normal,-,MAI Code 2 Flash,0.539,,,oui,
+2026-12-22,mcp-compter,normal,-,MAI Code 2 Flash,0.402,,,oui,
+2026-12-22,mcp-compter,boite-avant,7.0,MAI Code 2 Flash et GPT-6 Luna,0.176,,,non,mauvais ticket le plus ancien : dates comparées de tête
+2026-12-22,mcp-compter,boite,7.1,MAI Code 2 Flash et GPT-6 Luna,0.122,,,oui,
+2026-12-22,mcp-compter,boite,7.1,MAI Code 2 Flash et GPT-6 Luna,0.167,,,oui,
+2026-12-22,mcp-compter,boite,7.1,MAI Code 2 Flash et GPT-6 Luna,0.166,,,oui,
+2026-12-22,mcp-chercher,normal,-,MAI Code 2 Flash,0.406,,,oui,
+2026-12-22,mcp-chercher,boite-avant,8.0,MAI Code 2 Flash et GPT-6 Luna,0.127,,,non,50 tickets lus sur 120
+2026-12-22,mcp-chercher,boite,8.0,MAI Code 2 Flash et GPT-6 Luna,0.303,,,oui,cache vide
+2026-12-22,mcp-chercher,boite,8.0,MAI Code 2 Flash et GPT-6 Luna,0.113,,,oui,
+2026-12-22,mcp-reel,normal,-,MAI Code 2 Flash,0.525,,,oui,serveur Microsoft Learn
+2026-12-23,mcp-reel,boite-avant,8.0,MAI Code 2 Flash,0.370,,,oui,6 appels au serveur
+2026-12-23,mcp-reel,boite,8.1,MAI Code 2 Flash et GPT-6 Luna,0.288,,,oui,3 appels au serveur

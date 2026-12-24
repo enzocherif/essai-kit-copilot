@@ -2,8 +2,8 @@
 
 Utilise essai-simple-N et essai-complexe-N, deja approuves. Quelques credits Copilot. Resultat : resultat-suite.txt
 
-  python essai_suite.py                 learn, python, eco
-  python essai_suite.py learn haiku     seulement ceux-la : learn-normal, learn, haiku, python, eco
+  python essai_suite.py                 la demande complexe avec Eco, deux fois
+  python essai_suite.py learn haiku     seulement ceux-la : learn-normal, learn, haiku, python, eco, eco2
 """
 import json, shutil, subprocess, sys, time
 
@@ -63,12 +63,13 @@ TRIALS = {
     "haiku": lambda: coding("simple", "Eco", "['claude-haiku-5.5', 'Claude Haiku 5.5 (copilot)']"),
     "python": lambda: coding("complexe", "Python"),
     "eco": lambda: coding("simple", "Eco"),
+    "eco2": lambda: coding("complexe", "Eco"),
 }
 
 if __name__ == "__main__":
     E.out = open(E.HERE / "resultat-suite.txt", "w", encoding="utf-8")
     try:
-        for name in wanted or ("learn", "python", "eco"):
+        for name in wanted or ("eco", "eco2"):
             E.say(f"\n##### {name}")
             TRIALS[name]()
         E.say("TERMINE")

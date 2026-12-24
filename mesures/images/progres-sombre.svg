@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 228" width="800" height="228" role="img" aria-label="Crédits de la demande complexe selon la version" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<rect width="800" height="228" rx="10" fill="#0d1117"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#efefef">La même demande complexe, version après version</text>
+<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Moyenne en crédits. Chaque point est un essai réel.</text>
+<line x1="250" x2="250" y1="70" y2="194" stroke="#2b2f36"/>
+<text x="250" y="212" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">0,00</text>
+<line x1="360" x2="360" y1="70" y2="194" stroke="#2b2f36"/>
+<text x="360" y="212" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">0,25</text>
+<line x1="470" x2="470" y1="70" y2="194" stroke="#2b2f36"/>
+<text x="470" y="212" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">0,50</text>
+<line x1="580" x2="580" y1="70" y2="194" stroke="#2b2f36"/>
+<text x="580" y="212" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">0,75</text>
+<line x1="690" x2="690" y1="70" y2="194" stroke="#2b2f36"/>
+<text x="690" y="212" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">1,00</text>
+<text x="236" y="90" font-size="14" font-weight="500" text-anchor="end" fill="#efefef">Copilot normal</text>
+<path d="M250 74h463.5a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-463.5z" fill="#e76624"/>
+<circle cx="723.0" cy="85" r="4" fill="#efefef" stroke="#0d1117" stroke-width="2"/>
+<circle cx="712.0" cy="85" r="4" fill="#efefef" stroke="#0d1117" stroke-width="2"/>
+<text x="735" y="90" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">1,06</text>
+<text x="236" y="132" font-size="14" font-weight="500" text-anchor="end" fill="#efefef">Eco, versions 6 à 8.2</text>
+<path d="M250 116h295.0a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-295.0z" fill="#474c55"/>
+<circle cx="529.8" cy="127" r="4" fill="#efefef" stroke="#0d1117" stroke-width="2"/>
+<circle cx="474.4" cy="127" r="4" fill="#efefef" stroke="#0d1117" stroke-width="2"/>
+<circle cx="529.0" cy="127" r="4" fill="#efefef" stroke="#0d1117" stroke-width="2"/>
+<circle cx="662.7" cy="127" r="4" fill="#efefef" stroke="#0d1117" stroke-width="2"/>
+<text x="674.72" y="132" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">0,68</text>
+<text x="236" y="174" font-size="14" font-weight="500" text-anchor="end" fill="#efefef">Eco, version 8.3</text>
+<path d="M250 158h202.6a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-202.6z" fill="#338ced"/>
+<circle cx="463.8" cy="169" r="4" fill="#efefef" stroke="#0d1117" stroke-width="2"/>
+<circle cx="449.3" cy="169" r="4" fill="#efefef" stroke="#0d1117" stroke-width="2"/>
+<text x="475.84" y="174" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">0,47</text>
+</svg>

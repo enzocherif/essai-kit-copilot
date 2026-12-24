@@ -289,3 +289,15 @@ Même tâche Python complexe, même modèle (GPT-6 Luna), 6 contrôles sur 6 dan
 
 - **Pas de différence démontrée** : l'agent Python tombe entre les deux essais d'Eco. Sur une tâche ordinaire, Eco suffit. Un agent spécialisé sert à apporter des consignes propres à un langage, pas à économiser.
 - Le même agent, avec la même demande, varie de moitié. L'essai à 0,938 a relu et retouché son travail une fois de plus. Ne jamais juger un réglage sur une seule conversation.
+
+## v8.3 : deux gaspillages retirés (23 décembre 2026)
+
+Les journaux montraient que Copilot chargeait une compétence générique au début de chaque tâche Python, et vérifiait son travail en plusieurs passages. Deux consignes ajoutées : charger une compétence seulement si l'utilisateur la nomme, et vérifier une seule fois, à la fin, en une commande.
+
+| Même demande complexe, GPT-6 Luna | Crédits | Moyenne |
+|---|---|---|
+| Copilot normal | 1,075 et 1,050 | 1,06 |
+| Eco, versions 6 à 8.2 | 0,636, 0,510, 0,634 et 0,938 | 0,68 |
+| Eco, version 8.3 | **0,486 et 0,453** | **0,47** |
+
+6 contrôles sur 6 dans les deux nouveaux essais. Soit 56 % de moins que Copilot normal. Deux essais seulement.
