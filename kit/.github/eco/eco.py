@@ -392,11 +392,17 @@ def check_changes(root, state, config):
         dates = git(root, "log", "--format=%ct", f"{state['base']}..{head}").split()
         if not dates or min(map(int, dates)) <= state.get("since", 0):  # branch switch, merge, pull: other people's work came in
             state["base"] = head
-    before, now = state["before"], dirty_files(root, state["base"])
-    mine = {p for p, h in now.items() if before.get(p) != h and not p.startswith(".github/eco/")}
+    before = state["before"]
     folders = [p for paths, _ in groups_of(config.get("tests")) for p in paths if p]  # whatever is there has a test: YAML, JSON, documents
-    code = sorted((p, now[p]) for p in mine if Path(p).suffix.lower() in CODE | CONFIG or Path(p).name in SETUP or any(p.lower().startswith(f) for f in folders))
-    mark = hashlib.sha256(json.dumps(code).encode()).hexdigest()
+    useful = lambda p: Path(p).suffix.lower() in CODE | CONFIG or Path(p).name in SETUP or any(p.lower().startswith(f) for f in folders)
+
+    def look():
+        now = dirty_files(root, state["base"])
+        mine = {p for p, h in now.items() if before.get(p) != h and not p.startswith(".github/eco/")}
+        code = sorted((p, now[p]) for p in mine if useful(p))
+        return mine, code, hashlib.sha256(json.dumps(code).encode()).hexdigest()
+
+    mine, code, mark = look()
     if not code or state.get("checked") == mark:
         return []
     state["checked"] = mark
@@ -406,6 +412,7 @@ def check_changes(root, state, config):
                         "In JSON, write folders with / and never with a single backslash.")
     try:
         failure = run_tests(root, config, state, mine)
+        state["checked"] = look()[2]  # the tests may write files: that is not a new change of the agent
     except Exception as exc:  # keep the other findings
         failure = "", f"The automatic tests could not start ({type(exc).__name__}: {exc}). Tell the user to check .github/eco/config.json."
     return problems + ([failure[1]] if failure else [])
