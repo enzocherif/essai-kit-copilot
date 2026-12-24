@@ -206,7 +206,8 @@ def passages(text, words, size):
         return text
     if not words:
         head = text[:size]
-        return head[:head.rfind("\n") + 1].rstrip() or head
+        head = head[:head.rfind("\n") + 1].rstrip() or head
+        return head if size < 1000 else with_problems(text, head, size)
     blocks, title = [], ""
     for block in re.split(r"\n\s*\n", text):
         lines = block.strip("\n").split("\n")
@@ -240,6 +241,36 @@ def passages(text, words, size):
         out += [x for x, old in ((title, before[0]), (top, before[1])) if x and x != old] + [body]
         before = title, top
     return "\n".join(out)
+
+
+PROBLEM = re.compile(r"\berror\b|\berr!|erreur|\bfail|echec|exception|traceback|fatal|panic|denied|not found|introuvable|undefined|cannot|unable", re.I)
+HARMLESS = re.compile(r"\b(?:0|no|aucune?) (?:errors?|erreurs?|failures?|failed|echecs?)\b|\bwarn", re.I)
+
+
+def kind_of(line):
+    """The line without what varies (dates, numbers, identifiers): two lines of the same kind say the same thing."""
+    return " ".join(re.sub(r"\S*\d\S*", "#", plain(line[:300])).split())
+
+
+def with_problems(text, head, size):
+    """A long log says what matters near its end or in one line of the middle: add these lines to its beginning."""
+    lines = text.split("\n")
+    wrong, kinds = [], set()
+    for i, line in enumerate(lines):
+        if PROBLEM.search(line) and not HARMLESS.search(line) and kind_of(line) not in kinds:
+            kinds.add(kind_of(line))
+            wrong.append(i)
+    if len(lines) < 40 or not wrong or len(wrong) > 30:  # ordinary text, not a log
+        return head
+    out, left = [], size * 6 // 10
+    for i in wrong[-12:]:
+        line = f"{i + 1}: {lines[i][:400]}"
+        if len(line) < left:
+            out.append(line)
+            left -= len(line) + 1
+    tail = [f"{len(lines) - 2 + i}: {x[:200]}" for i, x in enumerate(lines[-3:]) if x.strip()]
+    short = head[:size * 3 // 10]
+    return "\n".join([short[:short.rfind("\n") + 1].rstrip() or short, "[Lines that look like a problem:]", *out, "[End:]", *tail])
 
 
 def fit(rows, limit, words=()):
@@ -343,7 +374,16 @@ class Answers:
         if rows is None:
             data = parse(full)
             lines = (json.dumps(data, ensure_ascii=False, indent=1) if data is not None else full).split("\n")
-            found = [f"{i + 1}: {x[:600]}" for i, x in enumerate(lines) if all(w in plain(x) for w in words)]
+            found = [(i, x) for i, x in enumerate(lines) if all(w in plain(x) for w in words)]
+            kinds = {}
+            for i, x in found:
+                kinds.setdefault(kind_of(x), []).append(i)
+            total = len(found)
+            if words and not offset and total > limit and len(kinds) < total:  # the same line a hundred times would hide the one that matters
+                order = sorted(kinds.values(), key=lambda k: (len(k), k[0]))[:limit]
+                page = "\n".join(f"{k[0] + 1}: {lines[k[0]][:600]}" + (f"  [and {len(k) - 1} similar lines]" if len(k) > 1 else "") for k in sorted(order))[:self.limit or None]
+                return f"[{total} of {len(lines)} lines match, of {len(kinds)} kinds. The rarest kinds, one line each:]\n{page}"
+            found = [f"{i + 1}: {x[:600]}" for i, x in found]
             page = "\n".join(found[offset:offset + limit])[:self.limit or None]
             return f"[{len(found)} of {len(lines)} lines match, {offset + 1} to {min(offset + limit, len(found))} shown]\n{page}" if found else self.nearest(lines, words)
         warning = partial(rows, around, asked)

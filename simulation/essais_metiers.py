@@ -113,6 +113,9 @@ class Bench:
             why.append(f"Copilot a rendu le code {done.returncode} : {done.stderr[-200:]}")
         if self.kit and tools[0] > 16:
             why.append(f"{tools[0]} outils envoyes par l'agent")
+        odd = [x[:300] for c in server.calls for x in heard(c["request"]["messages"]).split("\n") if re.search(r"truncat|too large|omitted|exceed", x, re.I)]
+        if why and odd:
+            print("     coupe :", odd[:2], flush=True)
         if verbose:
             for c, r in zip(server.calls, rows):
                 print("  ", r, "|", heard(c["request"]["messages"])[-500:].replace("\n", " / "), "=>", [(t[0], str(t[1])[:120]) for t in c["answer"].get("tools", [])] or c["answer"].get("text", "")[:100])

@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 CODE = {".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".html", ".css", ".sql", ".java", ".cs", ".go", ".rb",
         ".php", ".c", ".cpp", ".h", ".rs", ".vue", ".sh", ".ps1", ".kt", ".swift", ".cshtml", ".razor", ".vb", ".fs", ".xaml",
         ".csproj", ".vbproj", ".fsproj", ".props", ".targets", ".bicep", ".tf", ".jinja", ".j2", ".scss", ".less"}
+CONFIG = {".yml", ".yaml", ".json", ".xml", ".config", ".ini", ".toml", ".bicepparam", ".tfvars", ".properties", ".resx"}
 MAX_BLOCKS = 3
 SETUP = {"package.json", "pyproject.toml", "requirements.txt"}
 
@@ -393,7 +394,8 @@ def check_changes(root, state, config):
             state["base"] = head
     before, now = state["before"], dirty_files(root, state["base"])
     mine = {p for p, h in now.items() if before.get(p) != h and not p.startswith(".github/eco/")}
-    code = sorted((p, now[p]) for p in mine if Path(p).suffix.lower() in CODE or Path(p).name in SETUP)
+    folders = [p for paths, _ in groups_of(config.get("tests")) for p in paths if p]  # whatever is there has a test: YAML, JSON, documents
+    code = sorted((p, now[p]) for p in mine if Path(p).suffix.lower() in CODE | CONFIG or Path(p).name in SETUP or any(p.lower().startswith(f) for f in folders))
     mark = hashlib.sha256(json.dumps(code).encode()).hexdigest()
     if not code or state.get("checked") == mark:
         return []

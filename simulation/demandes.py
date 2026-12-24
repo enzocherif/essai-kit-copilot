@@ -611,7 +611,7 @@ class CauseEchec(Mcp):
             if found:
                 return f"REPONSE<{re.sub(r'^[0-9]+[:-] ?', '', found[0]).strip()}>"
             if self.saved(first)[0]:
-                seen = yield from self.dig(first, word if self.saved(first)[0] == "ref" else {"error": "error [A-Z]|error:", "err!": "ERR!", "failed": "FAILED"}[word])
+                seen = yield from self.dig(first, word if self.saved(first)[0] == "ref" else {"error": "error [A-Z]|error:|ERROR", "err!": "ERR!", "failed": "FAILED"}[word])
         found = re.findall(CAUSE, seen, re.M | re.I)
         return f"REPONSE<{re.sub(r'^[0-9]+[:-] ?', '', found[0]).strip()}>" if found else "REPONSE<introuvable>"
 
