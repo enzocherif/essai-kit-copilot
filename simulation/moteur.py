@@ -114,7 +114,7 @@ class Work:
         return [(380, "", self.read("boutique/commandes.py", "boutique/export.py", "tests/test_boutique.py", "CHANGELOG.md", "boutique/donnees.py", "boutique/__init__.py")),
                 (440, "", self.read("boutique/pages.py", "boutique/produits.py") + self.find("lister\\(|vers_csv|chiffre_affaires", "boutique")), (2400, "", self.create("boutique/remises.py", body)
                  + self.edit("boutique/export.py", '("prix", "total")', '("prix", "total", "net")') + self.edit("CHANGELOG.md", "## A venir\n", "## A venir\n- Remise par client\n")),
-                (800, "", self.edit("tests/test_boutique.py", "    def test_euros(self):", "    def test_remise(self):\n        from boutique.remises import remise\n        self.assertEqual(remise(\"C0\"), 0)\n\n    def test_euros(self):")),
+                (800, "", self.edit("tests/test_boutique.py", "    def test_euros(self):", "    def test_remise(self):\n        from boutique.remises import remise\n        self.assertEqual(remise(\"C0\"), 5)\n\n    def test_euros(self):")),
                 (150, "", self.run("python -m unittest -q; git status --short")), (700, "Remise ajoutee, avec son test. " * 8, [])]
 
     def dotnet(self):

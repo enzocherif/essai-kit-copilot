@@ -14,6 +14,9 @@ class Server(ThreadingHTTPServer):
         self.answer, self.calls, self.lock = answer, [], threading.Lock()
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
+    def handle_error(self, request, address):
+        pass  # Copilot coupe la connexion en partant
+
     @property
     def url(self):
         return f"http://127.0.0.1:{self.server_address[1]}/v1"
