@@ -80,21 +80,21 @@ Boîte à outils seule, comparée à trois façons dont Copilot est réglé aujo
 
 | Métier | Demandes par jour | Modèle fort | Longueur | Demandes |
 |---|---|---|---|---|
-| Développeur C# / .NET | 12 | 35 % | ×3 | regle metier en c# (35 %), question d'architecture (15 %), ecrire des tests depuis une specification (15 %), relire un changement (15 %), trouver un ticket par un mot (10 %), trouver pourquoi la ci a echoue (10 %) |
-| Développeur Python | 12 | 25 % | ×3 | corriger un outil python (40 %), ecrire des tests depuis une specification (20 %), modifier une page web (10 %), compter dans un gros journal (10 %), relire un changement (10 %), lire une valeur dans un wiki (10 %) |
+| Développeur C# / .NET | 12 | 35 % | ×3 | règle métier en c# (35 %), question d'architecture (15 %), écrire des tests depuis une spécification (15 %), relire un changement (15 %), trouver un ticket par un mot (10 %), trouver pourquoi la ci a échoué (10 %) |
+| Développeur Python | 12 | 25 % | ×3 | corriger un outil python (40 %), écrire des tests depuis une spécification (20 %), modifier une page web (10 %), compter dans un gros journal (10 %), relire un changement (10 %), lire une valeur dans un wiki (10 %) |
 | Développeur web | 10 | 20 % | ×3 | modifier une page web (50 %), corriger un outil python (10 %), relire un changement (15 %), trouver un ticket par un mot (15 %), lire une valeur dans un wiki (10 %) |
-| Développeur embarqué | 7 | 40 % | ×3 | corriger du c embarque (45 %), question d'architecture (10 %), relire un changement (20 %), compter dans un gros journal (10 %), tracabilite des exigences (5 %), trouver un ticket par un mot (10 %) |
+| Développeur embarqué | 7 | 40 % | ×3 | corriger du c embarqué (45 %), question d'architecture (10 %), relire un changement (20 %), compter dans un gros journal (10 %), traçabilité des exigences (5 %), trouver un ticket par un mot (10 %) |
 | Architecte logiciel | 6 | 80 % | ×4 | question d'architecture (50 %), relire un changement (20 %), relire un document (15 %), lire une valeur dans un wiki (15 %) |
-| Ingénieur DevOps | 10 | 25 % | ×2 | changer un deploiement (35 %), changer l'infrastructure azure (15 %), trouver pourquoi la ci a echoue (20 %), reparer la ci (15 %), lire une valeur dans un wiki (5 %), compter dans un gros journal (10 %) |
-| Ingénieur CI | 10 | 20 % | ×2 | reparer la ci (40 %), trouver pourquoi la ci a echoue (35 %), changer un deploiement (10 %), relire un changement (5 %), trouver un ticket par un mot (10 %) |
-| Ingénieur cloud Azure | 8 | 30 % | ×2 | changer l'infrastructure azure (50 %), changer un deploiement (20 %), trouver pourquoi la ci a echoue (15 %), lire une valeur dans un wiki (15 %) |
-| Ingénieur configuration | 9 | 15 % | ×2 | changer un parametre sur plusieurs sites (40 %), comparer deux configurations (35 %), mettre a jour un document (10 %), trouver un ticket par un mot (10 %), lire une valeur dans un wiki (5 %) |
-| Ingénieur test | 9 | 20 % | ×2 | ecrire des tests depuis une specification (35 %), tracabilite des exigences (20 %), trouver pourquoi la ci a echoue (15 %), compter dans un gros journal (15 %), compter des tickets (15 %) |
-| Ingénieur exigences | 6 | 20 % | ×2 | tracabilite des exigences (40 %), relire un document (25 %), mettre a jour un document (15 %), lire une valeur dans un wiki (10 %), compter des tickets (10 %) |
-| Relecteur de documents | 6 | 20 % | ×2 | relire un document (60 %), mettre a jour un document (30 %), lire une valeur dans un wiki (10 %) |
+| Ingénieur DevOps | 10 | 25 % | ×2 | changer un déploiement (35 %), changer l'infrastructure azure (15 %), trouver pourquoi la ci a échoué (20 %), réparer la ci (15 %), lire une valeur dans un wiki (5 %), compter dans un gros journal (10 %) |
+| Ingénieur CI | 10 | 20 % | ×2 | réparer la ci (40 %), trouver pourquoi la ci a échoué (35 %), changer un déploiement (10 %), relire un changement (5 %), trouver un ticket par un mot (10 %) |
+| Ingénieur cloud Azure | 8 | 30 % | ×2 | changer l'infrastructure azure (50 %), changer un déploiement (20 %), trouver pourquoi la ci a échoué (15 %), lire une valeur dans un wiki (15 %) |
+| Ingénieur configuration | 9 | 15 % | ×2 | changer un paramètre sur plusieurs sites (40 %), comparer deux configurations (35 %), mettre à jour un document (10 %), trouver un ticket par un mot (10 %), lire une valeur dans un wiki (5 %) |
+| Ingénieur test | 9 | 20 % | ×2 | écrire des tests depuis une spécification (35 %), traçabilité des exigences (20 %), trouver pourquoi la ci a échoué (15 %), compter dans un gros journal (15 %), compter des tickets (15 %) |
+| Ingénieur exigences | 6 | 20 % | ×2 | traçabilité des exigences (40 %), relire un document (25 %), mettre à jour un document (15 %), lire une valeur dans un wiki (10 %), compter des tickets (10 %) |
+| Relecteur de documents | 6 | 20 % | ×2 | relire un document (60 %), mettre à jour un document (30 %), lire une valeur dans un wiki (10 %) |
 | Analyste de données | 8 | 25 % | ×2 | compter dans un gros journal (50 %), comparer deux configurations (10 %), corriger un outil python (25 %), compter des tickets (15 %) |
-| Support logiciel | 12 | 10 % | ×1 | trouver un ticket par un mot (35 %), compter dans un gros journal (25 %), lire une valeur dans un wiki (20 %), compter des tickets (15 %), regle metier en c# (5 %) |
-| Chef de projet technique | 5 | 10 % | ×1 | compter des tickets (45 %), lire une valeur dans un wiki (25 %), trouver un ticket par un mot (20 %), mettre a jour un document (10 %) |
+| Support logiciel | 12 | 10 % | ×1 | trouver un ticket par un mot (35 %), compter dans un gros journal (25 %), lire une valeur dans un wiki (20 %), compter des tickets (15 %), règle métier en c# (5 %) |
+| Chef de projet technique | 5 | 10 % | ×1 | compter des tickets (45 %), lire une valeur dans un wiki (25 %), trouver un ticket par un mot (20 %), mettre à jour un document (10 %) |
 
 ## Limites
 

@@ -163,7 +163,7 @@ def tester(body):
 
 
 class RegleDotnet(Edit):
-    title, goal = "Regle metier en C#", "La borne exacte est refusee par erreur, dans la regle et dans son message."
+    title, goal = "Règle métier en C#", "La borne exacte est refusée par erreur, dans la règle et dans son message."
     words, also = 1200, []
 
     def build(self):
@@ -178,7 +178,7 @@ class RegleDotnet(Edit):
 
 
 class OutilPython(Edit):
-    title, goal = "Corriger un outil Python", "Une conversion fausse, presente dans deux modules."
+    title, goal = "Corriger un outil Python", "Une conversion fausse, présente dans deux modules."
     words, also = 900, ["metier/test_metier.py"]
 
     def build(self):
@@ -206,7 +206,7 @@ class PageWeb(Edit):
 
 
 class CodeEmbarque(Edit):
-    title, goal = "Corriger du C embarque", "Un delai donne en secondes et utilise en millisecondes."
+    title, goal = "Corriger du C embarqué", "Un délai donné en secondes et utilisé en millisecondes."
     words, also = 900, []
 
     def build(self):
@@ -221,7 +221,7 @@ class CodeEmbarque(Edit):
 
 
 class Deploiement(Edit):
-    title, goal = "Changer un deploiement", "Un port a changer dans le YAML, le script PowerShell et la notice."
+    title, goal = "Changer un déploiement", "Un port à changer dans le YAML, le script PowerShell et la notice."
     words, also = 900, []
 
     def build(self):
@@ -235,7 +235,7 @@ class Deploiement(Edit):
 
 
 class Infrastructure(Edit):
-    title, goal = "Changer l'infrastructure Azure", "Une taille de machine, dans le modele Bicep et deux fichiers de parametres."
+    title, goal = "Changer l'infrastructure Azure", "Une taille de machine, dans le modèle Bicep et deux fichiers de paramètres."
     words, also = 900, ["metier/main.bicep"]
 
     def build(self):
@@ -249,7 +249,7 @@ class Infrastructure(Edit):
 
 
 class ParametreSites(Edit):
-    title, goal = "Changer un parametre sur plusieurs sites", "Tous les sites changent, sauf ceux qui ont une derogation."
+    title, goal = "Changer un paramètre sur plusieurs sites", "Tous les sites changent, sauf ceux qui ont une dérogation."
     words, also = 1100, []
 
     def build(self):
@@ -271,7 +271,7 @@ class ParametreSites(Edit):
 
 
 class AjoutTests(Edit):
-    title, goal = "Ecrire des tests depuis une specification", "Chaque cas du tableau devient un test, avec la bonne valeur attendue."
+    title, goal = "Écrire des tests depuis une spécification", "Chaque cas du tableau devient un test, avec la bonne valeur attendue."
     words, also = 1800, ["metier/arrondi.py"]
 
     def build(self):
@@ -295,7 +295,7 @@ class AjoutTests(Edit):
 
 
 class MajDocument(Edit):
-    title, goal = "Mettre a jour un document", "Une valeur citee deux fois dans un long document."
+    title, goal = "Mettre à jour un document", "Une valeur citée deux fois dans un long document."
     words, also = 700, []
 
     def build(self):
@@ -328,7 +328,7 @@ def script(code):
 
 
 class EcartsConfig(Answer):
-    title, goal, agent = "Comparer deux configurations", "Donner tous les parametres differents, et rien d'autre.", "donnees"
+    title, goal, agent = "Comparer deux configurations", "Donner tous les paramètres différents, et rien d'autre.", "donnees"
 
     def build(self):
         a = {f"{self.r.choice(NAMES).lower()}.param_{i}": self.r.randint(0, 9999) for i in range(self.r.randint(60, 900))}
@@ -380,7 +380,7 @@ class Journal(Answer):
 
 
 class Exigences(Answer):
-    title, goal, agent = "Tracabilite des exigences", "Donner toutes les exigences sans aucun essai.", "donnees"
+    title, goal, agent = "Traçabilité des exigences", "Donner toutes les exigences sans aucun essai.", "donnees"
 
     def build(self):
         ids = [f"EXG-{i:04d}" for i in self.r.sample(range(1, 9999), self.r.randint(80, 700))]
@@ -403,7 +403,7 @@ class Exigences(Answer):
 
 
 class RelireDocument(Answer):
-    title, goal = "Relire un document", "Trouver tous les defauts places dans un document de 5 a 60 pages."
+    title, goal = "Relire un document", "Trouver tous les défauts placés dans un document de quelques pages à plusieurs dizaines."
 
     def build(self):
         parts = [" ".join(self.r.choice(donnees.FILLER) for _ in range(self.r.randint(5, 25))) for _ in range(self.r.randint(20, 160))]
@@ -470,7 +470,7 @@ class RevueCode(Answer):
 
 
 class Architecture(Answer):
-    title, goal = "Question d'architecture", "Lire plusieurs parties d'une vraie application .NET. Reussi si chaque fichier est arrive en entier."
+    title, goal = "Question d'architecture", "Lire plusieurs parties d'une vraie application .NET. Réussi si chaque fichier est arrivé en entier."
 
     def build(self):
         self.chosen = self.r.sample(REPO, self.r.randint(3, 7))
@@ -516,7 +516,7 @@ class Mcp(Answer):
 
 
 class ChercherTicket(Mcp):
-    title, goal, server = "Trouver un ticket par un mot", "Le bon numero et la phrase exacte, parmi 30 a 300 tickets, parfois sur plusieurs pages.", "tickets"
+    title, goal, server = "Trouver un ticket par un mot", "Le bon numéro et la phrase exacte, parmi 30 à 300 tickets, parfois sur plusieurs pages.", "tickets"
 
     def build(self):
         self.d = donnees.tickets(self.seed)
@@ -548,7 +548,7 @@ class ChercherTicket(Mcp):
 
 
 class CompterTickets(Mcp):
-    title, goal, server = "Compter des tickets", "Le bon nombre et le plus ancien, meme quand le serveur coupe sa liste sans le dire.", "tickets"
+    title, goal, server = "Compter des tickets", "Le bon nombre et le plus ancien, même quand le serveur coupe sa liste sans le dire.", "tickets"
 
     def build(self):
         self.d = donnees.tickets(self.seed)
@@ -631,7 +631,7 @@ CAUSE = r"^.*(?:error (?:CS|NETSDK)\d+|npm ERR! Cannot|FAILED tests|Bicep BCP|\.
 
 
 class CauseEchec(Mcp):
-    title, goal, server, sdk = "Trouver pourquoi la CI a echoue", "La ligne exacte de la cause, dans un journal de 150 a 4 000 lignes.", "pipelines", False
+    title, goal, server, sdk = "Trouver pourquoi la CI a échoué", "La ligne exacte de la cause, dans un journal de 150 à 4 000 lignes.", "pipelines", False
 
     def build(self):
         self.d = donnees.pipelines(self.seed)
@@ -660,7 +660,7 @@ class CauseEchec(Mcp):
 
 
 class ReparerCI(CauseEchec):
-    title, goal, sdk = "Reparer la CI", "Lire la cause sur le serveur, puis corriger la version dans tous les fichiers YAML.", True
+    title, goal, sdk = "Réparer la CI", "Lire la cause sur le serveur, puis corriger la version dans tous les fichiers YAML.", True
 
     def build(self):
         self.seed = f"sdk{self.seed}"

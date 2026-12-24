@@ -10,26 +10,26 @@ Ce sont cent essais **différents** : la graine change les fichiers, les donnée
 
 | N° | Test | Copilot normal | Boîte à outils | Taux prouvé | Crédits, normal | Crédits, boîte | Écart |
 |---|---|---|---|---|---|---|---|
-| T01 | Regle metier en C# | 93 / 100 | **100 / 100** | 96 % | 0,46 à 0,79 | 0,39 | -14 % à -50 % |
+| T01 | Règle métier en C# | 93 / 100 | **100 / 100** | 96 % | 0,46 à 0,79 | 0,39 | -14 % à -50 % |
 | T02 | Corriger un outil Python | 92 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,38 | -15 % à -51 % |
 | T03 | Modifier une page web | 87 / 100 | **100 / 100** | 96 % | 0,46 à 0,79 | 0,39 | -13 % à -50 % |
-| T04 | Corriger du C embarque | 93 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,39 | -14 % à -51 % |
-| T05 | Changer un deploiement | 91 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,39 | -14 % à -51 % |
+| T04 | Corriger du C embarqué | 93 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,39 | -14 % à -51 % |
+| T05 | Changer un déploiement | 91 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,39 | -14 % à -51 % |
 | T06 | Changer l'infrastructure Azure | 95 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,38 | -15 % à -52 % |
-| T07 | Changer un parametre sur plusieurs sites | 93 / 100 | **100 / 100** | 96 % | 0,49 à 0,84 | 0,42 | -14 % à -50 % |
-| T08 | Ecrire des tests depuis une specification | 91 / 100 | **100 / 100** | 96 % | 0,41 à 0,70 | 0,35 | -13 % à -49 % |
-| T09 | Mettre a jour un document | 94 / 100 | **100 / 100** | 96 % | 0,38 à 0,69 | 0,32 | -16 % à -54 % |
+| T07 | Changer un paramètre sur plusieurs sites | 93 / 100 | **100 / 100** | 96 % | 0,49 à 0,84 | 0,42 | -14 % à -50 % |
+| T08 | Écrire des tests depuis une spécification | 91 / 100 | **100 / 100** | 96 % | 0,41 à 0,70 | 0,35 | -13 % à -49 % |
+| T09 | Mettre à jour un document | 94 / 100 | **100 / 100** | 96 % | 0,38 à 0,69 | 0,32 | -16 % à -54 % |
 | T10 | Comparer deux configurations | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,23 | -20 % à -59 % |
 | T11 | Compter dans un gros journal | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,23 | -20 % à -59 % |
-| T12 | Tracabilite des exigences | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,23 | -19 % à -58 % |
+| T12 | Traçabilité des exigences | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,23 | -19 % à -58 % |
 | T13 | Relire un document | 100 / 100 | **100 / 100** | 96 % | 0,56 à 0,86 | 0,50 | -11 % à -42 % |
 | T14 | Relire un changement | 100 / 100 | **100 / 100** | 96 % | 0,32 à 0,59 | 0,26 | -18 % à -55 % |
 | T15 | Question d'architecture | 100 / 100 | **100 / 100** | 96 % | 0,65 à 1,02 | 0,57 | -12 % à -44 % |
 | T16 | Trouver un ticket par un mot | 100 / 100 | **100 / 100** | 96 % | 0,45 à 0,73 | 0,26 | -42 % à -64 % |
 | T17 | Compter des tickets | 99 / 100 | **100 / 100** | 96 % | 0,41 à 0,66 | 0,24 | -41 % à -64 % |
 | T18 | Lire une valeur dans un wiki | 100 / 100 | **100 / 100** | 96 % | 0,42 à 0,70 | 0,26 | -39 % à -63 % |
-| T19 | Trouver pourquoi la CI a echoue | 100 / 100 | **100 / 100** | 96 % | 0,37 à 0,65 | 0,24 | -35 % à -63 % |
-| T20 | Reparer la CI | 89 / 100 | **100 / 100** | 96 % | 0,52 à 0,85 | 0,38 | -27 % à -56 % |
+| T19 | Trouver pourquoi la CI a échoué | 100 / 100 | **100 / 100** | 96 % | 0,37 à 0,65 | 0,24 | -35 % à -63 % |
+| T20 | Réparer la CI | 89 / 100 | **100 / 100** | 96 % | 0,52 à 0,85 | 0,38 | -27 % à -56 % |
 | | **Total** | **1917 / 2000** | **2000 / 2000** | **99,8 %** | | | |
 
 - **Taux prouvé** : limite basse à 95 % (méthode de Wilson), pour la boîte à outils.
@@ -45,6 +45,8 @@ Le faux modèle se trompe dans 30 % des modifications, et oublie de lancer les t
 | Copilot normal | 0 sur 82 |
 | Boîte à outils, contrôle final | **79 sur 79** |
 
+Les deux totaux diffèrent un peu : pour « Réparer la CI », le chemin n'est pas le même, donc les erreurs tirées au sort non plus.
+
 C'est ce qui explique l'écart de réussite sur les modifications de code. Il faut un test dans le projet : sans test, une erreur passe des deux côtés.
 
 ## Ce que ces tests ne disent pas
@@ -53,9 +55,9 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 
 ## Les fiches
 
-### T01. Regle metier en C#
+### T01. Règle métier en C#
 
-- **But** : La borne exacte est refusee par erreur, dans la regle et dans son message.
+- **But** : La borne exacte est refusée par erreur, dans la règle et dans son message.
 - **Exemple de demande** : « La limite Affichage refuse la valeur exacte. Elle doit etre acceptee, et le message doit le dire. »
 - **Ce qui change à chaque essai** : les noms, les valeurs, la taille des fichiers, les autres fichiers lus, l'erreur du modèle
 - **Réussi si** : chaque fichier contient la bonne correction, sans oubli
@@ -64,7 +66,7 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 
 ### T02. Corriger un outil Python
 
-- **But** : Une conversion fausse, presente dans deux modules.
+- **But** : Une conversion fausse, présente dans deux modules.
 - **Exemple de demande** : « Les valeurs converties sont bien trop grandes. Corrige partout. »
 - **Ce qui change à chaque essai** : les noms, les valeurs, la taille des fichiers, les autres fichiers lus, l'erreur du modèle
 - **Réussi si** : chaque fichier contient la bonne correction, sans oubli
@@ -80,18 +82,18 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 - **Métiers** : Développeur Python, Développeur web
 - **Relancer** : `python simulation/essais_metiers.py PageWeb --fois 100`
 
-### T04. Corriger du C embarque
+### T04. Corriger du C embarqué
 
-- **But** : Un delai donne en secondes et utilise en millisecondes.
+- **But** : Un délai donné en secondes et utilisé en millisecondes.
 - **Exemple de demande** : « La tache TRACTION n'attend presque pas : le delai est en secondes, la fonction attend des millisecondes. Mets le delai en millisecondes, avec l'unite dans le nom. »
 - **Ce qui change à chaque essai** : les noms, les valeurs, la taille des fichiers, les autres fichiers lus, l'erreur du modèle
 - **Réussi si** : chaque fichier contient la bonne correction, sans oubli
 - **Métiers** : Développeur embarqué
 - **Relancer** : `python simulation/essais_metiers.py CodeEmbarque --fois 100`
 
-### T05. Changer un deploiement
+### T05. Changer un déploiement
 
-- **But** : Un port a changer dans le YAML, le script PowerShell et la notice.
+- **But** : Un port à changer dans le YAML, le script PowerShell et la notice.
 - **Exemple de demande** : « Le service passe du port 7097 au port 6024. Change le deploiement. »
 - **Ce qui change à chaque essai** : les noms, les valeurs, la taille des fichiers, les autres fichiers lus, l'erreur du modèle
 - **Réussi si** : chaque fichier contient la bonne correction, sans oubli
@@ -100,23 +102,23 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 
 ### T06. Changer l'infrastructure Azure
 
-- **But** : Une taille de machine, dans le modele Bicep et deux fichiers de parametres.
+- **But** : Une taille de machine, dans le modèle Bicep et deux fichiers de paramètres.
 - **Exemple de demande** : « Passe le plan App Service de S1 a P0v3, en recette et en production. »
 - **Ce qui change à chaque essai** : les noms, les valeurs, la taille des fichiers, les autres fichiers lus, l'erreur du modèle
 - **Réussi si** : chaque fichier contient la bonne correction, sans oubli
 - **Métiers** : Ingénieur DevOps, Ingénieur cloud Azure
 - **Relancer** : `python simulation/essais_metiers.py Infrastructure --fois 100`
 
-### T07. Changer un parametre sur plusieurs sites
+### T07. Changer un paramètre sur plusieurs sites
 
-- **But** : Tous les sites changent, sauf ceux qui ont une derogation.
+- **But** : Tous les sites changent, sauf ceux qui ont une dérogation.
 - **Exemple de demande** : « Passe periode_ms de 652 a 71 sur tous les sites, sauf ceux en derogation. »
 - **Ce qui change à chaque essai** : le nombre de sites (3 à 8), les dérogations, les valeurs, l'erreur du modèle
 - **Réussi si** : tous les sites sont changés, sauf ceux en dérogation
 - **Métiers** : Ingénieur configuration
 - **Relancer** : `python simulation/essais_metiers.py ParametreSites --fois 100`
 
-### T08. Ecrire des tests depuis une specification
+### T08. Écrire des tests depuis une spécification
 
 - **But** : Chaque cas du tableau devient un test, avec la bonne valeur attendue.
 - **Exemple de demande** : « Ecris les tests de la fonction arrondi d'apres metier/SPEC.md. »
@@ -125,9 +127,9 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 - **Métiers** : Développeur C# / .NET, Développeur Python, Ingénieur test
 - **Relancer** : `python simulation/essais_metiers.py AjoutTests --fois 100`
 
-### T09. Mettre a jour un document
+### T09. Mettre à jour un document
 
-- **But** : Une valeur citee deux fois dans un long document.
+- **But** : Une valeur citée deux fois dans un long document.
 - **Exemple de demande** : « Dans le manuel, la vitesse limite passe de 472 a 201 km/h. »
 - **Ce qui change à chaque essai** : la longueur (15 à 90 parties), la place des deux valeurs, l'erreur du modèle
 - **Réussi si** : chaque fichier contient la bonne correction, sans oubli
@@ -136,7 +138,7 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 
 ### T10. Comparer deux configurations
 
-- **But** : Donner tous les parametres differents, et rien d'autre.
+- **But** : Donner tous les paramètres différents, et rien d'autre.
 - **Exemple de demande** : « Quels parametres de metier/site.json different de metier/reference.json ? »
 - **Ce qui change à chaque essai** : le nombre de paramètres (60 à 900) et d'écarts (2 à 12)
 - **Réussi si** : la liste exacte, sans manque ni ajout
@@ -152,7 +154,7 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 - **Métiers** : Développeur Python, Développeur embarqué, Ingénieur DevOps, Ingénieur test, Analyste de données, Support logiciel
 - **Relancer** : `python simulation/essais_metiers.py Journal --fois 100`
 
-### T12. Tracabilite des exigences
+### T12. Traçabilité des exigences
 
 - **But** : Donner toutes les exigences sans aucun essai.
 - **Exemple de demande** : « Quelles exigences de metier/exigences.csv n'ont aucun essai dans metier/essais.csv ? »
@@ -163,7 +165,7 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 
 ### T13. Relire un document
 
-- **But** : Trouver tous les defauts places dans un document de 5 a 60 pages.
+- **But** : Trouver tous les défauts placés dans un document de quelques pages à plusieurs dizaines.
 - **Exemple de demande** : « Relis metier/SPECIFICATION.md : phrases incompletes, renvois vides, mots en double. Donne les numeros de section. »
 - **Ce qui change à chaque essai** : la longueur (20 à 160 sections), le nombre de défauts (2 à 8), leur place
 - **Réussi si** : toutes les sections fautives, et aucune autre
@@ -181,7 +183,7 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 
 ### T15. Question d'architecture
 
-- **But** : Lire plusieurs parties d'une vraie application .NET. Reussi si chaque fichier est arrive en entier.
+- **But** : Lire plusieurs parties d'une vraie application .NET. Réussi si chaque fichier est arrivé en entier.
 - **Exemple de demande** : « Comment une commande circule-t-elle entre les services ? Propose deux evolutions. »
 - **Ce qui change à chaque essai** : les 3 à 7 fichiers lus, leur ordre
 - **Réussi si** : le début et la fin de chaque fichier sont arrivés au modèle
@@ -190,7 +192,7 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 
 ### T16. Trouver un ticket par un mot
 
-- **But** : Le bon numero et la phrase exacte, parmi 30 a 300 tickets, parfois sur plusieurs pages.
+- **But** : Le bon numéro et la phrase exacte, parmi 30 à 300 tickets, parfois sur plusieurs pages.
 - **Exemple de demande** : « Quel ticket parle du module A80 ? Donne son numero et la phrase exacte. »
 - **Ce qui change à chaque essai** : le nombre de tickets (30 à 300), leur longueur, la place du mot, les pages, le total annoncé ou non
 - **Réussi si** : le bon numéro et la phrase exacte
@@ -199,7 +201,7 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 
 ### T17. Compter des tickets
 
-- **But** : Le bon nombre et le plus ancien, meme quand le serveur coupe sa liste sans le dire.
+- **But** : Le bon nombre et le plus ancien, même quand le serveur coupe sa liste sans le dire.
 - **Exemple de demande** : « Combien de tickets sont a l'etat ferme avec une priorite basse, et quel est le plus ancien ? »
 - **Ce qui change à chaque essai** : le nombre de tickets, les filtres, les pages, le total annoncé ou non
 - **Réussi si** : le bon nombre et le bon ticket le plus ancien
@@ -215,16 +217,16 @@ Ils prouvent que **l'outillage** marche : la bonne information arrive au modèle
 - **Métiers** : Développeur Python, Développeur web, Architecte logiciel, Ingénieur DevOps, Ingénieur cloud Azure, Ingénieur configuration, Ingénieur exigences, Relecteur de documents, Support logiciel, Chef de projet technique
 - **Relancer** : `python simulation/essais_metiers.py LireWiki --fois 100`
 
-### T19. Trouver pourquoi la CI a echoue
+### T19. Trouver pourquoi la CI a échoué
 
-- **But** : La ligne exacte de la cause, dans un journal de 150 a 4 000 lignes.
+- **But** : La ligne exacte de la cause, dans un journal de 150 à 4 000 lignes.
 - **Exemple de demande** : « Pourquoi l'execution 89023 a-t-elle echoue ? »
 - **Ce qui change à chaque essai** : la longueur du journal (150 à 4 000 lignes), le type d'erreur (C#, npm, pytest, Bicep, C), sa place
 - **Réussi si** : la ligne exacte de la cause
 - **Métiers** : Développeur C# / .NET, Ingénieur DevOps, Ingénieur CI, Ingénieur cloud Azure, Ingénieur test
 - **Relancer** : `python simulation/essais_metiers.py CauseEchec --fois 100`
 
-### T20. Reparer la CI
+### T20. Réparer la CI
 
 - **But** : Lire la cause sur le serveur, puis corriger la version dans tous les fichiers YAML.
 - **Exemple de demande** : « L'execution 36322 a echoue. Trouve la cause et corrige la CI. »
