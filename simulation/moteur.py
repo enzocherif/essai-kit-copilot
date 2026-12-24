@@ -184,6 +184,8 @@ TASKS = {  # nom : (question, serveurs MCP utiles, agent avec la boite a outils)
     "wiki": ("Quels sont les delais du module paiement, d'apres le wiki ?", ("wiki",), "eco"),
     "pipeline": ("Pourquoi l'execution 103 a-t-elle echoue ?", ("pipelines",), "eco"),
 }
+# normal25 : peu d'outils charges. normal95 : tous ceux de VS Code. normal_mcp : trois serveurs MCP branches en permanence. Les trois existent, selon le poste.
+SETTINGS = ("normal25", "normal95", "normal_mcp", "boite")
 LONG = ("question", "correction", "fonction", "dotnet", "documentation")  # cinq demandes dans la meme conversation
 
 
@@ -250,7 +252,7 @@ def ask(names, setting, base):
     home = base / f"home-{folder.name}"
     home.mkdir()
     (home / "config.json").write_text(json.dumps({"trustedFolders": [str(folder)], "banner": "never"}), encoding="utf-8")
-    needed = [s for n in names for s in TASKS[n][1]] + (["vscode"] if setting == "normal95" else [])
+    needed = list(MCP) if setting in ("boite", "normal_mcp") else [s for n in names for s in TASKS[n][1]] + (["vscode"] if setting == "normal95" else [])
     config = home / "mcp.json"
     config.write_text(json.dumps(servers(folder, needed, kit)), encoding="utf-8")
     server = faux_modele.Server(script(folder, kit))
@@ -279,9 +281,9 @@ def main():
     company(base / "avec", True)
     version = run([shutil.which("copilot"), "--version"]).stdout.strip().splitlines()[0]
     print(version, flush=True)
-    results = [ask((name,), setting, base) for name in wanted or TASKS for setting in ("normal25", "normal95", "boite")]
+    results = [ask((name,), setting, base) for name in wanted or TASKS for setting in SETTINGS]
     if not wanted:
-        results += [ask(LONG, setting, base) for setting in ("normal25", "normal95", "boite")]
+        results += [ask(LONG, setting, base) for setting in SETTINGS]
         (HERE / "mesures.json").write_text(json.dumps({"copilot": version, "systeme": sys.platform, "mesures": results}, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
