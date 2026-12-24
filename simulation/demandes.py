@@ -106,6 +106,10 @@ class Task:
         """Liste des defauts. Vide si la demande est reussie."""
         return []
 
+    def truth(self):
+        """Pour un vrai modele, qui ecrit comme il veut : les mots que sa reponse doit contenir. None : lancer le test du projet."""
+        return None
+
 
 # ---------------------------------------------------------------- modifier du code ou des fichiers, avec un test
 
@@ -342,6 +346,9 @@ class EcartsConfig(Answer):
     def good(self):
         return sorted(self.said.split()) == sorted(self.diff)
 
+    def truth(self):
+        return self.diff
+
 
 class Journal(Answer):
     title, goal, agent = "Compter dans un gros journal", "Trouver le module qui a le plus d'erreurs, avec le bon nombre.", "donnees"
@@ -368,6 +375,9 @@ class Journal(Answer):
     def good(self):
         return self.said.split()[:1] and self.said.split()[0] in self.tops and self.said.split()[-1] == str(self.best)
 
+    def truth(self):
+        return [str(self.best)] + (self.tops if len(self.tops) == 1 else [])
+
 
 class Exigences(Answer):
     title, goal, agent = "Tracabilite des exigences", "Donner toutes les exigences sans aucun essai.", "donnees"
@@ -387,6 +397,9 @@ class Exigences(Answer):
 
     def good(self):
         return sorted(self.said.split()) == sorted(self.missing)
+
+    def truth(self):
+        return self.missing
 
 
 class RelireDocument(Answer):
@@ -422,6 +435,9 @@ class RelireDocument(Answer):
     def good(self):
         return self.said.split() == [str(i) for i in self.faults]
 
+    def truth(self):
+        return [str(i) for i in self.faults]
+
 
 class RevueCode(Answer):
     title, goal = "Relire un changement", "Trouver la ligne fautive dans le dernier commit."
@@ -449,6 +465,9 @@ class RevueCode(Answer):
     def good(self):
         return self.said == f"Calcul{self.bad}"
 
+    def truth(self):
+        return [f"Calcul{self.bad}"]
+
 
 class Architecture(Answer):
     title, goal = "Question d'architecture", "Lire plusieurs parties d'une vraie application .NET. Reussi si chaque fichier est arrive en entier."
@@ -473,6 +492,9 @@ class Architecture(Answer):
     def good(self):
         self.said = f"fichiers coupes : {self.missing}" if self.missing else self.said
         return not self.missing
+
+    def truth(self):
+        return []  # pas de bonne reponse unique : seul le cout est mesure
 
 
 # ---------------------------------------------------------------- lire un serveur MCP
@@ -507,7 +529,7 @@ class ChercherTicket(Mcp):
             seen = yield self.out(120), "", [("tickets-lister_tickets", ask)]
             size = len(records(seen))
             text = seen
-            if code not in text:
+            if self.d["phrase"] not in text and (code in text or self.saved(seen)[0]):  # absente, ou coupee au milieu
                 text = yield from self.dig(seen, code, before=16)
             phrase = re.search(rf"Le module {code} est debranche depuis le \d+ \w+\.", text)
             if phrase:
@@ -520,6 +542,9 @@ class ChercherTicket(Mcp):
 
     def good(self):
         return self.said == f"{self.d['ticket']} {self.d['phrase']}"
+
+    def truth(self):
+        return [str(self.d["ticket"]), self.d["phrase"].rstrip(".")]
 
 
 class CompterTickets(Mcp):
@@ -554,6 +579,9 @@ class CompterTickets(Mcp):
 
     def good(self):
         return self.said == self.right
+
+    def truth(self):
+        return self.right.split() if self.right != "0 0" else ["0"]
 
 
 class LireWiki(Mcp):
@@ -595,6 +623,9 @@ class LireWiki(Mcp):
     def good(self):
         return self.said == "{} {}".format(*self.d["valeurs"])
 
+    def truth(self):
+        return [str(v) for v in self.d["valeurs"]]
+
 
 CAUSE = r"^.*(?:error (?:CS|NETSDK)\d+|npm ERR! Cannot|FAILED tests|Bicep BCP|\.c:\d+:\d+: error).*$"
 
@@ -623,6 +654,9 @@ class CauseEchec(Mcp):
 
     def good(self):
         return self.cause in self.said
+
+    def truth(self):
+        return None if self.sdk else re.findall(r"CS0246|Cannot find module|test_limite|BCP057|lire_\w+", self.cause)
 
 
 class ReparerCI(CauseEchec):

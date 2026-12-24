@@ -1,4 +1,4 @@
-# Boîte à outils Copilot économe, v8.4
+# Boîte à outils Copilot économe, v8.5
 
 But : moins de tokens, un modèle rapide par défaut, un modèle fort pour le complexe. Rien ne ralentit Copilot pendant qu'il travaille.
 

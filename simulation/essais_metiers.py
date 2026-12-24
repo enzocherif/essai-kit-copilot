@@ -2,6 +2,8 @@
 
   python simulation/essais_metiers.py Journal PageWeb --fois 100 --sortie resultats.json
   python simulation/essais_metiers.py ChercherTicket --graine 17 -v       une seule variante, en detail
+  python simulation/essais_metiers.py PageWeb Journal --fois 100 --reel gpt-6-luna --max-credits 100
+        les memes essais avec un VRAI modele, sur votre compte Copilot : depense de vrais credits, s'arrete a la limite
 
 Pour chaque essai : la reponse ou les fichiers sont controles, et chaque appel au modele est mesure.
 """
@@ -61,8 +63,28 @@ def compact(calls):
     return [[int(s), r["nouveau"], r["ecrit"]] for s, r in zip(sub, rows)], [max([r["outils"] for s, r in zip(sub, rows) if s == who], default=0) for who in (False, True)], rows
 
 
+def judge(task, said):
+    """Controle d'un vrai modele : le test du projet, ou les mots attendus dans la reponse."""
+    wanted = task.truth()
+    if wanted is None:
+        done = moteur.run([sys.executable, *TEST.split()[1:]], cwd=task.folder)
+        return [] if done.returncode == 0 else ["le test du projet echoue"]
+    flat = " ".join(said.replace("\u00a0", " ").replace("\u202f", "").replace("`", "").replace("*", "").split())
+    lost = [w for w in wanted if not re.search(rf"(?<![\w-]){re.escape(w)}(?!\w)", flat)]
+    return [f"absent de la reponse : {', '.join(lost[:4])}"] if lost else []
+
+
+def real_credits(home, begin):
+    """Credits des conversations commencees depuis `begin`, lus dans les fichiers de Copilot."""
+    sys.path.insert(0, str(moteur.ROOT / "kit"))
+    import sessions
+    found = [sessions.read_session(p) for p in (home / "session-state").glob("*/events.jsonl") if p.stat().st_mtime >= begin]
+    return sum(s["credits"] for s in found if s)
+
+
 class Bench:
-    def __init__(self, base, kit):
+    def __init__(self, base, kit, real=""):
+        self.real = real
         self.kit, self.folder, self.home = kit, base / ("avec" if kit else "sans"), base / f"home-{kit}"
         moteur.company(self.folder, kit)
         if kit:
@@ -73,7 +95,9 @@ class Bench:
         self.git("commit", "-qm", "metiers")
         self.start = self.git("rev-parse", "HEAD").stdout.strip()
         self.home.mkdir()
-        (self.home / "config.json").write_text(json.dumps({"trustedFolders": [str(self.folder)], "banner": "never"}), encoding="utf-8")
+        mine = Path.home() / ".copilot/config.json"
+        known = json.loads(re.sub(r"^\s*//.*$", "", mine.read_text(encoding="utf-8-sig"), flags=re.M)) if real and mine.exists() else {}  # le compte deja connecte
+        (self.home / "config.json").write_text(json.dumps({**known, "trustedFolders": [str(self.folder)], "banner": "never"}), encoding="utf-8")
 
     def git(self, *a):
         return moteur.run(["git", "-C", str(self.folder), "-c", "user.name=essai", "-c", "user.email=essai@example.com", "-c", "core.autocrlf=false", "-c", "gc.auto=0", *a])
@@ -98,6 +122,8 @@ class Bench:
         for s in servers["mcpServers"].values():
             s["args"].append(str(task.seed))
         config.write_text(json.dumps(servers), encoding="utf-8")
+        if self.real:
+            return self.run_real(task, config)
         server = faux_modele.Server(player(task))
         env = {**os.environ, "COPILOT_PROVIDER_BASE_URL": server.url, "COPILOT_MODEL": "gpt-5", "COPILOT_OFFLINE": "true", "COPILOT_HOME": str(self.home), "PYTHONUTF8": "1"}
         args = [shutil.which("copilot"), "-p", f"[D:demande] {task.question}", "--allow-all-tools", "--allow-all-paths", "--disable-builtin-mcps", "--additional-mcp-config", "@" + str(config)] + (["--agent", task.agent] if self.kit else [])
@@ -120,21 +146,58 @@ class Bench:
         return {"graine": seed, "defauts": why, "appels": calls, "outils": tools, "catalogue": rows[0]["catalogue"] if rows else 0, "credits": round(sum(r["credits"] for r in rows), 4), **({"notes": task.notes} if task.notes else {})}
 
 
+    def run_real(self, task, config):
+        begin = time.time()
+        args = [shutil.which("copilot"), "-p", task.question, "--model", self.real, "--allow-all-tools", "--allow-all-paths", "--disable-builtin-mcps", "--additional-mcp-config", "@" + str(config)] + (["--agent", task.agent] if self.kit else [])
+        done = moteur.run(args, cwd=self.folder, env={**os.environ, "COPILOT_HOME": str(self.home), "PYTHONUTF8": "1"})
+        why = [f"Copilot a rendu le code {done.returncode} : {done.stderr[-300:]}"] if done.returncode else judge(task, done.stdout)
+        return {"graine": task.seed, "defauts": why, "appels": [], "credits": round(real_credits(self.home, begin), 4)}
+
+
+def series(p, benches):
+    """Vrais essais, un avec et un sans a chaque tour : si la limite coupe la serie, les deux cotes ont le meme nombre d'essais."""
+    spent, rows = 0, {}
+    for seed in range(p.debut, p.debut + p.fois):
+        for name in p.demandes or TASKS:
+            for setting, bench in benches.items():
+                row = bench.run(name, seed)
+                rows.setdefault(name, {}).setdefault(setting, []).append(row)
+                spent += row["credits"]
+                print(f"{seed:>4} {name:<16}{setting:<8}{'reussi' if not row['defauts'] else 'RATE  '} {row['credits']:.3f} credit   total {spent:.1f}   {'; '.join(row['defauts'])[:120]}", flush=True)
+                if row["defauts"] and row["credits"] == 0:
+                    sys.exit("Aucun credit lu : verifier que `copilot` marche seul, connecte a votre compte, avec ce modele. Rien d'autre n'est lance.")
+            if spent >= p.max_credits:
+                break
+        if p.sortie:
+            Path(p.sortie).write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        if spent >= p.max_credits:
+            print(f"Limite de {p.max_credits} credits atteinte.")
+            break
+    for name, both in rows.items():
+        for setting, done in both.items():
+            print(f"{name:<16}{setting:<8}{sum(not r['defauts'] for r in done):>4} reussis sur {len(done)}   {sum(r['credits'] for r in done) / len(done):.3f} credit")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("demandes", nargs="*", choices=[*TASKS, []], help="toutes par defaut")
     parser.add_argument("--fois", type=int, default=100)
+    parser.add_argument("--debut", type=int, default=101, help="premiere variante (101 : la serie finale. 1 a 100 ont servi a la mise au point)")
     parser.add_argument("--graine", type=int)
     parser.add_argument("--sortie", default="")
+    parser.add_argument("--reel", default="", metavar="MODELE", help="un vrai modele : depense vos credits")
+    parser.add_argument("--max-credits", type=float, default=20, help="avec --reel : s'arreter la (20)")
     parser.add_argument("-v", action="store_true")
     p = parser.parse_args()
     base = Path(tempfile.mkdtemp())
-    benches = {"normal": Bench(base, False), "boite": Bench(base, True)}
+    benches = {"normal": Bench(base, False, p.reel), "boite": Bench(base, True, p.reel)}
+    if p.reel:
+        return series(p, benches)
     results = {}
     for name in p.demandes or TASKS:
         for setting, bench in benches.items():
             begin = time.time()
-            rows = [bench.run(name, s, p.v) for s in ([p.graine] if p.graine is not None else range(1, p.fois + 1))]
+            rows = [bench.run(name, s, p.v) for s in ([p.graine] if p.graine is not None else range(p.debut, p.debut + p.fois))]
             results.setdefault(name, {})[setting] = rows
             bad = [r for r in rows if r["defauts"]]
             print(f"{name:<16}{setting:<8}{len(rows) - len(bad):>4} reussis sur {len(rows)}   {sum(r['credits'] for r in rows) / len(rows):.3f} credit   {(time.time() - begin) / len(rows):.1f} s par essai", flush=True)
