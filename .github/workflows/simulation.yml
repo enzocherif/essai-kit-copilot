@@ -6,9 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  sonde:
+  simulation:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,4 +18,4 @@ jobs:
         with:
           node-version: "24"
       - run: npm install -g @github/copilot
-      - run: python -X utf8 simulation/sonde.py aide
+      - run: python -X utf8 simulation/moteur.py tickets fonction test_rate -v
