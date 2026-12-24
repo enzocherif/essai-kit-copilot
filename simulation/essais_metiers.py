@@ -113,10 +113,6 @@ class Bench:
             why.append(f"Copilot a rendu le code {done.returncode} : {done.stderr[-200:]}")
         if self.kit and tools[0] > 16:
             why.append(f"{tools[0]} outils envoyes par l'agent")
-        if why and name in ("RelireDocument", "Architecture"):
-            for c in server.calls:
-                t = heard(c["request"]["messages"])
-                print("     VUE", len(t), repr(t[:150]), "...", repr(t[-350:]), [x[1] for x in c["answer"].get("tools", [])][:1], flush=True)
         if verbose:
             for c, r in zip(server.calls, rows):
                 print("  ", r, "|", heard(c["request"]["messages"])[-500:].replace("\n", " / "), "=>", [(t[0], str(t[1])[:120]) for t in c["answer"].get("tools", [])] or c["answer"].get("text", "")[:100])

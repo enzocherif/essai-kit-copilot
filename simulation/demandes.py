@@ -407,13 +407,16 @@ class RelireDocument(Answer):
     def play(self):
         total, found, step = self.text.count("\n") + 1, set(), 160
         section = None
-        for begin in range(1, total + 1, step):
+        begin = 1
+        while begin <= total:
             seen = yield self.out(110), "", [self.view("metier/SPECIFICATION.md", [begin, min(total, begin + step - 1)])]
             for line in seen.split("\n"):
                 title = re.search(r"## Section (\d+)", line)
                 section = title[1] if title else section
                 if re.search(r"\[A COMPLETER\]|section \?\?|de de la", line):
                     found.add(section)
+            cut = re.search(r"Output truncated\. Use view_range=\[(\d+)", seen)  # Copilot coupe a 20 Ko et dit ou reprendre
+            begin = int(cut[1]) if cut and int(cut[1]) > begin else begin + step
         yield self.out(900), " ".join(sorted(found, key=int)), []
 
     def good(self):
@@ -459,6 +462,9 @@ class Architecture(Answer):
         got = []
         for name in self.chosen:
             seen = yield self.out(170), "", [self.view(name)]
+            if "too large to read at once" in seen:
+                seen = yield self.out(170), "", [self.view(name, [1, 300])]
+                seen += yield self.out(170), "", [self.view(name, [301, 900])]
             lines = [x.strip() for x in (self.folder / name).read_text(encoding="utf-8-sig").split("\n") if len(x.strip()) > 20]
             got += [name] if lines[-1] in seen and lines[0] in seen else []
         self.missing = sorted(set(self.chosen) - set(got))
