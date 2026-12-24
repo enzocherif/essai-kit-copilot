@@ -41,12 +41,12 @@ Chaque demande est posée avec Copilot normal, puis avec la boîte à outils, su
 | R9 | Agents DotNet, Web et Azure sur de vraies tâches | aussi bien qu'Eco, ou mieux | ⬜ |
 | R10 | Un serveur MCP de l'entreprise | même réponse que sans filtre | ⬜ à faire au travail |
 
-**Pour les lancer** (Windows, VS Code, Copilot) :
+**Pour les lancer**, dans le dossier `essais` (Windows, VS Code, Copilot) :
 
 1. `ESSAYER.cmd` crée les projets jetables et pose les premières demandes. Approuver les dossiers dans VS Code.
 2. `ESSAYER-MCP.cmd` lance R4. Pour R3 : `python essai_mcp.py --dates`. Ajouter `--comparer` pour faire aussi l'essai sans la boîte à outils.
 3. `python essai_suite.py learn-normal learn python eco` lance R5, R6 et R2.
-4. Ajouter une ligne par essai dans `mesures/essais.csv`, **y compris les échecs**, puis `python mesures/statistiques.py`.
+4. Ajouter une ligne par essai dans `mesures/essais.csv`, **y compris les échecs**, puis lancer `python mesures/statistiques.py`.
 
 **Règles pour ne pas se tromper**
 

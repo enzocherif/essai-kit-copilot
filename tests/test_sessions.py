@@ -32,7 +32,7 @@ def test_waiting_for_a_subagent(tmp_path, monkeypatch):
     import importlib.util, json, os, pathlib, sys, time
     monkeypatch.setattr(sys, "argv", ["x", "--refaire"])
     root = pathlib.Path(__file__).parent.parent
-    text = (root / "essai_vscode.py").read_text(encoding="utf-8")
+    text = (root / "essais/essai_vscode.py").read_text(encoding="utf-8")
     code = text[text.index("def wait_for_copilot"):text.index("def new_project")]
     log = tmp_path / "s/events.jsonl"; log.parent.mkdir()
     now = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())

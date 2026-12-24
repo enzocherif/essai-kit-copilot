@@ -58,7 +58,7 @@ La suite est dans la [notice](kit/LISEZMOI.md). Au travail, commencer par [AU-TR
 ## Comment ça marche
 
 ```mermaid
-flowchart LR
+flowchart TB
     V([Votre demande]) --> E["<b>Eco</b><br>14 outils au lieu de 95"]
     E --> C[Code et terminal]
     E -->|question précise| S["<b>Sous-agent MCP</b><br>contexte à part"]
@@ -85,11 +85,11 @@ De vraies conversations dans VS Code, avec les crédits enregistrés par Copilot
 <!-- chiffres -->
 | Demande | Copilot normal | Boîte à outils | Écart moyen | Pire cas |
 |---|---|---|---|---|
-| Corriger une erreur simple | 0,75 (2 essais) | 0,42 (2 essais) | **-44 %** | -40 % |
-| Ajouter une fonction complexe | 1,06 (2 essais) | 0,47 (2 essais) | **-56 %** | -54 % |
-| MCP : compter des tickets | 0,47 (2 essais) | 0,15 (3 essais) | **-68 %** | -58 % |
-| MCP : chercher un mot | 0,41 (1 essai) | 0,21 (2 essais) | **-49 %** | -25 % |
-| MCP : vrai serveur Microsoft | 0,53 (1 essai) | 0,29 (1 essai) | **-45 %** | -45 % |
+| Corriger une erreur simple | 0,75 (2 essais) | 0,42 (2 essais) | **-44 %** | -40 % |
+| Ajouter une fonction complexe | 1,06 (2 essais) | 0,47 (2 essais) | **-56 %** | -54 % |
+| MCP : compter des tickets | 0,47 (2 essais) | 0,15 (3 essais) | **-68 %** | -58 % |
+| MCP : chercher un mot | 0,41 (1 essai) | 0,21 (2 essais) | **-49 %** | -25 % |
+| MCP : vrai serveur Microsoft | 0,53 (1 essai) | 0,29 (1 essai) | **-45 %** | -45 % |
 <!-- fin -->
 
 « Pire cas » compare l'essai le plus cher avec la boîte à outils au moins cher sans.
@@ -108,7 +108,7 @@ Tous les essais, échecs compris : [statistiques](mesures/STATISTIQUES.md).
 
 - **Tests automatiques** à chaque envoi, sous Windows, avec Python 3.9 et 3.13.
 - **Installation à blanc** sur deux projets, dans le vrai PowerShell.
-- **Essais réels** dans VS Code : un script contrôle la réponse, pas seulement le prix.
+- **Essais réels** dans VS Code (dossier `essais`) : un script contrôle la réponse, pas seulement le prix.
 
 ```
 python -m pip install pytest

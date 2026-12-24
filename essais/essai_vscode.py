@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 if (HERE / "contenu.zip").exists():
     shutil.rmtree(HERE / "v6", ignore_errors=True)  # dossier cree par ce script
     zipfile.ZipFile(HERE / "contenu.zip").extractall(HERE / "v6")
-KIT = HERE / "v6/kit" if (HERE / "v6/kit").exists() else HERE / "kit"
+KIT = next(p for p in (HERE / "v6/kit", HERE / "kit", HERE.parent / "kit") if p.exists())
 SESSIONS = Path.home() / ".copilot/session-state"
 PY = "python" if shutil.which("python") else "py -3"
 FILES = {

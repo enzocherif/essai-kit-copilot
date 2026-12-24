@@ -129,8 +129,8 @@ def chart_share(theme):
 def table(stats):
     out = ["| Demande | Copilot normal | Boîte à outils | Écart moyen | Pire cas |", "|---|---|---|---|---|"]
     for demand, s in stats.items():
-        cell = lambda v: f"{number(mean(v))} ({len(v)} essai{'s' if len(v) > 1 else ''})"
-        out.append(f"| {NAMES[demand]} | {cell(s['normal'])} | {cell(s['tool'])} | **-{round(100 * s['gain'])} %** | -{round(100 * s['worst'])} % |")
+        cell = lambda v: f"{number(mean(v))} ({len(v)}\u00a0essai{'s' if len(v) > 1 else ''})"
+        out.append(f"| {NAMES[demand]} | {cell(s['normal'])} | {cell(s['tool'])} | **-{round(100 * s['gain'])}\u00a0%** | -{round(100 * s['worst'])}\u00a0% |")
     return "\n".join(out)
 
 

@@ -8,11 +8,11 @@ Page écrite par `statistiques.py` à partir de `essais.csv`. Ne pas la modifier
 
 | Demande | Copilot normal | Boîte à outils | Écart moyen | Pire cas |
 |---|---|---|---|---|
-| Corriger une erreur simple | 0,75 (2 essais) | 0,42 (2 essais) | **-44 %** | -40 % |
-| Ajouter une fonction complexe | 1,06 (2 essais) | 0,47 (2 essais) | **-56 %** | -54 % |
-| MCP : compter des tickets | 0,47 (2 essais) | 0,15 (3 essais) | **-68 %** | -58 % |
-| MCP : chercher un mot | 0,41 (1 essai) | 0,21 (2 essais) | **-49 %** | -25 % |
-| MCP : vrai serveur Microsoft | 0,53 (1 essai) | 0,29 (1 essai) | **-45 %** | -45 % |
+| Corriger une erreur simple | 0,75 (2 essais) | 0,42 (2 essais) | **-44 %** | -40 % |
+| Ajouter une fonction complexe | 1,06 (2 essais) | 0,47 (2 essais) | **-56 %** | -54 % |
+| MCP : compter des tickets | 0,47 (2 essais) | 0,15 (3 essais) | **-68 %** | -58 % |
+| MCP : chercher un mot | 0,41 (1 essai) | 0,21 (2 essais) | **-49 %** | -25 % |
+| MCP : vrai serveur Microsoft | 0,53 (1 essai) | 0,29 (1 essai) | **-45 %** | -45 % |
 
 - **Écart moyen** : moyenne avec la boîte à outils, comparée à la moyenne sans.
 - **Pire cas** : l'essai le plus cher avec la boîte à outils, comparé au moins cher sans. Même là, elle coûte moins dans les 5 demandes.
