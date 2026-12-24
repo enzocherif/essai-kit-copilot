@@ -149,7 +149,7 @@ def test_old_version_cleaned(P):
     m.write_text(json.dumps(d));inst(p,h);assert not (p/".github/agents/old.agent.md").exists() and (p/".github/instructions/azure.instructions.md").exists()
 @pytest.mark.parametrize("name",["conf/site.json","conf/deploy.yaml","conf/lisezmoi.md"])
 def test_files_that_are_not_code_but_have_a_test(tmp_path,name):
-    x=R(tmp_path);x.cfg(test_command="",tests=[{"paths":["conf"],"command":"echo PANNE-CONF; exit 1"}]);x.w(name,"a: 1\n");git(x.r,"add","-A");git(x.r,"commit","-qm","c");x.ev("start");x.w(name,"a: 2\n");assert "PANNE-CONF" in x.stop()
+    x=R(tmp_path);x.cfg(test_command="",tests=[{"paths":["conf"],"command":f"\"{sys.executable}\" -c \"print('PANNE-CONF');raise SystemExit(1)\""}]);x.w(name,"a: 1\n");git(x.r,"add","-A");git(x.r,"commit","-qm","c");x.ev("start");x.w(name,"a: 2\n");assert "PANNE-CONF" in x.stop()
 def test_document_without_a_test(tmp_path): x=R(tmp_path);x.cfg(test_command="exit 1");x.ev("start");x.w("notes.md","a\n");assert x.stop()==""
 @linux
 def test_failing_test_that_writes_is_reported_once(tmp_path):

@@ -15,25 +15,25 @@ Relecture automatique des pull requests **éteinte**.
 
 | Métier | Aujourd'hui | Boîte à outils | Écart | Et modèle fort 2 fois moins | Écart | Demandes payées par 12 800 crédits |
 |---|---|---|---|---|---|---|
-| **Développeur C# / .NET** : logiciel de supervision | 2 200 | 1 600 | **-27 %** | 930 | -58 % | 1 500 → 3 500 |
-| **Développeur Python** : outils internes, Flask | 1 600 | 1 100 | **-30 %** | 660 | -58 % | 2 100 → 4 900 |
-| **Développeur web** : écrans et tableaux de bord | 1 200 | 810 | **-30 %** | 510 | -56 % | 2 300 → 5 300 |
-| **Développeur embarqué** : C, sur calculateur | 1 300 | 920 | **-31 %** | 520 | -61 % | 1 400 → 3 600 |
-| **Architecte logiciel** : choix techniques, relecture | 3 900 | 3 000 | **-22 %** | 1 600 | -58 % | 420 → 990 |
-| **Ingénieur DevOps** : déploiements, scripts | 1 100 | 690 | **-35 %** | 420 | -61 % | 2 500 → 6 400 |
-| **Ingénieur CI** : chaînes de construction | 840 | 510 | **-40 %** | 310 | -63 % | 3 200 → 8 700 |
-| **Ingénieur cloud Azure** : Bicep, réseaux, droits | 1 000 | 630 | **-38 %** | 370 | -64 % | 2 100 → 5 800 |
-| **Ingénieur configuration** : paramètres et versions par site | 630 | 390 | **-38 %** | 250 | -59 % | 3 900 → 9 500 |
-| **Ingénieur test** : essais et validation | 580 | 360 | **-39 %** | 220 | -62 % | 4 200 → 11 100 |
-| **Ingénieur exigences** : traçabilité, spécifications | 490 | 310 | **-37 %** | 190 | -61 % | 3 300 → 8 500 |
-| **Relecteur de documents** : manuels et spécifications | 700 | 520 | **-26 %** | 320 | -55 % | 2 300 → 5 100 |
+| **Développeur C# / .NET** : logiciel de supervision | 2 200 | 1 600 | **-28 %** | 930 | -58 % | 1 400 → 3 500 |
+| **Développeur Python** : outils internes, Flask | 1 600 | 1 100 | **-31 %** | 660 | -58 % | 2 100 → 4 900 |
+| **Développeur web** : écrans et tableaux de bord | 1 100 | 790 | **-30 %** | 500 | -56 % | 2 400 → 5 400 |
+| **Développeur embarqué** : C, sur calculateur | 1 400 | 940 | **-31 %** | 530 | -61 % | 1 400 → 3 500 |
+| **Architecte logiciel** : choix techniques, relecture | 3 800 | 2 900 | **-24 %** | 1 600 | -59 % | 420 → 1 000 |
+| **Ingénieur DevOps** : déploiements, scripts | 1 100 | 680 | **-36 %** | 420 | -61 % | 2 500 → 6 500 |
+| **Ingénieur CI** : chaînes de construction | 850 | 510 | **-40 %** | 310 | -63 % | 3 200 → 8 700 |
+| **Ingénieur cloud Azure** : Bicep, réseaux, droits | 1 000 | 630 | **-39 %** | 370 | -64 % | 2 100 → 5 800 |
+| **Ingénieur configuration** : paramètres et versions par site | 630 | 390 | **-38 %** | 260 | -59 % | 3 800 → 9 400 |
+| **Ingénieur test** : essais et validation | 590 | 360 | **-39 %** | 220 | -62 % | 4 100 → 10 800 |
+| **Ingénieur exigences** : traçabilité, spécifications | 470 | 290 | **-38 %** | 180 | -62 % | 3 400 → 8 900 |
+| **Relecteur de documents** : manuels et spécifications | 670 | 480 | **-29 %** | 300 | -56 % | 2 400 → 5 400 |
 | **Analyste de données** : journaux d'exploitation | 640 | 390 | **-40 %** | 230 | -65 % | 3 400 → 9 500 |
-| **Support logiciel** : incidents du terrain | 420 | 210 | **-50 %** | 140 | -66 % | 7 600 → 22 700 |
-| **Chef de projet technique** : suivi, synthèses | 170 | 80 | **-49 %** | 60 | -64 % | 8 100 → 22 700 |
-| **Les quinze ensemble** | **16 700** | **11 500** | **-31 %** | **6 700** | **-60 %** | |
+| **Support logiciel** : incidents du terrain | 420 | 210 | **-50 %** | 140 | -66 % | 7 700 → 22 800 |
+| **Chef de projet technique** : suivi, synthèses | 160 | 80 | **-49 %** | 60 | -64 % | 8 200 → 22 800 |
+| **Les quinze ensemble** | **16 600** | **11 400** | **-32 %** | **6 700** | **-60 %** | |
 
 - **Si chacun a 12 800 crédits**, personne ne vide son budget avec ces habitudes. Le gain sert alors à en faire plus : voir la dernière colonne.
-- **Si les 12 800 crédits sont partagés entre les quinze**, il en faudrait 16 700 aujourd'hui, 11 500 avec la boîte à outils, et 6 700 avec le modèle fort deux fois moins souvent.
+- **Si les 12 800 crédits sont partagés entre les quinze**, il en faudrait 16 600 aujourd'hui, 11 400 avec la boîte à outils, et 6 700 avec le modèle fort deux fois moins souvent.
 
 ## Avec la relecture automatique des pull requests
 
@@ -41,16 +41,16 @@ Relecture automatique des pull requests **éteinte**.
 |---|---|---|---|
 | Développeur C# / .NET | 4 | 5 900 | 1 300 |
 | Développeur Python | 4 | 5 200 | 1 100 |
-| Développeur web | 4 | 4 900 | 940 |
-| Développeur embarqué | 2 | 3 200 | 710 |
-| Architecte logiciel | 1 | 4 700 | 1 700 |
+| Développeur web | 4 | 4 900 | 920 |
+| Développeur embarqué | 2 | 3 200 | 730 |
+| Architecte logiciel | 1 | 4 600 | 1 700 |
 | Ingénieur DevOps | 4 | 4 800 | 820 |
 | Ingénieur CI | 5 | 5 400 | 820 |
 | Ingénieur cloud Azure | 3 | 3 900 | 700 |
-| Ingénieur configuration | 3 | 3 400 | 560 |
+| Ingénieur configuration | 3 | 3 400 | 570 |
 | Ingénieur test | 3 | 3 300 | 530 |
 | Analyste de données | 1 | 1 500 | 320 |
-| **Les quinze ensemble** | | **47 900** | **10 200** |
+| **Les quinze ensemble** | | **47 800** | **10 200** |
 
 **C'est le premier réglage à vérifier** : allumée au niveau par défaut, la relecture multiplie la dépense du groupe par 2,9.
 
@@ -60,21 +60,21 @@ Boîte à outils seule, comparée à trois façons dont Copilot est réglé aujo
 
 | Métier | Peu d'outils | 95 outils | 3 serveurs MCP |
 |---|---|---|---|
-| Développeur C# / .NET | -5 % | -34 % | -35 % |
+| Développeur C# / .NET | -6 % | -34 % | -35 % |
 | Développeur Python | -9 % | -38 % | -40 % |
-| Développeur web | -6 % | -36 % | -36 % |
-| Développeur embarqué | -8 % | -37 % | -39 % |
-| Architecte logiciel | -7 % | -27 % | -29 % |
+| Développeur web | -6 % | -36 % | -37 % |
+| Développeur embarqué | -7 % | -37 % | -38 % |
+| Architecte logiciel | -7 % | -28 % | -29 % |
 | Ingénieur DevOps | -12 % | -43 % | -44 % |
 | Ingénieur CI | -15 % | -46 % | -43 % |
-| Ingénieur cloud Azure | -12 % | -43 % | -44 % |
-| Ingénieur configuration | -11 % | -44 % | -45 % |
+| Ingénieur cloud Azure | -13 % | -43 % | -44 % |
+| Ingénieur configuration | -11 % | -43 % | -45 % |
 | Ingénieur test | -12 % | -46 % | -46 % |
-| Ingénieur exigences | -12 % | -42 % | -42 % |
-| Relecteur de documents | -8 % | -32 % | -34 % |
+| Ingénieur exigences | -13 % | -42 % | -43 % |
+| Relecteur de documents | -9 % | -33 % | -35 % |
 | Analyste de données | -14 % | -48 % | -49 % |
-| Support logiciel | -30 % | -58 % | -53 % |
-| Chef de projet technique | -32 % | -58 % | -53 % |
+| Support logiciel | -30 % | -57 % | -53 % |
+| Chef de projet technique | -32 % | -58 % | -52 % |
 
 ## Ce que fait chaque métier
 

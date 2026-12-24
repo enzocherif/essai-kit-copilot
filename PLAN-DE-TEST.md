@@ -8,8 +8,8 @@
 |---|---|---|---|
 | 1. Tests automatiques | Chaque script, chaque cas limite | À chaque envoi, sous Windows, Python 3.9 et 3.13 | rien |
 | 2. Installation à blanc | Deux projets jetables installés et vérifiés dans PowerShell | À chaque envoi | rien |
-| 3. Simulation | Le vrai moteur Copilot, un faux modèle, une fausse entreprise ([détails](simulation/SIMULATION.md)) | À chaque changement des agents | rien |
-| 4. Essais réels | De vraies demandes dans VS Code et Copilot, réponse contrôlée par un script | Avant chaque version | environ 0,5 crédit par essai |
+| 3. Simulation | Le vrai moteur Copilot, un faux modèle, une fausse entreprise : **20 tests, 100 variantes chacun** | À chaque changement des agents | rien |
+| 4. Essais réels | De vraies demandes, un vrai modèle, réponse contrôlée par un script | Avant de partager à l'équipe | environ 80 crédits pour un test, 100 fois avec et sans |
 | 5. Essai au travail | Vos tâches, votre projet, deux semaines | Une fois, avant de partager à l'équipe | votre usage normal |
 
 ## Niveau 1 : tests automatiques
@@ -24,9 +24,54 @@
 | `test_sessions.py` | Lecture des conversations, attente des sous-agents |
 | `test_credits.py` | Rapport d'usage GitHub, part des relectures automatiques |
 | `test_simulation.py` | Faux modèle, faux serveurs, calcul des crédits, écart avec les vraies conversations |
+| `test_metiers.py` | 20 tests × 100 variantes : données, critères, seuils, pages à jour |
 | `test_statistiques.py` | Chiffres du README et graphiques à jour, liens valides |
 
+## Niveau 3 : cent variantes par test
+
+**Règle : un test passe à partir de 95 réussites sur 100, et s'il coûte moins que Copilot normal.**
+
+| Réussites | Ce que cela prouve (à 95 %) |
+|---|---|
+| 3 sur 3 | au moins 44 % |
+| 20 sur 20 | au moins 84 % |
+| 100 sur 100 | au moins 96 % |
+| 95 sur 100 | au moins 89 % |
+
+Dernier résultat, boîte à outils : **2 000 sur 2 000**. Le but, les variations et le critère de chaque test sont dans [les 20 fiches](simulation/FICHES.md).
+
+| Famille | Tests | Ce qu'on cherche à casser |
+|---|---|---|
+| Modifier du code et des réglages | C#, Python, web, C embarqué, déploiement, Bicep, paramètres par site, tests, manuel | un oubli dans un des fichiers, une valeur fausse, un test pas lancé |
+| Répondre sur des fichiers | écarts de configuration, gros journal, exigences, relecture de document, relecture de code, architecture | une lecture coupée, un compte faux, une liste incomplète |
+| Lire un serveur MCP | chercher un ticket, compter, wiki, cause d'échec de la CI | une liste coupée sans le dire, un ancien tableau, une cause noyée dans 4 000 lignes |
+| Les deux à la suite | réparer la CI | une cause mal transmise par le sous-agent |
+
+**Pour ne pas se tromper soi-même**
+
+- Les variantes 1 à 100 servent à mettre au point. Le résultat publié vient des variantes 101 à 200, jamais vues avant.
+- Les deux réglages reçoivent la même variante, et le faux modèle y fait les mêmes gestes et les mêmes erreurs.
+- La bonne réponse est tirée au sort avant l'essai. Le faux modèle ne répond qu'avec ce que Copilot lui a envoyé.
+
+`python simulation/essais_metiers.py Journal PageWeb --fois 100`
+
 ## Niveau 4 : essais réels
+
+### Cent vrais essais, en une commande
+
+Les mêmes 20 tests, avec un **vrai modèle** et votre compte Copilot. À faire au travail, avec Copilot CLI installé et connecté :
+
+```
+python simulation/essais_metiers.py RegleDotnet OutilPython ParametreSites RelireDocument CauseEchec --fois 100 --reel NOM_DU_MODELE --max-credits 400 --sortie vrais.json
+```
+
+- **Prix estimé** : environ 80 crédits par test avec un modèle rapide, donc 400 pour ces cinq tests, soit 3 % de 12 800. Commencer par `--fois 3 --max-credits 20`.
+- La série s'arrête à la limite, avec autant d'essais des deux côtés.
+- **Pas encore lancé avec un vrai compte.** Si aucun crédit n'est lu au premier échec, le script s'arrête.
+
+### Déjà faits, dans VS Code
+
+Un à trois essais par case : utiles pour trouver des défauts, trop peu pour un pourcentage.
 
 Chaque demande est posée avec Copilot normal, puis avec la boîte à outils, sur un projet remis à zéro.
 
@@ -52,7 +97,7 @@ Chaque demande est posée avec Copilot normal, puis avec la boîte à outils, su
 
 **Règles pour ne pas se tromper**
 
-- Au moins deux essais par case : le coût d'une même demande varie de moitié.
+- Pour annoncer un pourcentage : 100 essais. Pour chercher un défaut : 3 suffisent. Le coût d'une même demande varie de moitié.
 - Même demande, même modèle, projet remis à zéro.
 - Noter si le cache était vide (premier essai de la journée) : il peut presque tripler le prix.
 - Un changement à la fois.
@@ -82,4 +127,6 @@ Chaque demande est posée avec Copilot normal, puis avec la boîte à outils, su
 | v8 | La coupe gardait le début, pas le passage utile | choix des passages selon la question |
 | v8.2 | Une compétence inutile chargée à chaque tâche Python, vérification en plusieurs fois | deux consignes : de 0,68 à 0,47 crédit |
 | v8.3, par la simulation | Conseil « une conversation par tâche » : 12 % plus cher pour de petites demandes à la suite | conseil corrigé, alerte à 50 000 tokens au lieu de 80 000 |
+| v8.4, par les 100 variantes | Journal de CI : la recherche rendait dix fois « 0 Error(s) » et cachait la cause | le filtre montre les lignes d'erreur, et regroupe les lignes semblables |
+| v8.4, par les 100 variantes | Contrôle final jamais lancé quand seuls des YAML, JSON ou documents changent | lancé dès que le dossier modifié a un test |
 | Copilot | Modèle demandé remplacé par un autre sans avertissement | vérifier le nom affiché sous la réponse |

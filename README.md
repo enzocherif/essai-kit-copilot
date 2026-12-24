@@ -9,7 +9,7 @@ Agents courts, filtre MCP et diagnostic, pour VS Code sous Windows.</p>
 <img alt="Aucune dépendance" src="https://img.shields.io/badge/d%C3%A9pendances-aucune-257de0">
 </p>
 
-<p align="center"><a href="#installer">Installer</a> · <a href="#les-résultats">Résultats</a> · <a href="#comment-ça-marche">Comment ça marche</a> · <a href="PLAN-DE-TEST.md">Plan de test</a> · <a href="mesures/STATISTIQUES.md">Statistiques</a> · <a href="simulation/SIMULATION.md">Simulation</a></p>
+<p align="center"><a href="#installer">Installer</a> · <a href="#les-résultats">Résultats</a> · <a href="#comment-ça-marche">Comment ça marche</a> · <a href="PLAN-DE-TEST.md">Plan de test</a> · <a href="mesures/STATISTIQUES.md">Statistiques</a> · <a href="simulation/FICHES.md">100 essais</a> · <a href="simulation/METIERS.md">15 métiers</a></p>
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="mesures/images/comparaison-sombre.svg">
@@ -100,31 +100,47 @@ De vraies conversations dans VS Code, avec les crédits enregistrés par Copilot
 </picture>
 
 > [!IMPORTANT]
-> **À lire avec prudence** : un à trois essais par case, un petit projet, des modèles rapides, et pas encore d'essai avec Haiku. Vos chiffres seront différents. Mesurez-les : [plan de test](PLAN-DE-TEST.md).
+> **À lire avec prudence** : ces essais avec un vrai modèle coûtent des crédits, il n'y en a qu'un à trois par case. C'est trop peu pour un pourcentage sûr. Pour en faire cent au travail, une commande suffit : [plan de test](PLAN-DE-TEST.md#niveau-4--essais-réels).
 
 Tous les essais, échecs compris : [statistiques](mesures/STATISTIQUES.md).
 
-## Un mois en entreprise, simulé
+## Cent essais par test
 
-Le **vrai moteur de Copilot** travaille dans une fausse entreprise, avec un faux modèle : aucun crédit dépensé. Une vraie application .NET, des serveurs MCP de tickets, de wiki et de pipelines, sept personnes, 12 800 crédits. Écart moyen avec nos vraies conversations : 15 %.
+Trois réussites sur trois ne prouvent presque rien. Nous avons donc écrit **20 tests**, lancés sur **100 variantes différentes** chacun, avec et sans la boîte à outils : 4 000 conversations dans le **vrai moteur de Copilot**, avec un faux modèle. Aucun crédit dépensé.
+
+| | Copilot normal | Boîte à outils |
+|---|---|---|
+| Demandes réussies | 1 917 sur 2 000 | **2 000 sur 2 000** |
+| Erreurs non vues par le modèle, corrigées avant la fin | 0 sur 82 | **79 sur 79** |
+
+Ces chiffres jugent **l'outillage**, pas l'intelligence du modèle : le faux modèle se trompe exprès, à un rythme que nous avons choisi. Chaque test a sa fiche, avec son but, ce qui varie et son critère : [les 20 fiches](simulation/FICHES.md).
+
+## Quinze métiers, 12 800 crédits chacun
+
+Développeurs, DevOps, CI, cloud, configuration, test, exigences, documents, support : un mois simulé pour chacun.
 
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/equipe-sombre.svg">
-<img alt="Crédits d'une équipe de sept personnes en un mois : la relecture automatique des pull requests domine tout" src="mesures/images/equipe-clair.svg" width="100%">
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/metiers-sombre.svg">
+<img alt="Crédits par mois pour quinze métiers, aujourd'hui, avec la boîte à outils, et avec le modèle fort deux fois moins souvent" src="mesures/images/metiers-clair.svg" width="100%">
 </picture>
 
-- **La relecture automatique des pull requests passe avant tout.** Allumée au niveau par défaut, elle prend environ 80 % du budget. À vérifier en premier : [comment faire](kit/AU-TRAVAIL.md).
-- **Éteinte, la boîte à outils fait passer l'équipe d'environ 5 100 à 3 400 crédits.**
-- **Un serveur MCP coûte même quand on ne s'en sert pas** : trois serveurs branchés doublent presque le prix d'une demande de code. L'agent Eco n'envoie pas leur catalogue.
-- **Plus la tâche est longue, plus le gain est petit** : environ 16 à 20 % sur les très longues.
+| Les quinze ensemble, en un mois | Crédits | Écart |
+|---|---|---|
+| Aujourd'hui | 16 600 | |
+| Boîte à outils | 11 400 | **-32 %** |
+| Et modèle fort deux fois moins souvent | 6 700 | **-60 %** |
 
-L'équipe et ses habitudes sont supposées. Avec les vôtres : `python simulation/equipe.py --personnes 12 --demandes 8 --fort 0.5 --pr 4`. Détails et limites : [simulation](simulation/SIMULATION.md).
+- **Le gain dépend du poste** : 10 % quand VS Code charge peu d'outils, 38 % quand il en charge 95.
+- **La relecture automatique des pull requests passe avant tout.** Allumée au niveau par défaut, elle fait monter le groupe à 47 800 crédits. À vérifier en premier : [comment faire](kit/AU-TRAVAIL.md).
+- **Un serveur MCP coûte même quand on ne s'en sert pas.** L'agent Eco n'envoie pas son catalogue.
+
+Les habitudes de chaque métier sont **supposées**. Tableau complet et limites : [métiers](simulation/METIERS.md). Une équipe qui partage un seul budget : [simulation d'équipe](simulation/SIMULATION.md).
 
 ## Les tests
 
 - **Tests automatiques** à chaque envoi, sous Windows, avec Python 3.9 et 3.13.
 - **Installation à blanc** sur deux projets, dans le vrai PowerShell.
-- **Vrai moteur Copilot, faux modèle** : onze demandes dans une fausse entreprise. Le test échoue si une mise à jour de Copilot ou de la boîte à outils change les coûts de plus de 15 %.
+- **Vrai moteur Copilot, faux modèle** : 20 tests, 100 variantes chacun. Un autre test échoue si une mise à jour de Copilot ou de la boîte à outils change les coûts de plus de 15 %.
 - **Essais réels** dans VS Code (dossier `essais`) : un script contrôle la réponse, pas seulement le prix.
 
 ```

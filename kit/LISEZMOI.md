@@ -59,7 +59,7 @@ Catalogues sérieux où piocher, un élément à la fois : `dotnet/skills` (équ
 |---|---|
 | Agent **Eco** | Liste d'outils courte : 14 au lieu de 95. Crédits divisés par presque deux dans nos essais (`RESULTATS.md`) |
 | Consignes et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
-| Contrôle final (`.github/eco`) | Lance les tests des parties modifiées, une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. Aucun token s'ils passent |
+| Contrôle final (`.github/eco`) | Lance les tests des parties modifiées, une fois, quand l'agent dit avoir fini. Vaut aussi pour les YAML, les JSON et les documents d'un dossier qui a un test. S'ils échouent, l'agent corrige. Aucun token s'ils passent |
 | Alerte de conversation longue | Une fois, à 50 000 tokens |
 
 **Vous utilisez des serveurs MCP ? Lire `MCP.md`** (les dépôts comparés sont dans `DEPOTS.md`). À faire aussi : dans **Configure Tools**, décocher ce qui ne sert pas (navigateur, notebooks, GitHub, automatisations). Cela aide tous les agents.

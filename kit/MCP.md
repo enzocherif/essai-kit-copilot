@@ -16,7 +16,7 @@ VS Code peut charger le catalogue à la demande (« tool search »). Cela aide s
 |---|---|
 | Une commande existe (`gh`, `az`, `git`) | La commande, en choisissant les champs (`--json`, `--query`). Rien au catalogue |
 | Le serveur sert de temps en temps | Un **sous-agent** qui a seul accès au serveur. L'agent principal ne voit que sa réponse, en 15 lignes au plus |
-| Le serveur est bavard | Le **filtre** : 2 à 5 outils visibles, réponses allégées puis coupées à 4 000 caractères. Le reste est gardé en mémoire et le modèle peut y chercher (`search_saved_answer`). Quand la demande contient des mots cherchés, il garde les passages qui en parlent, pas le début du texte |
+| Le serveur est bavard | Le **filtre** : 2 à 5 outils visibles, réponses allégées puis coupées à 4 000 caractères. Le reste est gardé en mémoire et le modèle peut y chercher (`search_saved_answer`). Quand la demande contient des mots cherchés, il garde les passages qui en parlent, pas le début du texte. Dans un journal de CI, il montre d'abord les lignes d'erreur |
 | Le serveur ne sert jamais | Le désactiver dans **Configure Tools** |
 
 ## Le faire (dans un projet où le kit est installé)

@@ -4,31 +4,33 @@ Page écrite par `metiers.py --ecrire`. Ne pas la modifier à la main.
 
 **Pourquoi cent ?** Trois réussites sur trois ne prouvent presque rien : le vrai taux peut n'être que de 44 %. Cent sur cent prouvent au moins 96 %.
 
-Ce sont cent essais **différents** : la graine 1 à 100 change les fichiers, les données, l'ordre des gestes et les erreurs du modèle. Les deux réglages reçoivent les mêmes cent variantes.
+Ce sont cent essais **différents** : la graine change les fichiers, les données, l'ordre des gestes et les erreurs du modèle. Les deux réglages reçoivent les mêmes cent variantes.
+
+**Pas de triche** : les variantes 1 à 100 ont servi à mettre au point. Les chiffres ci-dessous viennent des variantes 101 à 200, jamais vues avant.
 
 | N° | Test | Copilot normal | Boîte à outils | Taux prouvé | Crédits, normal | Crédits, boîte | Écart |
 |---|---|---|---|---|---|---|---|
-| T01 | Regle metier en C# | 88 / 100 | **100 / 100** | 96 % | 0,46 à 0,79 | 0,40 | -13 % à -50 % |
-| T02 | Corriger un outil Python | 97 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,38 | -15 % à -52 % |
-| T03 | Modifier une page web | 88 / 100 | **100 / 100** | 96 % | 0,47 à 0,80 | 0,40 | -13 % à -50 % |
-| T04 | Corriger du C embarque | 93 / 100 | **100 / 100** | 96 % | 0,45 à 0,78 | 0,38 | -15 % à -51 % |
-| T05 | Changer un deploiement | 92 / 100 | **100 / 100** | 96 % | 0,46 à 0,80 | 0,39 | -15 % à -51 % |
-| T06 | Changer l'infrastructure Azure | 92 / 100 | **100 / 100** | 96 % | 0,44 à 0,78 | 0,38 | -15 % à -51 % |
-| T07 | Changer un parametre sur plusieurs sites | 90 / 100 | **100 / 100** | 96 % | 0,49 à 0,83 | 0,42 | -14 % à -50 % |
-| T08 | Ecrire des tests depuis une specification | 91 / 100 | **100 / 100** | 96 % | 0,40 à 0,69 | 0,35 | -13 % à -49 % |
-| T09 | Mettre a jour un document | 96 / 100 | **100 / 100** | 96 % | 0,38 à 0,70 | 0,32 | -16 % à -54 % |
+| T01 | Regle metier en C# | 93 / 100 | **100 / 100** | 96 % | 0,46 à 0,79 | 0,39 | -14 % à -50 % |
+| T02 | Corriger un outil Python | 92 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,38 | -15 % à -51 % |
+| T03 | Modifier une page web | 87 / 100 | **100 / 100** | 96 % | 0,46 à 0,79 | 0,39 | -13 % à -50 % |
+| T04 | Corriger du C embarque | 93 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,39 | -14 % à -51 % |
+| T05 | Changer un deploiement | 91 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,39 | -14 % à -51 % |
+| T06 | Changer l'infrastructure Azure | 95 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,38 | -15 % à -52 % |
+| T07 | Changer un parametre sur plusieurs sites | 93 / 100 | **100 / 100** | 96 % | 0,49 à 0,84 | 0,42 | -14 % à -50 % |
+| T08 | Ecrire des tests depuis une specification | 91 / 100 | **100 / 100** | 96 % | 0,41 à 0,70 | 0,35 | -13 % à -49 % |
+| T09 | Mettre a jour un document | 94 / 100 | **100 / 100** | 96 % | 0,38 à 0,69 | 0,32 | -16 % à -54 % |
 | T10 | Comparer deux configurations | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,23 | -20 % à -59 % |
-| T11 | Compter dans un gros journal | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,55 | 0,23 | -20 % à -59 % |
-| T12 | Tracabilite des exigences | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,23 | -20 % à -58 % |
-| T13 | Relire un document | 100 / 100 | **100 / 100** | 96 % | 0,59 à 0,89 | 0,52 | -11 % à -41 % |
-| T14 | Relire un changement | 100 / 100 | **100 / 100** | 96 % | 0,32 à 0,59 | 0,26 | -18 % à -56 % |
-| T15 | Question d'architecture | 100 / 100 | **100 / 100** | 96 % | 0,65 à 1,01 | 0,57 | -12 % à -44 % |
-| T16 | Trouver un ticket par un mot | 100 / 100 | **99 / 100** | 95 % | 0,46 à 0,73 | 0,26 | -42 % à -64 % |
-| T17 | Compter des tickets | 97 / 100 | **100 / 100** | 96 % | 0,40 à 0,65 | 0,24 | -41 % à -64 % |
+| T11 | Compter dans un gros journal | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,23 | -20 % à -59 % |
+| T12 | Tracabilite des exigences | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,23 | -19 % à -58 % |
+| T13 | Relire un document | 100 / 100 | **100 / 100** | 96 % | 0,56 à 0,86 | 0,50 | -11 % à -42 % |
+| T14 | Relire un changement | 100 / 100 | **100 / 100** | 96 % | 0,32 à 0,59 | 0,26 | -18 % à -55 % |
+| T15 | Question d'architecture | 100 / 100 | **100 / 100** | 96 % | 0,65 à 1,02 | 0,57 | -12 % à -44 % |
+| T16 | Trouver un ticket par un mot | 100 / 100 | **100 / 100** | 96 % | 0,45 à 0,73 | 0,26 | -42 % à -64 % |
+| T17 | Compter des tickets | 99 / 100 | **100 / 100** | 96 % | 0,41 à 0,66 | 0,24 | -41 % à -64 % |
 | T18 | Lire une valeur dans un wiki | 100 / 100 | **100 / 100** | 96 % | 0,42 à 0,70 | 0,26 | -39 % à -63 % |
 | T19 | Trouver pourquoi la CI a echoue | 100 / 100 | **100 / 100** | 96 % | 0,37 à 0,65 | 0,24 | -35 % à -63 % |
-| T20 | Reparer la CI | 91 / 100 | **100 / 100** | 96 % | 0,51 à 0,85 | 0,38 | -27 % à -56 % |
-| | **Total** | **1915 / 2000** | **1999 / 2000** | **99,7 %** | | | |
+| T20 | Reparer la CI | 89 / 100 | **100 / 100** | 96 % | 0,52 à 0,85 | 0,38 | -27 % à -56 % |
+| | **Total** | **1917 / 2000** | **2000 / 2000** | **99,8 %** | | | |
 
 - **Taux prouvé** : limite basse à 95 % (méthode de Wilson), pour la boîte à outils.
 - **Crédits** : moyenne des cent essais, modèle rapide. Normal : de « peu d'outils chargés » à « 95 outils ».
@@ -41,7 +43,7 @@ Le faux modèle se trompe dans 30 % des modifications, et oublie de lancer les t
 | Erreurs que le modèle n'a pas vues | Corrigées avant la fin |
 |---|---|
 | Copilot normal | 0 sur 82 |
-| Boîte à outils, contrôle final | **86 sur 86** |
+| Boîte à outils, contrôle final | **79 sur 79** |
 
 C'est ce qui explique l'écart de réussite sur les modifications de code. Il faut un test dans le projet : sans test, une erreur passe des deux côtés.
 

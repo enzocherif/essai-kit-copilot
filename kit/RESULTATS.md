@@ -312,3 +312,11 @@ Le vrai moteur de Copilot (CLI 1.0.129, Windows), un faux modèle, une vraie app
 - Cinq petites demandes dans une conversation : 1,76 crédit. Dans cinq conversations : 1,97. Le conseil « une conversation par tâche » a été corrigé.
 
 Tout est dans le dossier `simulation` du dépôt.
+
+## v8.5 : quinze métiers, cent variantes par test (23 décembre 2026)
+
+Vingt tests, cent variantes chacun, avec et sans la boîte à outils, dans le vrai moteur de Copilot avec un faux modèle. Aucun crédit.
+
+- Demandes réussies : 2 000 sur 2 000 avec la boîte à outils, 1 917 sans. L'écart vient surtout du contrôle final, et du rythme d'erreurs choisi pour le faux modèle.
+- Quinze métiers ensemble : 16 600 crédits par mois aujourd'hui, 11 400 avec la boîte à outils. De 10 % à 38 % de moins, selon le nombre d'outils que VS Code charge.
+- Deux défauts trouvés et corrigés : la cause d'un échec de CI cachée par des centaines de « 0 Error(s) », et le contrôle final qui ignorait les YAML, les JSON et les documents.
