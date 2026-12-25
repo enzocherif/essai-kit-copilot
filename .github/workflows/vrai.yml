@@ -1,7 +1,7 @@
 name: Etude, vrai modele
 on:
   push:
-    branches: [etude-vrai]
+    branches: ["etude-vrai*"]
 permissions:
   contents: read
 concurrency:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON('[{"modele":"qwen4","bras":"terminal","debut":1,"fois":1},{"modele":"qwen4","bras":"normal","debut":1,"fois":1},{"modele":"gptoss","bras":"terminal","debut":1,"fois":1}]') }}
+        include: ${{ fromJSON('[{"modele":"qwen4","bras":"terminal","debut":1,"fois":1,"minutes":7},{"modele":"gptoss","bras":"terminal","debut":1,"fois":1,"minutes":9}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

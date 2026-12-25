@@ -7,6 +7,7 @@
   python .github/eco/mcp_econome.py filtre --outils a,b --max 4000 --url https://... --entete "Authorization: Bearer ${env:JETON}"
         a mettre dans mcp.json a la place du serveur : ne montre que ces outils, allege les reponses, et ajoute un outil pour
         fouiller une reponse coupee
+  python .github/eco/mcp_econome.py brancher X --outils a,b     apprend aux agents a appeler le serveur X depuis le terminal
   python .github/eco/mcp_econome.py appel X                     ses outils, une ligne chacun (--outils a,b pour choisir)
   python .github/eco/mcp_econome.py appel X OUTIL cle=valeur    une question au serveur X, depuis le terminal : rien au catalogue
   python .github/eco/mcp_econome.py fouiller r3 MOTS            la suite d'une reponse coupee par « appel »
@@ -14,7 +15,9 @@
 Mesurer lance vos serveurs locaux comme VS Code le fait, demande leur liste d'outils, puis les arrete. Aucun outil n'est appele.
 """
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import queue
 import os
@@ -654,7 +657,7 @@ def list_http(server, folder, limit):
 
 
 def measure(args):
-    path = Path(args.config)
+    path = config_of(args)
     if not path.exists():
         print(f"{path} est absent. Donner le fichier avec --config (celui de l'utilisateur s'ouvre avec « MCP: Open User Configuration »).")
         return 1
@@ -762,8 +765,15 @@ def connection(server, folder, receive):
     return Local(command, receive)
 
 
+PRIVATE = ".github/eco/serveurs.json"  # same format as .vscode/mcp.json, but VS Code does not read it: nothing in any catalogue
+
+
+def config_of(args):
+    return Path(args.config or (PRIVATE if Path(PRIVATE).exists() else ".vscode/mcp.json"))
+
+
 def call(args):
-    folder, path = Path.cwd(), Path(args.config)
+    folder, path = Path.cwd(), config_of(args)
     servers = (read_jsonc(path).get("servers") or {}) if path.exists() else {}
     if args.serveur not in servers:
         print(f"Serveur {args.serveur} absent de {path}. Serveurs : {', '.join(servers) or 'aucun'}.")
@@ -814,6 +824,42 @@ def call(args):
     return 1
 
 
+SERVERS = f"""<!-- serveurs -->
+# Servers
+
+Not in your tool list: call them from the terminal with `{ME} appel SERVER TOOL key=value` (a list: `key=a,b`; quotes around a value with spaces). Use the server's own filters and fields first. A long answer is shortened and kept: search inside it as it tells you, do not ask again. "[MAYBE INCOMPLETE" means one page: get the rest before you count or answer "not found".
+"""
+
+
+def connect_servers(args):
+    """Write the few lines that agents need, once, in the project's instructions."""
+    file = Path(args.fichier)
+    text = file.read_text(encoding="utf-8-sig") if file.exists() else ""
+    found = re.search(r"\n*<!-- serveurs -->\n(.*?)<!-- fin serveurs -->\n?", text, re.S)
+    known = dict(re.findall(r"^## (.+)\n\n((?:- .*\n)+)", found[1], re.M)) if found else {}
+    if args.enlever:
+        if known.pop(args.serveur, None) is None:
+            print(f"{args.serveur} n'est pas branche.")
+            return 1
+    else:
+        args.outil, args.valeurs = None, []
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = call(args)
+        lines = out.getvalue().strip().split("\n")
+        if code or not lines[0]:
+            print("\n".join(lines))
+            return 1
+        known[args.serveur] = "".join(f"- {x}\n" for x in lines)
+    body = SERVERS + "".join(f"\n## {name}\n\n{lines}" for name, lines in known.items()) + "<!-- fin serveurs -->\n" if known else ""
+    text = text[:found.start()] + "\n" + text[found.end():] if found else text
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text((text.rstrip("\n") + "\n\n" + body).lstrip("\n") if body else text, encoding="utf-8")
+    print(f"{file} : {', '.join(known) or 'aucun serveur'}. Environ {tokens(body)} tokens.")
+    if known and not Path(PRIVATE).exists():
+        print(f"Pour que Copilot normal ne charge plus ces serveurs non plus, les deplacer de .vscode/mcp.json vers {PRIVATE}.")
+    return 0
+
+
 def look(args):
     print(OnDisk(max(args.max, 0), Path.cwd()).search({"ref": args.ref, "query": " ".join(args.mots), "sort": args.tri, "offset": args.debut, "limit": args.nombre}))
     return 0
@@ -859,7 +905,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="action", required=True)
     m = sub.add_parser("mesurer")
-    m.add_argument("--config", default=".vscode/mcp.json")
+    m.add_argument("--config")
     m.add_argument("--serveur")
     m.add_argument("--delai", type=int, default=60)
     a = sub.add_parser("agent")
@@ -876,9 +922,17 @@ def main(argv=None):
     c.add_argument("outil", nargs="?")
     c.add_argument("valeurs", nargs="*")
     c.add_argument("--outils")
-    c.add_argument("--config", default=".vscode/mcp.json")
+    c.add_argument("--config")
     c.add_argument("--max", type=int, default=4000)
     c.add_argument("--delai", type=int, default=60)
+    b = sub.add_parser("brancher")
+    b.add_argument("serveur")
+    b.add_argument("--outils")
+    b.add_argument("--enlever", action="store_true")
+    b.add_argument("--fichier", default=".github/copilot-instructions.md")
+    b.add_argument("--config")
+    b.add_argument("--max", type=int, default=4000)
+    b.add_argument("--delai", type=int, default=60)
     l = sub.add_parser("fouiller")
     l.add_argument("ref")
     l.add_argument("mots", nargs="*")
@@ -889,6 +943,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.action == "appel":
         return call(args)
+    if args.action == "brancher":
+        return connect_servers(args)
     if args.action == "fouiller":
         return look(args)
     if args.action == "mesurer":
