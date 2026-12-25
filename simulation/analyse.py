@@ -3,7 +3,7 @@
   python simulation/analyse.py              les tableaux
   python simulation/analyse.py --ecrire     ecrit les images et remplit les chiffres de ETUDE.md
 """
-import json, math, random, re, sys
+import json, math, random, re, statistics, sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -15,7 +15,7 @@ from statistiques import THEMES, bar, number, svg, text
 
 PRICES = {"rapide": (12.5, 1, 50), "fort": (250, 10, 1000), "opus": (500, 20, 2000)}  # nouveau, relu du cache, ecrit : credits par million
 ARMS = {"normal": "Copilot chargé", "peu": "Copilot léger", "court": "Liste d'outils courte", "filtre": "… avec filtre MCP", "sous": "… avec sous-agent, sans filtre", "boite": "Boîte à outils v8.6",
-        "direct": "Candidat A : outils MCP filtrés", "terminal": "Candidat B : MCP au terminal"}
+        "direct": "Outils MCP filtrés, sans sous-agent", "terminal": "MCP au terminal (v9)"}
 MCP = [n for n, c in TASKS.items() if c.server]
 CODE = [n for n in TASKS if n not in MCP]
 
@@ -294,3 +294,151 @@ def chart_length(cases, theme):
         points = [(X(s), Y(gain(pairs(cases, base, "terminal", size=s)))) for s in sizes]
         body += [curve(points, color), *[f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{color}"/>' for x, y in points], text(points[-1][0] + 12, points[-1][1] + 4, label, theme, 13)]
     return svg(800, y0 + 58, theme, "Économie selon la longueur de la demande", body)
+
+
+def chart_bills(theme):
+    """L'equation contre la vraie facture, une conversation par point."""
+    bills = json.loads((HERE / "etude-factures.json").read_text(encoding="utf-8"))
+    x0, y0, side, most = 80, 372, 290, 1.2
+    X, Y = lambda v: x0 + v / most * side, lambda v: y0 - v / most * side
+    body = [text(24, 34, "L'équation, comparée à la vraie facture", theme, 18, weight=600), text(24, 56, "Un point : une vraie conversation. Sur la ligne : calcul parfait.", theme, 13, True)]
+    for v in (0, 0.4, 0.8, 1.2):
+        body += [f'<line x1="{x0}" x2="{x0 + side}" y1="{Y(v):.0f}" y2="{Y(v):.0f}" stroke="{theme["grid"]}"/>', text(x0 - 10, Y(v) + 4, number(v, 1), theme, 12, True, anchor="end"), text(X(v), y0 + 20, number(v, 1), theme, 12, True, anchor="middle")]
+    body += [f'<line x1="{X(0):.0f}" y1="{Y(0):.0f}" x2="{X(most):.0f}" y2="{Y(most):.0f}" stroke="{theme["soft"]}" stroke-width="1.5"/>', text(x0 + side / 2, y0 + 42, "crédits facturés", theme, 12.5, True, anchor="middle"), text(x0 + 8, Y(most) + 16, "crédits calculés", theme, 12.5, True)]
+    body += [f'<circle cx="{X(a):.1f}" cy="{Y(b):.1f}" r="5.5" fill="{theme["tool"]}" fill-opacity="0.75" stroke="{theme["surface"]}" stroke-width="1.5"/>' for a, b, _ in bills]
+    x, (r2, real, found, each) = 440, fit()
+    for i, (big, small) in enumerate(((f"{number(real)} → {number(found)}", "crédits, facture totale → total calculé"), (f"{round(100 * r2)} %", "des écarts de prix entre conversations expliqués"), (f"{round(100 * each)} %", "d'erreur moyenne sur une seule conversation"))):
+        body += [text(x, 130 + 82 * i, big, theme, 26, weight=600), text(x, 152 + 82 * i, small, theme, 13, True)]
+    return svg(800, y0 + 58, theme, "Crédits calculés et crédits facturés pour 25 vraies conversations", body)
+
+
+def fit():
+    bills = json.loads((HERE / "etude-factures.json").read_text(encoding="utf-8"))
+    a, b = [x[0] for x in bills], [x[1] for x in bills]
+    ma, mb = statistics.mean(a), statistics.mean(b)
+    r2 = sum((x - ma) * (y - mb) for x, y in zip(a, b)) ** 2 / sum((x - ma) ** 2 for x in a) / sum((y - mb) ** 2 for y in b)
+    return r2, sum(a), sum(b), statistics.mean(abs(y / x - 1) for x, y in zip(a, b))
+
+
+# ---------------------------------------------------------------- les idees des autres, passees dans l'equation
+
+def changed(row, read=1.0, wrote=1.0, more=0.0, base=0):
+    """La meme conversation, avec les textes lus ou ecrits plus courts, des appels en plus, ou un debut plus lourd."""
+    calls, before = [], {}
+    for i, (who, fresh, out) in enumerate(row["appels"]):
+        if who in before:
+            said = min(fresh, before[who])  # ce que le modele vient d'ecrire revient dans la conversation, puis ce que Copilot a lu
+            fresh = said * wrote + (fresh - said) * read
+        elif who == 0:
+            fresh += base
+        before[who] = out
+        calls.append([who, fresh, out * wrote])
+    total = cost({**row, "appels": calls, "catalogue": row["catalogue"] + base})
+    main = [c for c in calls if c[0] == 0]
+    held = sum(c[1] for c in main) - main[-1][1] / 2
+    return total + more * (held * PRICES["rapide"][1] + 150 * sum(PRICES["rapide"][1:]) + 150 * PRICES["rapide"][0]) / 1e6
+
+
+IDEAS = [
+    ("Compresser ce que le terminal et les fichiers renvoient (RTK, squeez, Headroom)", "60 % de texte lu en moins, sans aucune perte", dict(read=0.4)),
+    ("… si le modèle relance une commande une fois sur deux", "même chose, plus un demi-appel", dict(read=0.4, more=0.5)),
+    ("… s'il la relance à chaque fois", "même chose, plus un appel", dict(read=0.4, more=1)),
+    ("Faire parler le modèle en style télégraphique (Caveman), mesure de JetBrains", "8,5 % de texte écrit en moins", dict(wrote=0.915)),
+    ("… mesure de gliai", "17,7 % de texte écrit en plus", dict(wrote=1.177)),
+    ("Fichier de consignes deux fois plus long", "1 200 tokens de plus au départ", dict(base=1200)),
+    ("Brancher un serveur MCP de plus, brut", "9 700 tokens de catalogue en plus", dict(base=9700)),
+    ("Un appel de moins par demande", "gestes groupés dans une commande", dict(more=-1)),
+]
+
+
+def ideas(cases):
+    rows = []
+    for name, supposed, how in IDEAS:
+        found = []
+        for arm in ("peu", "terminal"):
+            both = [(cost(x[arm]), changed(x[arm], **how)) for x in cases.values()]
+            found.append(gain(both))
+        rows.append((name, supposed, *found))
+    return rows
+
+
+# ---------------------------------------------------------------- tableaux
+
+def percent(v, digits=0):
+    return f"{'+' if v < 0 else '-' if round(100 * v, digits) else ''}{number(abs(100 * v), digits)} %"
+
+
+def whole(n):
+    return f"{n:,}".replace(",", "\u00a0")
+
+
+def span(values):
+    a, b = sorted(abs(v) for v in interval(values))
+    return f"{percent(gain(values))} ({number(100 * a, 0)} à {number(100 * b, 0)})"
+
+
+def table(head, rows):
+    return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head), *("| " + " | ".join(map(str, r)) + " |" for r in rows)])
+
+
+STEPS = [
+    ("Débrancher les serveurs inutiles", "normal", "peu", None),
+    ("Raccourcir la liste d'outils", "peu", "court", None),
+    ("Mettre le filtre devant le serveur MCP", "court", "filtre", MCP),
+    ("Mettre un sous-agent, sans filtre", "court", "sous", MCP),
+    ("Ajouter un sous-agent au filtre", "filtre", "boite", MCP),
+    ("Ajouter consignes, contrôle final et outil « sous-agent », sur du code", "court", "boite", CODE),
+    ("Retirer le sous-agent, garder les outils filtrés", "boite", "direct", None),
+    ("Appeler les serveurs depuis le terminal", "direct", "terminal", None),
+]
+
+
+def tables(cases):
+    out = {}
+    rows = []
+    for arm, name in ARMS.items():
+        c, m = (average(cases, arm, n) for n in (CODE, MCP))
+        good, n = success(cases, arm)
+        rows.append([name, number(c, 3) if c else "—", number(m, 3) if m else "—", f"{whole(good)} sur {whole(n)}"])
+    out["reglages"] = table(["Réglage", "Code et fichiers", "Serveur MCP", "Réponses justes"], rows)
+    out["pieces"] = table(["Le seul changement", "Effet sur le prix (intervalle à 95 %)", "Cas moins chers"], [[n, span(v := pairs(cases, a, b, names)), f"{whole(wins(v)[0])} sur {whole(wins(v)[1])}"] for n, a, b, names in STEPS])
+    part = {a: shares(cases, a) for a in ("normal", "peu", "terminal")}
+    out["argent"] = table(["Où va l'argent", ARMS["normal"], ARMS["peu"], "Boîte à outils v9"], [[label, *(f"{round(100 * part[a][k])} %" for a in part)] for label, k in (("Liste d'outils, renvoyée à chaque appel", "outils"), ("Consignes, celles de Copilot comprises", "consignes"), ("Ce que Copilot a lu : code, tickets, journaux", "lu"), ("Ce que le modèle a écrit", "ecrit"))])
+    how = [("Mesure de base", {}), ("Prix de Sonnet", dict(prices="fort")), ("Prix d'Opus", dict(prices="opus")), ("Demande 3 fois plus longue", dict(size=3)), ("Demande 10 fois plus longue", dict(size=10)), ("Début déjà dans le cache", dict(warm=True)), ("Cache jamais utilisé", dict(cache=False))]
+    out["solidite"] = table(["Hypothèse changée", "Face à Copilot chargé", "Face à Copilot léger", "Cas moins chers que Copilot léger"], [[n, percent(gain(pairs(cases, "normal", "terminal", **h))), percent(gain(v := pairs(cases, "peu", "terminal", **h))), f"{whole(wins(v)[0])} sur {whole(wins(v)[1])}"] for n, h in how])
+    out["idees"] = table(["Idée", "Supposé", "Sur Copilot léger", "Sur la boîte à outils v9"], [[n, s, percent(a, 1), percent(b, 1)] for n, s, a, b in ideas(cases)])
+    return out
+
+
+def pictures(cases):
+    code = [average(cases, a, MCP) for a in ("court", "boite", "terminal")]
+    n = whole(sum(len(x) for x in cases.values()))
+    real = sum(len(x) for x in load("etude-vrai.json").values())
+    draw = {"appels": picture_calls, "chemins": lambda t: picture_paths(t, [number(v) for v in code]), "methode": lambda t: picture_method(t, (n, whole(real))), "factures": chart_bills, "pieces": lambda t: chart_pieces(cases, t),
+            "sous-agent": lambda t: chart_subagent(t, 6000, 2, 20000, 1000, 150), "tests": lambda t: chart_tasks(cases, t), "longueur": lambda t: chart_length(cases, t)}
+    return {f"etude-{name}-{shade}": f(theme) for name, f in draw.items() for shade, theme in THEMES.items()}
+
+
+def outputs():
+    cases = load("etude.json")
+    files = {ROOT / f"mesures/images/{name}.svg": image for name, image in pictures(cases).items()}
+    page = ROOT / "ETUDE.md"
+    if page.exists():
+        body = page.read_text(encoding="utf-8")
+        for name, value in tables(cases).items():
+            assert f"<!-- {name} -->" in body, name
+            body = re.sub(rf"(<!-- {name} -->).*?(<!-- fin -->)", lambda m: f"{m[1]}\n{value}\n{m[2]}", body, count=1, flags=re.S)
+        files[page] = body
+    return files
+
+
+if __name__ == "__main__":
+    if "--ecrire" in sys.argv:
+        for path, content in outputs().items():
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(content)
+        print("Images et ETUDE.md ecrits.")
+    else:
+        for name, value in tables(load("etude.json")).items():
+            print(f"\n== {name}\n{value}")
+        print("\nEquation et vraies factures :", fit())

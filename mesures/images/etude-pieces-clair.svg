@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 386" width="800" height="386" role="img" aria-label="Prix moyen d'une demande pour chaque réglage" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<rect width="800" height="386" rx="10" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#191919">Une pièce à la fois : prix moyen d'une demande, en crédits</text>
+<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Les mêmes cas pour chaque ligne, modèle rapide. Moins, c'est mieux.</text>
+<text x="250" y="88" font-size="13" font-weight="600" text-anchor="start" fill="#191919">Code et fichiers</text>
+<text x="545" y="88" font-size="13" font-weight="600" text-anchor="start" fill="#191919">Serveur MCP</text>
+<text x="236" y="120" font-size="13" font-weight="400" text-anchor="end" fill="#191919">Copilot chargé</text>
+<path d="M250 104h196.0a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-196.0z" fill="#f47230"/>
+<text x="457" y="120" font-size="13" font-weight="600" text-anchor="start" fill="#191919">1,09</text>
+<path d="M545 104h166.2a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-166.2z" fill="#f47230"/>
+<text x="722.196" y="120" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,93</text>
+<text x="236" y="154" font-size="13" font-weight="400" text-anchor="end" fill="#191919">Copilot léger</text>
+<path d="M250 138h73.8a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-73.8z" fill="#f47230"/>
+<text x="334.816" y="154" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,43</text>
+<path d="M545 138h75.3a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-75.3z" fill="#f47230"/>
+<text x="631.283" y="154" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,43</text>
+<text x="236" y="188" font-size="13" font-weight="400" text-anchor="end" fill="#191919">Liste d'outils courte</text>
+<path d="M250 172h50.4a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-50.4z" fill="#cfcfcf"/>
+<text x="311.395" y="188" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,30</text>
+<path d="M545 172h53.9a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-53.9z" fill="#cfcfcf"/>
+<text x="609.95" y="188" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,32</text>
+<text x="236" y="222" font-size="13" font-weight="400" text-anchor="end" fill="#191919">… avec filtre MCP</text>
+<text x="250" y="222" font-size="12" font-weight="400" text-anchor="start" fill="#666666">même chose que « courte »</text>
+<path d="M545 206h30.8a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-30.8z" fill="#cfcfcf"/>
+<text x="586.771" y="222" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,19</text>
+<text x="236" y="256" font-size="13" font-weight="400" text-anchor="end" fill="#191919">… avec sous-agent, sans filtre</text>
+<text x="250" y="256" font-size="12" font-weight="400" text-anchor="start" fill="#666666">même chose que « courte »</text>
+<path d="M545 240h69.7a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-69.7z" fill="#cfcfcf"/>
+<text x="625.655" y="256" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,40</text>
+<text x="236" y="290" font-size="13" font-weight="400" text-anchor="end" fill="#191919">Boîte à outils v8.6</text>
+<path d="M250 274h62.5a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-62.5z" fill="#cfcfcf"/>
+<text x="323.457" y="290" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,36</text>
+<path d="M545 274h46.8a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-46.8z" fill="#cfcfcf"/>
+<text x="602.759" y="290" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,28</text>
+<text x="236" y="324" font-size="13" font-weight="600" text-anchor="end" fill="#191919">Outils MCP filtrés, sans sous-agent</text>
+<path d="M250 308h55.4a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-55.4z" fill="#257de0"/>
+<text x="316.352" y="324" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,32</text>
+<path d="M545 308h33.9a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-33.9z" fill="#257de0"/>
+<text x="589.931" y="324" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,21</text>
+<text x="236" y="358" font-size="13" font-weight="600" text-anchor="end" fill="#191919">MCP au terminal (v9)</text>
+<path d="M250 342h52.7a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-52.7z" fill="#257de0"/>
+<text x="313.742" y="358" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,31</text>
+<path d="M545 342h32.9a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-32.9z" fill="#257de0"/>
+<text x="588.914" y="358" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,20</text>
+</svg>
