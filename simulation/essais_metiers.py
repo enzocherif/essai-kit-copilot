@@ -204,7 +204,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("demandes", nargs="*", choices=[*TASKS, []], help="toutes par defaut")
     parser.add_argument("--fois", type=int, default=100)
-    parser.add_argument("--debut", type=int, default=401, help="premiere variante (401 : la serie finale de la v9. 1 a 100 ont servi a la mise au point)")
+    parser.add_argument("--debut", type=int, default=501, help="premiere variante (501 : la serie finale de la v9. 1 a 100 ont servi a la mise au point)")
     parser.add_argument("--graine", type=int)
     parser.add_argument("--sortie", default="")
     parser.add_argument("--reel", default="", metavar="MODELE", help="un vrai modele : depense vos credits")

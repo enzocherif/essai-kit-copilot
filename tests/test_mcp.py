@@ -35,7 +35,7 @@ TXT=lambda m:m["result"]["content"][0]["text"]
 def test_filter(srv):
     g,o=talk(flt(srv,"--outils","t1,t2","--max","300"),req(1,"initialize"),req("a","tools/list"),req("b","tools/list",cursor="b"),req(3,"tools/call",name="t1",arguments={"n":200}),req(4,"tools/call",name="t9",arguments={}),req(5,"ping"),req(6,"tools/call",name="t2",arguments={"n":1}))
     assert [t["name"] for t in g["a"]["result"]["tools"]]==["t1","t2"] and "outputSchema" not in g["a"]["result"]["tools"][0] and g["a"]["result"]["nextCursor"]=="b" and [t["name"] for t in g["b"]["result"]["tools"]]==[M.SEARCH]
-    r=g[3]["result"];x=TXT(g[3]);assert "structuredContent" not in r and "of 200 items shown" in x and len(x)<900 and r["content"][1]["type"]=="image" and json.loads(x.split("\n")[0])["columns"]==["id","titre"]
+    r=g[3]["result"];x=TXT(g[3]);assert "structuredContent" not in r and "of 200 items shown" in x and len(x)<900 and r["content"][1]["type"]=="image" and x.startswith("[200 items in total. Only ") and json.loads(next(l for l in x.split("\n") if l.startswith("{")))["columns"]==["id","titre"]
     assert "not enabled" in g[4]["error"]["message"] and g[5]["result"]=={} and TXT(g[6])=='[{"id":0,"titre":"'+"é"*20+'"}]' and len(o)==2
 def test_no_options(srv): g,_=talk(flt(srv,"--max","0"),req(1,"tools/list"),req(2,"tools/call",name="t1",arguments={"n":500}));assert len(g[1]["result"]["tools"])==23 and "CUT" not in TXT(g[2]) and len(json.loads(TXT(g[2]).split("\n")[0])["rows"])==500
 def ask(p,m): p.stdin.write(json.dumps(m).encode()+b"\n");p.stdin.flush();return next(d for d in (json.loads(l) for l in p.stdout) if d.get("id")==m["id"])
@@ -184,12 +184,33 @@ SAME=[["wiki","chercher_pages","query=module maintenance"],["wiki","chercher_pag
 @pytest.mark.parametrize("words",SAME)
 def test_every_way_to_write_the_same_call(tmp_path,words):
     """Vu avec de vrais modeles : ils ecrivent --query x, --query=x, ou le mot tout seul."""
-    project(tmp_path);first=run(tmp_path,"appel",*SAME[0]).stdout;o=run(tmp_path,"appel",*words).stdout;assert re.sub(r"r\d+","r",o)==re.sub(r"r\d+","r",first) and o.startswith('[{"titre":"maintenance"')
+    project(tmp_path);first=run(tmp_path,"appel",*SAME[0]).stdout;o=run(tmp_path,"appel",*words).stdout;assert re.sub(r"r\d+","r",o)==re.sub(r"r\d+","r",first) and re.search(r'^\[\{"titre":"maintenance"',o,re.M)
 def test_search_the_last_answer(tmp_path):
     sys.path.insert(0,str(SIMULATED.parent));import donnees
     d=donnees.tickets("85");project(tmp_path);run(tmp_path,"appel","tickets","lister_tickets")
     for words in(["fouiller",d["code"]],["fouiller","r1",d["code"]],["appel","tickets","fouiller",d["code"]]): assert d["phrase"] in run(tmp_path,*words).stdout,words
     assert "Unknown ref" in run(tmp_path/".vscode","fouiller","mot").stdout
+@pytest.mark.parametrize("words",[["find={}"],["{}"],["--filtre","{}"],["description={}"],["--search={}"]])
+def test_an_unknown_field_is_a_search(tmp_path,words):
+    """Vu avec de vrais modeles : ils inventent un filtre que le serveur n'a pas."""
+    sys.path.insert(0,str(SIMULATED.parent));import donnees
+    d=donnees.tickets("85");project(tmp_path);o=run(tmp_path,"appel","tickets","lister_tickets",*[w.format(d["code"]) for w in words]).stdout
+    assert d["phrase"] in o and f'"id":{d["ticket"]}' in o and "[1 of 80 items match" in o and len(o)<1500
+def test_find_in_a_page(tmp_path): project(tmp_path);o=run(tmp_path,"appel","wiki","lire_page","titre=maintenance","find=Delais en vigueur").stdout;assert "Delais en vigueur" in o and len(o)<4500
+def test_a_page_read_after_a_search_shows_the_right_part(tmp_path):
+    """La recherche et la lecture sont deux programmes differents : le second connait les mots du premier."""
+    found=0
+    sys.path.insert(0,str(SIMULATED.parent));from demandes import TASKS
+    for seed in range(1,21):
+        t=TASKS["LireWiki"](seed);(tmp_path/str(seed)).mkdir();project(tmp_path/str(seed),seed=str(t.seed));page=re.search(r"du module (\w+)",t.question)[1];op=re.search(r"operation (\w+)",t.question)[1]
+        run(tmp_path/str(seed),"appel","wiki","chercher_pages",f"query={page} {op}");o=run(tmp_path/str(seed),"appel","wiki","lire_page",f"titre={page}").stdout;found+=all(re.search(rf"\b{x}\b",o) for x in t.truth())
+    assert found>=19,found
+def test_the_wrong_answer_named(tmp_path):
+    a=M.OnDisk(500,tmp_path);a.keep(json.dumps([{"titre":"maintenance","extrait":"rien"}]*3));a.keep("# Maintenance\n\n"+"Texte sans interet.\n"*200+"| Lecture | 67 s | 741 s |\n"+"Fin.\n"*50)
+    for words in(["r1","Lecture"],["Lecture"],["r2","Lecture"],["r1","maintenance","Lecture"],["r9","Lecture"]): assert "741 s" in a.look(words),words
+    assert a.look(["r1","maintenance"]).startswith("[3 of 3") and "[No " in a.look(["introuvable"])
+def test_items_with_some_of_the_words():
+    a=M.Answers(4000);a.keep(json.dumps([{"id":i,"t":f"module {i}"} for i in range(9)]+[{"id":99,"t":"module B47 en panne"}]));o=a.search({"ref":"r1","query":"module B47 arret"});assert "2 of the 3" in o and '"id":99' in o and '"id":3' not in o
 def test_best_title_first(): r=[{"titre":f"page {i}","texte":"module maintenance "*9} for i in range(9)]+[{"titre":"Maintenance","texte":"x"}];assert M.best_first(r,["module","maintenance"])[0]["titre"]=="Maintenance" and M.best_first(r,[]) is r and M.best_first(r,["zut"])==r
 SIMULATED = Path(__file__).resolve().parent.parent / "simulation" / "serveur.py"
 def project(tmp,seed="85",place=".vscode/mcp.json",wrap=False,**more):
@@ -204,11 +225,11 @@ def test_call_and_search_again_in_another_process(tmp_path,wrap):
     sys.path.insert(0,str(SIMULATED.parent));import donnees
     d=donnees.tickets("85");project(tmp_path,wrap=wrap);o=run(tmp_path,"appel","tickets","lister_tickets","champs=id,description").stdout;ref=re.search(r"fouiller (r\d+)",o)[1];assert "[CUT" in o and len(o)<5000
     x=run(tmp_path,"fouiller",ref,d["code"]).stdout;assert d["phrase"] in x and str(d["ticket"]) in x and "1 of" in x
-    assert "Unknown ref" in run(tmp_path,"fouiller","r999","a").stdout
+    assert d["phrase"] in run(tmp_path,"fouiller","r999",d["code"]).stdout
 def test_call_types(tmp_path):
     project(tmp_path);o=run(tmp_path,"appel","tickets","lister_tickets","limite=2","champs=id").stdout;assert o.count('"id"')==2 or "rows" in o
-    t=lambda kind,v:M.typed({"properties":{"a":{"type":kind}}},["a="+v])["a"];assert (t("integer","3"),t("number","1.5"),t("boolean","oui"),t("array","a, b"),t("array","[1]"),t("object",'{"x":1}'),t("string","3"),t(["null","integer"],"4"))==(3,1.5,True,["a","b"],[1],{"x":1},"3",4)
-@pytest.mark.parametrize("args,words",[(("rien",),"Serveur rien absent"),(("tickets","zut"),"Pas d'outil zut"),(("tickets","lister_tickets","zut=1"),"pas de champ zut"),(("tickets","lister_tickets","un","mot"),"ecrire cle=valeur"),(("tickets","lister_tickets","--filtre","A80"),"fouiller MOT"),(("tickets","lister_tickets","limite=beaucoup"),"Echec")])
+    t=lambda kind,v:M.typed({"properties":{"a":{"type":kind}}},["a="+v])[0]["a"];assert (t("integer","3"),t("number","1.5"),t("boolean","oui"),t("array","a, b"),t("array","[1]"),t("object",'{"x":1}'),t("string","3"),t(["null","integer"],"4"))==(3,1.5,True,["a","b"],[1],{"x":1},"3",4)
+@pytest.mark.parametrize("args,words",[(("rien",),"Serveur rien absent"),(("tickets","zut"),"Pas d'outil zut"),(("tickets","lister_tickets","zut=1"),"pas de champ zut"),(("tickets","lister_tickets","--view","[1, 5]"),"pas de champ view"),(("tickets","lister_tickets","limite=beaucoup"),"Echec")])
 def test_call_mistakes(tmp_path,args,words): project(tmp_path);o=run(tmp_path,"appel",*args);assert o.returncode==1 and words in o.stdout and "Traceback" not in o.stderr
 def test_call_dead_server(tmp_path): project(tmp_path,mort={"command":sys.executable,"args":["-c","1"]},absent={"command":"programme-absent"});assert "Echec" in run(tmp_path,"appel","mort").stdout and "Echec" in run(tmp_path,"appel","absent").stdout
 def test_private_file_too(tmp_path): project(tmp_path);project(tmp_path,place=".github/eco/serveurs.json",seul={"command":sys.executable,"args":[str(SIMULATED),"wiki","3"]});assert run(tmp_path,"appel","seul").returncode==0;(tmp_path/".github/eco/serveurs.json").write_text(json.dumps({"servers":{"prive":{"command":sys.executable,"args":[str(SIMULATED),"wiki","3"]}}}),encoding="utf-8");assert run(tmp_path,"appel","prive").returncode==0 and run(tmp_path,"appel","tickets").returncode==0 and "prive" in run(tmp_path,"mesurer").stdout

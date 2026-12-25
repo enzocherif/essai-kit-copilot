@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unicodedata
 import urllib.error
 import urllib.request
@@ -370,7 +371,7 @@ class Answers:
             return f"{text[:self.limit]}\n{self.cut(full, f'{self.limit} of {len(text)} characters shown')}"
         shown, number = fit(best_first(rows, self.words), self.limit, self.words)
         about = dump(clean(around))[:500] if around else ""
-        return "\n".join(x for x in (about, shown, facts, self.cut(full, f"{number} of {len(rows)} items shown, long texts shortened")) if x)
+        return "\n".join(x for x in (f"[{len(rows)} items in total. Only {number} are shown here.]", facts, about, shown, self.cut(full, f"{number} of {len(rows)} items shown, long texts shortened")) if x)
 
     def cut(self, full, what):
         return f"[CUT: {what}. The rest is kept: call the tool {SEARCH} with ref {self.keep(full)} and, in query, one or two words you look for. Do not ask the server for the same thing again.]"
@@ -404,7 +405,11 @@ class Answers:
             page = "\n".join(found[offset:offset + limit])[:self.limit or None]
             return f"[{len(found)} of {len(lines)} lines match, {offset + 1} to {min(offset + limit, len(found))} shown]\n{page}" if found else self.nearest(lines, words)
         warning = partial(rows, around, asked)
-        found = [x for x in rows if all(w in plain(dump(x)) for w in words)]
+        found, few = [x for x in rows if all(w in plain(dump(x)) for w in words)], ""
+        if not found and len(words) > 1:
+            count = [sum(w in plain(dump(x)) for w in words) for x in rows]
+            if max(count):
+                found, few = [x for x, n in zip(rows, count) if n == max(count)], f"[No item has all these words. Below: those with {max(count)} of the {len(words)}.]\n"
         order = args.get("sort")
         if isinstance(order, str) and order.strip("-"):
             name = order.strip("-")
@@ -421,7 +426,7 @@ class Answers:
         text = table(page) if page else "[]"
         if self.limit and len(text) > self.limit:
             text, shown = fit(page, self.limit, words)
-        return f"[{len(found)} of {len(rows)} items match, {min(len(page), shown)} shown from {offset}]\n" + "\n".join(x for x in (text, computed(found), warning) if x)
+        return few + f"[{len(found)} of {len(rows)} items match, {min(len(page), shown)} shown from {offset}]\n" + "\n".join(x for x in (text, computed(found), warning) if x)
 
 
 # ---------------------------------------------------------------- filtre : les deux sortes de serveur
@@ -709,6 +714,34 @@ class OnDisk(Answers):
                 pass
         for n in numbers[:-20]:
             (self.place / f"r{n}.json").unlink(missing_ok=True)
+        self.last = self.place / "words.json"
+        try:  # the search made just before says what to show of the page read now
+            self.words = json.loads(self.last.read_text(encoding="utf-8")) if time.time() - self.last.stat().st_mtime < 600 else []
+        except (OSError, ValueError):
+            pass
+
+    def slim(self, result, asked=None):
+        out = super().slim(result, asked)
+        if words_of(asked):
+            self.last.write_text(json.dumps(self.words), encoding="utf-8")
+        return out
+
+    def look(self, words, **more):
+        """Search the answer named first (r3), otherwise the last one. Models often name the wrong one: then look in the others too."""
+        named = words[0] if words and re.fullmatch(r"r\d+", words[0]) else ""
+        query, order = " ".join(words[bool(named):]), list(reversed(self.saved))
+        first = named or next(iter(order), "r0")
+        answer = self.search({"ref": first, "query": query, **more})
+        if not query or not answer.startswith(("[No ", "Unknown ref")):
+            return answer
+        others = [r for r in order if r != first]
+        for ref in others:
+            other = self.search({"ref": ref, "query": query, **more})
+            if not other.startswith("[No "):
+                return f"[Not in {first}. Found in {ref}:]\n{other}"
+        wanted = plain(query).split()
+        best = max([first, *others] if first in self.saved else others, key=lambda r: sum(w in plain(self.saved[r][0]) for w in wanted), default=first)
+        return answer if best == first else f"[Not in {first}. Nearest, in {best}:]\n" + self.search({"ref": best, "query": query, **more})
 
     def keep(self, text):
         ref = super().keep(text)
@@ -726,9 +759,6 @@ def signature(tool):
     names = [n + ("" if n in needed else "?") + (":" + "|".join(map(str, v["enum"])) if isinstance(v, dict) and v.get("enum") and len(v["enum"]) < 8 else "") for n, v in (schema.get("properties") or {}).items()]
     first = re.split(r"(?<=[.!?])\s", " ".join((tool.get("description") or "").split()))[0]
     return f"{tool['name']}({', '.join(names)})  {first[:120]}".rstrip()
-
-
-LOOK = f"Pour chercher un mot dans la derniere reponse : {ME} fouiller MOT"
 
 
 def loosely(argv):
@@ -756,19 +786,20 @@ def loosely(argv):
 
 def typed(schema, pairs):
     """cle=valeur -> the types that the server expects."""
-    out, fields = {}, schema.get("properties") or {}
+    out, fields, words = {}, schema.get("properties") or {}, []
     loose = [p for p in pairs if not re.match(r"[\w.-]+=", p)]
     if loose:  # words without a name: for the only field that can take them
         texts = [n for n, v in fields.items() if isinstance(v, dict) and v.get("type", "string") == "string" and not v.get("enum")]
         search = [n for n in texts if QUESTION.search(n)] or [n for n in texts if n in (schema.get("required") or [])] or texts
-        if len(search) != 1:
-            raise ValueError(f"« {' '.join(loose)} » : ecrire cle=valeur. Champs : {', '.join(fields) or 'aucun'}. {LOOK}")
-        pairs = [p for p in pairs if p not in loose] + [f"{search[0]}={' '.join(loose)}"]
+        pairs = [p for p in pairs if p not in loose] + [f"{search[0] if len(search) == 1 else 'find'}={' '.join(loose)}"]
     for pair in pairs:
         key, _, value = pair.partition("=")
         known = fields.get(key)
-        if known is None and fields:
-            raise ValueError(f"pas de champ {key}. Champs : {', '.join(fields)}. {LOOK}")
+        if known is None and (fields or key == "find"):  # models invent « filter=B47 »: they want the items that have this word
+            if re.search(r"[A-Za-z]", value) and value != "true":
+                words.append(value)
+                continue
+            raise ValueError(f"pas de champ {key}. Champs : {', '.join(fields)}. Pour chercher un mot : find=MOT")
         kind = (known or {}).get("type")
         kind = next((k for k in kind if k != "null"), None) if isinstance(kind, list) else kind
         if kind in ("integer", "number"):
@@ -780,7 +811,7 @@ def typed(schema, pairs):
         elif kind in ("array", "object") or kind is None and value[:1] in "[{":
             value = json.loads(value)
         out[key] = value
-    return out
+    return out, " ".join(words)
 
 
 def connection(server, folder, receive):
@@ -855,8 +886,14 @@ def call(args):
         if tool is None:
             print(f"Pas d'outil {args.outil}. Outils : {', '.join(t['name'] for t in tools)}")
             return 1
-        given = typed(tool.get("inputSchema") or {}, args.valeurs)
-        result = OnDisk(max(args.max, 0), folder).slim(ask(99, "tools/call", {"name": args.outil, "arguments": given}), given)
+        given, words = typed(tool.get("inputSchema") or {}, args.valeurs)
+        answer, kept = ask(99, "tools/call", {"name": args.outil, "arguments": given}), OnDisk(max(args.max, 0), folder)
+        whole = "\n".join(c["text"] for c in answer.get("content") or [] if isinstance(c, dict) and isinstance(c.get("text"), str))
+        if words and whole and not answer.get("isError"):
+            kept.asked = given
+            print(kept.look([kept.keep(whole), words]))
+            return 0
+        result = kept.slim(answer, given)
         print("\n".join(c.get("text") or f"[{c.get('type')}, not shown]" for c in result.get("content") or [] if isinstance(c, dict)))
         return 1 if result.get("isError") else 0
     except queue.Empty:
@@ -876,7 +913,7 @@ This data is on servers, NOT in the repository: no folder and no file has it. Wh
 
 `{ME} appel SERVER TOOL key=value key2=a,b`
 
-Quotes around a value with spaces. A long answer is shortened and kept. To find a word in the last answer, do not ask the server again: `{ME} fouiller WORD`. "[MAYBE INCOMPLETE" means one page: get the rest before you count or answer "not found".
+To find a word, add `find="WORD"`: the whole answer is searched, only what has it comes back. A long answer is shortened and kept: search inside the last one with `{ME} fouiller WORD`, do not ask the server again. "[MAYBE INCOMPLETE" means one page: get the rest before you count or answer "not found".
 """
 
 
@@ -919,10 +956,7 @@ def connect_servers(args):
 
 def find(folder, words, size, **more):
     """Search inside a kept answer: the one named first (r3), otherwise the last one."""
-    kept = OnDisk(max(size, 0), folder)
-    named = bool(words) and re.fullmatch(r"r\d+", words[0]) is not None
-    ref = words[0] if named else next(reversed(kept.saved), "r0")
-    return kept.search({"ref": ref, "query": " ".join(words[named:]), **more})
+    return OnDisk(max(size, 0), folder).look(words, **more)
 
 
 def look(args):
