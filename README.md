@@ -1,6 +1,6 @@
 <h1 align="center">Boîte à outils Copilot économe</h1>
 
-<p align="center"><b>Le même travail dans GitHub Copilot, pour environ deux fois moins de crédits dans nos essais.</b><br>
+<p align="center"><b>Le même travail dans GitHub Copilot, avec un tiers à la moitié de crédits en moins dans nos essais.</b><br>
 Agents courts, filtre MCP et diagnostic, pour VS Code sous Windows.</p>
 
 <p align="center">
@@ -130,8 +130,8 @@ Trois réussites sur trois ne prouvent presque rien. Nous avons donc écrit **20
 
 | | Copilot normal | Boîte à outils |
 |---|---|---|
-| Demandes réussies | 1 917 sur 2 000 | **2 000 sur 2 000** |
-| Erreurs non vues par le modèle, corrigées avant la fin | 0 sur 82 | **79 sur 79** |
+| Demandes réussies | 1 895 sur 2 000 | **2 000 sur 2 000** |
+| Erreurs non vues par le modèle, corrigées avant la fin | 0 sur 102 | **103 sur 103** |
 
 Ces chiffres jugent **l'outillage**, pas l'intelligence du modèle : le faux modèle se trompe exprès, à un rythme que nous avons choisi. Chaque test a sa fiche, avec son but, ce qui varie et son critère : [les 20 fiches](simulation/FICHES.md).
 
@@ -150,11 +150,11 @@ Développeurs, DevOps, CI, cloud, configuration, test, exigences, documents, sup
 |---|---|---|---|
 | Usage courant | 0 | 0 | 0 |
 | Usage intensif, avec Sonnet | 2 | 1 | 0 |
-| Usage intensif, avec Opus | 4 | 3 | 1 |
+| Usage intensif, avec Opus | 4 | 2 | 1 |
 
-- **Usage courant** : personne n'approche son plafond. La boîte à outils économise de 24 à 50 % selon le métier.
+- **Usage courant** : personne n'approche son plafond. La boîte à outils économise de 28 à 63 % selon le métier.
 - **Le modèle choisi compte plus que tout** : avec un modèle rapide, le plafond est presque hors d'atteinte. Avec Opus toute la journée, un architecte le vide en neuf jours environ.
-- **Le gain dépend du poste** : environ 10 % quand VS Code charge peu d'outils, 38 % quand il en charge 95.
+- **Le gain dépend du poste** : de 12 à 52 % quand VS Code charge peu d'outils, de 31 à 70 % quand il en charge 95.
 - **Relectures automatiques de pull requests** : au niveau par défaut, elles font plus que doubler la dépense d'un développeur. Qui les paie change le 30 décembre 2026 : [comment faire](kit/AU-TRAVAIL.md).
 
 Les habitudes de chaque métier sont **supposées**. Tableau complet et limites : [métiers](simulation/METIERS.md). Est-ce fidèle à la réalité ? [Comparaison](simulation/SIMULATION.md).

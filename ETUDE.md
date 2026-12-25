@@ -112,7 +112,7 @@ Une compression parfaite rapporte donc peu, et un seul appel de plus suffit à l
 - **20 types de demandes** : C#, Python, web, C embarqué, Azure, CI, documents, journaux, tickets, wiki… ([les fiches](simulation/FICHES.md)).
 - **100 cas par type**, différents : fichiers, valeurs, bonne réponse et erreurs changent.
 - **Les mêmes cas pour chaque réglage.** On compare donc cas par cas, pas des moyennes de cas différents.
-- **Un faux modèle**, qui fait les mêmes gestes et les mêmes erreurs partout. Le hasard d'un vrai modèle ne peut ni créer ni cacher une économie.
+- **Un faux modèle**, qui fait les mêmes gestes et les mêmes erreurs partout (seule exception : les erreurs de « Réparer la CI », tirées au sort à part). Le hasard d'un vrai modèle ne peut ni créer ni cacher une économie.
 - **Cas 1 à 100** pour la mise au point, **201 à 300** pour ces résultats.
 
 Les deux dernières lignes du tableau suivant ont été imaginées après un essai sur 60 cas de mise au point. Elles ont donc été vérifiées une seconde fois, [plus bas](#la-vérification), sur des cas jamais vus.
@@ -209,11 +209,11 @@ La v9 reste moins chère dans tous les cas, mais **le gain dépend beaucoup de l
 La v9, une fois **terminée et installée comme chez vous**, a été rejouée sur 2 000 cas neufs. Aucun réglage n'a changé après.
 
 <!-- verification -->
-| Variantes 301 à 400 | Copilot léger | Boîte à outils v9 | Écart (intervalle à 95 %) | Cas moins chers | Réponses justes, avant → après |
+| Variantes 401 à 500 | Copilot léger | Boîte à outils v9 | Écart (intervalle à 95 %) | Cas moins chers | Réponses justes, avant → après |
 |---|---|---|---|---|---|
-| Code et fichiers | 0,426 | 0,363 | -15 % (14 à 15) | 1 441 sur 1 500 | 1 429 → 1 500 |
-| Serveur MCP | 0,433 | 0,276 | -36 % (36 à 37) | 500 sur 500 | 488 → 500 |
-| **Tout** | 0,428 | 0,341 | -20 % (20 à 21) | 1 941 sur 2 000 | 1 917 → 2 000 |
+| Code et fichiers | 0,427 | 0,316 | -26 % (26 à 26) | 1 499 sur 1 500 | 1 408 → 1 500 |
+| Serveur MCP | 0,433 | 0,206 | -52 % (52 à 53) | 500 sur 500 | 487 → 500 |
+| **Tout** | 0,428 | 0,289 | -33 % (32 à 33) | 1 999 sur 2 000 | 1 895 → 2 000 |
 <!-- fin -->
 
 ## 6. Et avec un vrai modèle d'IA ?

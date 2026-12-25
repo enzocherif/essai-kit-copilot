@@ -328,6 +328,8 @@ Le faux modèle se trompe dans {round(100 * ERROR)} % des modifications, et oubl
 | Copilot normal | {held['normal'][0]} sur {held['normal'][1]} |
 | Boîte à outils, contrôle final | **{held['boite'][0]} sur {held['boite'][1]}** |
 
+Les deux totaux diffèrent un peu : pour « Réparer la CI », les réponses du serveur ne sont pas les mêmes, donc les erreurs tirées au sort non plus.
+
 C'est ce qui explique l'écart de réussite sur les modifications de code. Il faut un test dans le projet : sans test, une erreur passe des deux côtés.
 
 ## Ce que ces tests ne disent pas
