@@ -75,11 +75,11 @@ Le total est juste à 0,3 % près. Une conversation isolée peut s'écarter de 2
 | **Chercher les outils à la demande** (« tool search ») | 9 à 18 % de tokens en moins dans VS Code [2]. Une autre étude trouve la liste réduite 10 % moins chère, mais un peu moins souvent juste [1] | Bon pour le catalogue, mais chaque recherche ajoute un appel | **Laissé à VS Code**, qui le fait seul |
 | **Compresser les sorties** (RTK, Headroom…) | 2 908 essais : 38 % de sorties en moins, mais une facture **7 % plus chère** [3]. RTK : aucune économie fiable sur 1 740 essais [4] | Conséquence C, et le modèle relance ce qu'on lui a coupé | **Non.** Seulement les réponses MCP, en gardant tout à portée de recherche |
 | **Effacer l'historique au fil de l'eau** | Jusqu'à **116 % plus cher** quand le cache coûte 10 fois moins que le plein tarif [5] | Toucher au début du texte fait perdre le cache | **Non** |
-| **Un style télégraphique** (Caveman) | 8,5 % de texte écrit en moins chez les uns [6], 18 % **en plus** chez les autres [7] | Effet instable, sur une petite part de la facture | **Non** |
-| **Un gros fichier de consignes** (AGENTS.md) | Plus de 20 % de coût en plus, sans mieux réussir [8] | Il est renvoyé à chaque appel | **Court**, et seulement ce que le code ne dit pas |
+| **Un style télégraphique** (Caveman) | 65 % annoncés, 8,5 % de texte écrit en moins mesurés [6]. Et le style ajoute 1 000 à 1 500 tokens de consignes [7] | Le code et les commandes, qui font l'essentiel du texte, ne sont pas raccourcis | **Non** |
+| **Un gros fichier de consignes** (AGENTS.md) | Plus de 20 % de coût en plus, sans mieux réussir [8]. Jusqu'à 58 % en plus chez ServiceNow [13] | Il est renvoyé à chaque appel | **Court**, et seulement ce que le code ne dit pas |
 | **Des sous-agents** | 1,4 à 3,3 fois plus de tokens sur 354 tâches, pour −12 à +2 points de réussite [9] | Chaque sous-agent repaie un départ complet | **Retirés en v9** (partie 5) |
-| **Un index du code** (CodeGraph, Serena) | 44 % annoncés par l'auteur, environ 8 % mesurés par un tiers [10] | Le modèle cherche déjà bien, et l'index ajoute des outils | **Pas maintenant** : à essayer sur un très gros dépôt |
-| **Appeler les serveurs MCP depuis le terminal** | Résultats partagés : 2 fois moins cher ici [11], réussite plus basse là (83 % contre 92 %) [12] | Rien au catalogue, mais le modèle doit savoir écrire la commande | **Repris en v9**, avec des consignes et des exemples |
+| **Un index du code** (CodeGraph, Serena) | 35 % annoncés par l'auteur. Un tiers, sur un autre projet : moins d'étapes, mais pas moins cher [10] | L'index évite des recherches, mais ajoute ses propres outils | **Pas maintenant** : à essayer sur un très gros dépôt |
+| **Appeler les serveurs MCP depuis le terminal** | Résultats partagés : jusqu'à 6 fois moins cher ici [11], réussite plus basse là (83 % contre 92 %) [12] | Rien au catalogue, mais le modèle doit savoir écrire la commande | **Repris en v9**, avec des consignes et des exemples |
 
 **La leçon commune** : beaucoup d'outils annoncent des *tokens* en moins, pas une *facture* en moins. Dans la plus grande de ces études, les deux sont presque sans rapport (corrélation de 0,15) [3].
 
@@ -94,7 +94,7 @@ Nous avons appliqué chaque idée à nos 2 000 conversations, **par le calcul**,
 | … si le modèle relance une commande une fois sur deux | même chose, plus un demi-appel | -1,8 % | -3,8 % |
 | … s'il la relance à chaque fois | même chose, plus un appel | +1,6 % | -0,3 % |
 | Faire parler le modèle en style télégraphique (Caveman), mesure de JetBrains | 8,5 % de texte écrit en moins | -1,9 % | -2,9 % |
-| … mesure de gliai | 17,7 % de texte écrit en plus | +4,0 % | +6,1 % |
+| … en comptant ses propres consignes | même chose, plus 1 250 tokens au départ | +2,9 % | +4,4 % |
 | Fichier de consignes deux fois plus long | 1 200 tokens de plus au départ | +4,6 % | +7,0 % |
 | Brancher un serveur MCP de plus, brut | 9 700 tokens de catalogue en plus | +37,5 % | +56,7 % |
 | Un appel de moins par demande | gestes groupés dans une commande | -7,1 % | -7,6 % |
@@ -206,7 +206,15 @@ La v9 reste moins chère dans tous les cas, mais **le gain dépend beaucoup de l
 
 ### La vérification
 
-@@VERIF@@
+La v9, une fois **terminée et installée comme chez vous**, a été rejouée sur 2 000 cas neufs. Aucun réglage n'a changé après.
+
+<!-- verification -->
+| Variantes 301 à 400 | Copilot léger | Boîte à outils v9 | Écart (intervalle à 95 %) | Cas moins chers | Réponses justes, avant → après |
+|---|---|---|---|---|---|
+| Code et fichiers | 0,426 | 0,363 | -15 % (14 à 15) | 1 441 sur 1 500 | 1 429 → 1 500 |
+| Serveur MCP | 0,433 | 0,276 | -36 % (36 à 37) | 500 sur 500 | 488 → 500 |
+| **Tout** | 0,428 | 0,341 | -20 % (20 à 21) | 1 941 sur 2 000 | 1 917 → 2 000 |
+<!-- fin -->
 
 ## 6. Et avec un vrai modèle d'IA ?
 
@@ -246,14 +254,15 @@ Les 13 000 conversations mesurées sont dans [etude.json](simulation/etude.json)
 ## Sources
 
 1. [Specialize by Subtraction](https://arxiv.org/abs/2612.08852), 2026.
-2. [Blog de VS Code](https://code.visualstudio.com/blogs), 17 juin 2026.
+2. [Improving token efficiency in GitHub Copilot](https://code.visualstudio.com/blogs/2026/06/17/improving-token-efficiency-in-github-copilot), VS Code, juin 2026.
 3. [Token Reduction Is Not Cost Reduction](https://arxiv.org/abs/2607.12161), 2026.
-4. @@QUESMA@@
+4. [RTK reports huge token savings, but our cost benchmarks disagree](https://quesma.com/blog/does-rtk-make-ai-coding-cheaper/), Quesma. JetBrains arrive [au même résultat](https://blog.jetbrains.com/ai/2026/07/rtk-claude-code-token-savings/).
 5. [Context Has a Price](https://arxiv.org/abs/2611.22238), 2026.
-6. @@JB@@
-7. @@GLIAI@@
+6. [Test de Caveman](https://blog.jetbrains.com/ai/2026/07/speak-to-ai-agents-like-cavemen-tosave-tokens/), JetBrains, juillet 2026.
+7. [Résumé des tests de Caveman et RTK](https://magica.com/news/jetbrains-tests-caveman-and-rtk-token-claims), Magica.
 8. [Étude des fichiers de contexte](https://arxiv.org/abs/2602.11988), 2026.
 9. [Li et al.](https://arxiv.org/abs/2610.10263), 2026.
-10. @@CG@@
-11. @@UNLEARN@@
-12. @@SMITH@@
+10. [I tested CodeGraph on Hono](https://dev.to/harrisonsec/i-tested-codegraph-on-hono-the-tool-call-savings-reproduce-the-cost-savings-dont-389p), test indépendant.
+11. [MCP vs. CLI Skills for agents](https://arize.com/blog/mcp-vs-cli-skills-for-agents-what-our-eval-found-and-which-you-should-use/), Arize, 500 essais. Écart mesuré sur les demandes les plus difficiles.
+12. [Essais de Smithery](https://nordicapis.com/mcp-vs-cli-which-is-better-for-agentic-ai/), 756 essais, résumés par Nordic APIs.
+13. [Benchmarking coding agents](https://www.servicenow.com/community/developer-blog/benchmarking-coding-agents-on-the-now-platform-codebase/ba-p/3617861), ServiceNow. Avec Opus 5.5.

@@ -344,7 +344,7 @@ IDEAS = [
     ("… si le modèle relance une commande une fois sur deux", "même chose, plus un demi-appel", dict(read=0.4, more=0.5)),
     ("… s'il la relance à chaque fois", "même chose, plus un appel", dict(read=0.4, more=1)),
     ("Faire parler le modèle en style télégraphique (Caveman), mesure de JetBrains", "8,5 % de texte écrit en moins", dict(wrote=0.915)),
-    ("… mesure de gliai", "17,7 % de texte écrit en plus", dict(wrote=1.177)),
+    ("… en comptant ses propres consignes", "même chose, plus 1 250 tokens au départ", dict(wrote=0.915, base=1250)),
     ("Fichier de consignes deux fois plus long", "1 200 tokens de plus au départ", dict(base=1200)),
     ("Brancher un serveur MCP de plus, brut", "9 700 tokens de catalogue en plus", dict(base=9700)),
     ("Un appel de moins par demande", "gestes groupés dans une commande", dict(more=-1)),
@@ -406,6 +406,11 @@ def tables(cases):
     out["argent"] = table(["Où va l'argent", ARMS["normal"], ARMS["peu"], "Boîte à outils v9"], [[label, *(f"{round(100 * part[a][k])} %" for a in part)] for label, k in (("Liste d'outils, renvoyée à chaque appel", "outils"), ("Consignes, celles de Copilot comprises", "consignes"), ("Ce que Copilot a lu : code, tickets, journaux", "lu"), ("Ce que le modèle a écrit", "ecrit"))])
     how = [("Mesure de base", {}), ("Prix de Sonnet", dict(prices="fort")), ("Prix d'Opus", dict(prices="opus")), ("Demande 3 fois plus longue", dict(size=3)), ("Demande 10 fois plus longue", dict(size=10)), ("Début déjà dans le cache", dict(warm=True)), ("Cache jamais utilisé", dict(cache=False))]
     out["solidite"] = table(["Hypothèse changée", "Face à Copilot chargé", "Face à Copilot léger", "Cas moins chers que Copilot léger"], [[n, percent(gain(pairs(cases, "normal", "terminal", **h))), percent(gain(v := pairs(cases, "peu", "terminal", **h))), f"{whole(wins(v)[0])} sur {whole(wins(v)[1])}"] for n, h in how])
+    runs = json.loads((HERE / "essais-metiers.json").read_text(encoding="utf-8"))
+    final = lambda names: [(cost(a), cost(b)) for n in names for a, b in zip(runs[n]["normal"], runs[n]["boite"])]
+    good = lambda names, s: sum(not r["defauts"] for n in names for r in runs[n][s])
+    out["verification"] = table(["Variantes 301 à 400", "Copilot léger", "Boîte à outils v9", "Écart (intervalle à 95 %)", "Cas moins chers", "Réponses justes, avant → après"],
+                                [[label, number(sum(a for a, _ in v) / len(v), 3), number(sum(b for _, b in v) / len(v), 3), span(v), f"{whole(wins(v)[0])} sur {whole(len(v))}", f"{whole(good(names, 'normal'))} → {whole(good(names, 'boite'))}"] for label, names in (("Code et fichiers", CODE), ("Serveur MCP", MCP), ("**Tout**", CODE + MCP)) for v in [final(names)]])
     out["idees"] = table(["Idée", "Supposé", "Sur Copilot léger", "Sur la boîte à outils v9"], [[n, s, percent(a, 1), percent(b, 1)] for n, s, a, b in ideas(cases)])
     return out
 

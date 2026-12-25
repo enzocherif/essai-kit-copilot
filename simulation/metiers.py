@@ -308,7 +308,7 @@ Page écrite par `metiers.py --ecrire`. Ne pas la modifier à la main.
 
 Ce sont cent essais **différents** : la graine change les fichiers, les données, l'ordre des gestes et les erreurs du modèle. Les deux réglages reçoivent les mêmes cent variantes.
 
-**Pas de triche** : les variantes 1 à 100 ont servi à mettre au point. Les chiffres ci-dessous viennent des variantes 101 à 200, jamais vues avant.
+**Pas de triche** : les variantes 1 à 100 ont servi à mettre au point. Les chiffres ci-dessous viennent des variantes 301 à 400, jamais vues avant.
 
 | N° | Test | Copilot normal | Boîte à outils | Taux prouvé | Crédits, normal | Crédits, boîte | Écart |
 |---|---|---|---|---|---|---|---|
@@ -327,8 +327,6 @@ Le faux modèle se trompe dans {round(100 * ERROR)} % des modifications, et oubl
 |---|---|
 | Copilot normal | {held['normal'][0]} sur {held['normal'][1]} |
 | Boîte à outils, contrôle final | **{held['boite'][0]} sur {held['boite'][1]}** |
-
-Les deux totaux diffèrent un peu : pour « Réparer la CI », le chemin n'est pas le même, donc les erreurs tirées au sort non plus.
 
 C'est ce qui explique l'écart de réussite sur les modifications de code. Il faut un test dans le projet : sans test, une erreur passe des deux côtés.
 

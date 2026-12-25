@@ -72,7 +72,7 @@ class Arm(Bench):
         self.warm = getattr(self, "warm", set())
         new = key not in self.warm
         self.warm.add(key)
-        return 2700 if new else 600
+        return 2700 if new else 900
 
     def agent(self, task):
         if self.arm in ("normal", "peu"):
@@ -113,7 +113,7 @@ class Arm(Bench):
             code, out, err, late = 1, "", "trop long", True
         server.shutdown()
         server.server_close()
-        row = {"graine": seed, "bras": self.arm}
+        row = {"graine": seed, "bras": self.arm, **({"modele": os.environ.get("MODELE", "")} if self.endpoint else {})}
         if self.endpoint:
             why = judge(task, out) if not late else ["trop long"]
             row.update(appels=server.usage(), duree=round(time.time() - begin), outils=[server.most, 0], reponse=out.strip()[-400:])

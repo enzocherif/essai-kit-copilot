@@ -26,13 +26,13 @@ def test_rows():
 
 def test_images_are_valid():
     images = list((ROOT / "mesures/images").glob("*.svg"))
-    assert len(images) == 8
+    assert len(images) == 24
     for image in images:
         minidom.parse(str(image))
 
 
 def test_links():
-    for page in [ROOT / "README.md", ROOT / "PLAN-DE-TEST.md", ROOT / "simulation/SIMULATION.md", ROOT / "simulation/METIERS.md", ROOT / "simulation/FICHES.md", *(ROOT / "kit").glob("*.md")]:
+    for page in [ROOT / "README.md", ROOT / "PLAN-DE-TEST.md", ROOT / "ETUDE.md", ROOT / "simulation/SIMULATION.md", ROOT / "simulation/METIERS.md", ROOT / "simulation/FICHES.md", *(ROOT / "kit").glob("*.md")]:
         text = page.read_text(encoding="utf-8")
         for link in re.findall(r"\]\(([^)#\s]+)\)|(?:src|srcset)=\"([^\"]+)\"", text):
             link = unquote(link[0] or link[1])

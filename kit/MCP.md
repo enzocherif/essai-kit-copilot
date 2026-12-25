@@ -2,50 +2,67 @@
 
 ## Comment ça marche
 
-Un serveur MCP est un programme qui propose des outils (lire un ticket, chercher une page…). Le modèle ne lui parle pas : c'est VS Code qui fait l'intermédiaire. On paie à trois endroits.
+Un serveur MCP est un programme qui propose des outils (lire un ticket, chercher une page…). On paie à trois endroits.
 
-1. **Le catalogue.** Pour que le modèle sache quels outils existent, VS Code lui envoie leur description. À chaque appel, même si aucun ne sert.
-2. **Les réponses.** Une réponse entre dans la conversation et y reste : elle est renvoyée à tous les appels suivants. Un serveur bavard coûte donc bien plus que sa réponse.
+1. **Le catalogue.** VS Code envoie au modèle la description de tous les outils. À chaque appel, même si aucun ne sert.
+2. **Les réponses.** Une réponse entre dans la conversation et y reste : elle est renvoyée à tous les appels suivants.
 3. **Les allers-retours.** Chaque outil appelé oblige à relancer le modèle avec toute la conversation.
 
-VS Code peut charger le catalogue à la demande (« tool search »). Cela aide sur le point 1 seulement, dépend du modèle, et n'est pas toujours actif : nous avons vu 25 outils envoyés à un moment et 95 à un autre, sur le même PC.
+## La solution : appeler le serveur depuis le terminal
 
-## Que faire, du plus rentable au moins rentable
+Le modèle sait déjà écrire des commandes. On lui donne donc **une commande** au lieu de dizaines d'outils. Rien au catalogue, et la réponse passe par un **filtre** qui n'en garde que l'utile.
+
+Dans nos 500 cas avec serveur, c'est 53 % moins cher que les outils MCP bruts, et 27 % moins cher que notre ancienne méthode, le sous-agent ([l'étude](https://github.com/enzocherif/essai-kit-copilot/blob/main/ETUDE.md)).
+
+## Le faire (dans un projet où la boîte à outils est installée)
+
+1. **Voir ce que pèsent vos serveurs** : `python .github/eco/mcp_econome.py mesurer`. Il lit `.vscode/mcp.json`. Ajouter `--serveur NOM` pour le détail.
+2. **Choisir 2 à 5 outils** : `python .github/eco/mcp_econome.py appel NOM` les liste.
+3. **Brancher** : `python .github/eco/mcp_econome.py brancher NOM --outils outil1,outil2`. Cela ajoute quelques lignes aux consignes du projet, que tous les agents lisent. Pour retirer : `--enlever`.
+4. **Demander normalement** : « quel ticket parle du module B47 ? ». L'agent lance la commande tout seul.
+
+Pour essayer à la main :
+
+```
+python .github/eco/mcp_econome.py appel tickets lister_tickets etat=ouvert champs=id,titre
+python .github/eco/mcp_econome.py fouiller r1 B47
+```
+
+La seconde commande cherche dans la réponse gardée, sans rappeler le serveur.
+
+**Pour qu'aucun agent ne voie le catalogue**, même Copilot normal : déplacer le serveur de `.vscode/mcp.json` vers `.github/eco/serveurs.json`. VS Code ne lit pas ce fichier, la commande si.
+
+## Autres situations
 
 | Situation | Solution |
 |---|---|
-| Une commande existe (`gh`, `az`, `git`) | La commande, en choisissant les champs (`--json`, `--query`). Rien au catalogue |
-| Le serveur sert de temps en temps | Un **sous-agent** qui a seul accès au serveur. L'agent principal ne voit que sa réponse, en 15 lignes au plus |
-| Le serveur est bavard | Le **filtre** : 2 à 5 outils visibles, réponses allégées puis coupées à 4 000 caractères. Le reste est gardé en mémoire et le modèle peut y chercher (`search_saved_answer`). Quand la demande contient des mots cherchés, il garde les passages qui en parlent, pas le début du texte. Dans un journal de CI, il montre d'abord les lignes d'erreur |
+| Une commande existe déjà (`gh`, `az`, `git`) | L'utiliser, en choisissant les champs (`--json`, `--query`) |
+| Le serveur ouvre une page de connexion (OAuth) | Le laisser dans VS Code et créer un agent qui ne voit que lui : `mcp_econome.py agent NOM --outils outil1,outil2`. Le choisir à la main dans le chat |
+| Le terminal est interdit à l'agent | Brancher le filtre dans `mcp.json` (ci-dessous) |
 | Le serveur ne sert jamais | Le désactiver dans **Configure Tools** |
 
-## Le faire (dans un projet où le kit est installé)
+**Filtre dans `mcp.json`** : tout ce qui suit `--` est la commande d'origine.
 
-1. **Mesurer** : `python .github/eco/mcp_econome.py mesurer`. Il lit `.vscode/mcp.json`, lance vos serveurs locaux et affiche leur poids. `--serveur NOM` donne le détail.
-2. **Créer le sous-agent** : `python .github/eco/mcp_econome.py agent NOM --outils outil1,outil2`. L'agent Eco l'appelle tout seul quand il en a besoin.
-3. **Brancher le filtre** dans `.vscode/mcp.json` :
+```json
+"command": "python",
+"args": [".github/eco/mcp_econome.py", "filtre", "--outils", "outil1,outil2", "--max", "4000", "--", "npx", "-y", "le-serveur"]
+```
 
-   ```json
-   "command": "python",
-   "args": [".github/eco/mcp_econome.py", "filtre", "--outils", "outil1,outil2", "--max", "4000", "--", "npx", "-y", "le-serveur"]
-   ```
+Pour un serveur distant, remplacer la fin par `"--url", "https://...", "--entete", "Authorization: Bearer ${env:MON_JETON}"`.
 
-   Tout ce qui suit `--` est la commande d'origine du serveur. Pour un serveur distant (`url`), remplacer la fin par l'adresse :
+Le serveur GitHub sait limiter ses outils lui-même, avec l'en-tête `"X-MCP-Tools": "issue_read,pull_request_read"`.
 
-   ```json
-   "args": [".github/eco/mcp_econome.py", "filtre", "--outils", "outil1,outil2", "--url", "https://...", "--entete", "Authorization: Bearer ${env:MON_JETON}"]
-   ```
+## Ce que fait le filtre
 
-   Un serveur qui ouvre une page de connexion (OAuth) reste branché normalement, avec le sous-agent seul.
-4. **Vérifier** : `python sessions.py --outils` montre les outils qui remplissent le plus vos conversations.
-
-Le serveur GitHub sait limiter ses outils lui-même, avec l'en-tête `"X-MCP-Tools": "issue_read,pull_request_read"` dans `mcp.json`.
+- Il enlève les champs vides et les répétitions, puis coupe à 4 000 caractères. Rien n'est perdu : le reste est gardé sur le PC, dans le dossier temporaire.
+- Quand la demande contient des mots cherchés, il garde les passages qui en parlent. Dans un journal de CI, il montre d'abord les lignes d'erreur.
+- **Il calcule** le nombre, le minimum et le maximum de chaque liste : un petit modèle trie mal à l'œil.
+- **Il prévient** (`[MAYBE INCOMPLETE`) quand la réponse ressemble à une page parmi d'autres.
 
 ## À savoir
 
-- **Un petit modèle trie mal à l'œil.** Dans un essai, il a reçu les 12 bonnes dates et s'est trompé de plus ancienne. Le filtre calcule donc lui-même le nombre, le minimum et le maximum de chaque liste.
-- **Une page n'est pas toute la liste.** Dans un autre essai, le modèle a demandé 50 tickets sur 120, n'a rien trouvé, et a répondu « ce ticket n'existe pas ». Le filtre écrit maintenant `[MAYBE INCOMPLETE` quand la réponse ressemble à une page pleine, et le sous-agent ne met plus de petite limite.
-- Un sous-agent a un coût de départ. Pour une seule petite question, la commande reste moins chère.
+- La commande tourne avec **vos droits**. N'autoriser que des outils de lecture si vous laissez l'agent travailler seul.
+- Les autorisations MCP de VS Code ne s'appliquent pas à cette commande. Si votre entreprise n'accepte que certains serveurs, demander avant.
+- Chaque appel relance le serveur : 1 à 3 secondes de plus. Un serveur qui garde une session ouverte entre deux appels ne convient pas.
 - Le mode serveur distant est testé avec de faux serveurs, pas encore avec un vrai.
 - Les poids affichés sont des estimations (4 caractères par token).
-- Si votre entreprise n'autorise que certains serveurs, un serveur derrière le filtre peut être refusé : faire valider la ligne modifiée.

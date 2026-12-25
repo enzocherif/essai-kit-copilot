@@ -27,7 +27,7 @@ Il faut Git et Python 3.9 ou plus.
 | Presque tout, ou plusieurs langages à la fois | agent **Eco**, modèle **Haiku** |
 | Un seul domaine | l'agent spécialisé (tableau suivant), modèle **Haiku** |
 | Architecture, plusieurs parties ou langages, erreur qui a résisté à un essai | agent **Expert** (Sonnet, sinon Opus) |
-| Gros changement à faire relire | « Lance le sous-agent Verifier avec cette demande : … » |
+| Gros changement à faire relire | un **nouveau chat** avec l'agent **Verifier**, en collant la demande d'origine |
 | Demande qui revient souvent | `/automatiser` : elle devient un script, sans crédits |
 
 - **Enchaîner les petites demandes liées dans la même conversation.** En ouvrir une nouvelle quand le sujet change, ou vers 50 000 tokens : chaque ouverture repaie le début au prix fort, mais une longue conversation renvoie tout l'historique. Haiku coûte 5 fois plus cher au-delà de 100 000 tokens.
@@ -45,8 +45,7 @@ Il faut Git et Python 3.9 ou plus.
 | **Donnees** | Gros journaux, CSV, Excel : un script lit le fichier, jamais le modèle |
 | **Tests** | Tests manquants, en échec ou instables |
 | **Docs** | Markdown : écrire, raccourcir, trouver ce qui est périmé |
-| **GitHub** | Tickets, pull requests, pipelines. Eco peut l'appeler tout seul |
-| **MCP …** | Un par serveur MCP, créé en une commande : voir `MCP.md` |
+| **GitHub** | Tickets, pull requests, pipelines |
 | **Expert**, **Verifier** | Problème difficile ; relecture indépendante |
 
 Pourquoi pas un seul agent qui sait tout ? Ses consignes et ses outils seraient envoyés à chaque appel. Pourquoi pas cinquante ? On ne saurait plus lequel choisir. Pour un besoin de plus, copier un fichier de `.github/agents`, garder moins de 15 lignes et le minimum d'outils.
@@ -59,6 +58,7 @@ Catalogues sérieux où piocher, un élément à la fois : `dotnet/skills` (équ
 |---|---|
 | Agent **Eco** | Liste d'outils courte : 14 au lieu de 95. Crédits divisés par presque deux dans nos essais (`RESULTATS.md`) |
 | Consignes et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
+| Serveurs MCP au terminal (`MCP.md`) | Aucun outil MCP au catalogue, réponses raccourcies |
 | Contrôle final (`.github/eco`) | Lance les tests des parties modifiées, une fois, quand l'agent dit avoir fini. Vaut aussi pour les YAML, les JSON et les documents d'un dossier qui a un test. S'ils échouent, l'agent corrige. Aucun token s'ils passent |
 | Alerte de conversation longue | Une fois, à 50 000 tokens |
 

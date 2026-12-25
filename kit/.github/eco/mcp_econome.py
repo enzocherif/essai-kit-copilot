@@ -292,6 +292,14 @@ def fit(rows, limit, words=()):
     return fill_up([shorten(x, 160, words) for x in rows], limit)
 
 
+def best_first(rows, words):
+    """The records whose title or other short field has the words asked for come first: the others may be cut."""
+    if not words:
+        return rows
+    score = lambda x: sum(w in names for names in [plain(" ".join(v for v in x.values() if isinstance(v, str) and len(v) <= 80 and "://" not in v))] for w in words)
+    return sorted(rows, key=score, reverse=True)
+
+
 def shorten(value, size, words=()):
     if isinstance(value, str) and len(value) > size + 40:
         text = passages(value, words, size) if words else value[:size]
@@ -360,7 +368,7 @@ class Answers:
             return text
         if not rows:
             return f"{text[:self.limit]}\n{self.cut(full, f'{self.limit} of {len(text)} characters shown')}"
-        shown, number = fit(rows, self.limit, self.words)
+        shown, number = fit(best_first(rows, self.words), self.limit, self.words)
         about = dump(clean(around))[:500] if around else ""
         return "\n".join(x for x in (about, shown, facts, self.cut(full, f"{number} of {len(rows)} items shown, long texts shortened")) if x)
 
@@ -657,11 +665,10 @@ def list_http(server, folder, limit):
 
 
 def measure(args):
-    path = config_of(args)
-    if not path.exists():
-        print(f"{path} est absent. Donner le fichier avec --config (celui de l'utilisateur s'ouvre avec « MCP: Open User Configuration »).")
+    servers, path = config_of(args)
+    if not servers:
+        print(f"{path} : aucun serveur. Donner le fichier avec --config (celui de l'utilisateur s'ouvre avec « MCP: Open User Configuration »).")
         return 1
-    servers = read_jsonc(path).get("servers") or {}
     total, folder = 0, Path.cwd()
     for name, server in servers.items():
         if args.serveur and name != args.serveur:
@@ -721,16 +728,47 @@ def signature(tool):
     return f"{tool['name']}({', '.join(names)})  {first[:120]}".rstrip()
 
 
+LOOK = f"Pour chercher un mot dans la derniere reponse : {ME} fouiller MOT"
+
+
+def loosely(argv):
+    """`appel` as models write it: `--query x`, `--query=x` and `query=x` are the same thing. Return (server, tool, pairs, our own options)."""
+    names, pairs, ours, i = [], [], [], 0
+    while i < len(argv):
+        word, following = argv[i], argv[i + 1] if i + 1 < len(argv) else None
+        i += 1
+        if word in ("--outils", "--config", "--max", "--delai") and following is not None:
+            ours += [word, following]
+            i += 1
+        elif word in ("-h", "--help"):
+            ours.append(word)
+        elif re.match(r"--?[A-Za-z]", word):
+            key, equal, value = word.lstrip("-").partition("=")
+            if not equal and following is not None and not re.match(r"--?[A-Za-z]", following):
+                value, i = following, i + 1
+            pairs.append(f"{key}={value or 'true'}")
+        elif len(names) < 2 and not pairs and "=" not in word:
+            names.append(word)
+        else:
+            pairs.append(word)
+    return names, pairs, ours
+
+
 def typed(schema, pairs):
     """cle=valeur -> the types that the server expects."""
-    out = {}
+    out, fields = {}, schema.get("properties") or {}
+    loose = [p for p in pairs if not re.match(r"[\w.-]+=", p)]
+    if loose:  # words without a name: for the only field that can take them
+        texts = [n for n, v in fields.items() if isinstance(v, dict) and v.get("type", "string") == "string" and not v.get("enum")]
+        search = [n for n in texts if QUESTION.search(n)] or [n for n in texts if n in (schema.get("required") or [])] or texts
+        if len(search) != 1:
+            raise ValueError(f"« {' '.join(loose)} » : ecrire cle=valeur. Champs : {', '.join(fields) or 'aucun'}. {LOOK}")
+        pairs = [p for p in pairs if p not in loose] + [f"{search[0]}={' '.join(loose)}"]
     for pair in pairs:
-        key, equal, value = pair.partition("=")
-        if not equal:
-            raise ValueError(f"« {pair} » : ecrire cle=valeur")
-        known = (schema.get("properties") or {}).get(key)
-        if known is None and schema.get("properties"):
-            raise ValueError(f"pas de champ {key}. Champs : {', '.join(schema['properties'])}")
+        key, _, value = pair.partition("=")
+        known = fields.get(key)
+        if known is None and fields:
+            raise ValueError(f"pas de champ {key}. Champs : {', '.join(fields)}. {LOOK}")
         kind = (known or {}).get("type")
         kind = next((k for k in kind if k != "null"), None) if isinstance(kind, list) else kind
         if kind in ("integer", "number"):
@@ -769,12 +807,16 @@ PRIVATE = ".github/eco/serveurs.json"  # same format as .vscode/mcp.json, but VS
 
 
 def config_of(args):
-    return Path(args.config or (PRIVATE if Path(PRIVATE).exists() else ".vscode/mcp.json"))
+    """The project's servers: those of VS Code, then the private ones."""
+    paths = [Path(x) for x in ([args.config] if args.config else [".vscode/mcp.json", PRIVATE]) if Path(x).exists()]
+    servers = {}
+    for path in paths:
+        servers.update(read_jsonc(path).get("servers") or {})
+    return servers, " et ".join(map(str, paths)) or args.config or ".vscode/mcp.json"
 
 
 def call(args):
-    folder, path = Path.cwd(), config_of(args)
-    servers = (read_jsonc(path).get("servers") or {}) if path.exists() else {}
+    folder, (servers, path) = Path.cwd(), config_of(args)
     if args.serveur not in servers:
         print(f"Serveur {args.serveur} absent de {path}. Serveurs : {', '.join(servers) or 'aucun'}.")
         return 1
@@ -807,6 +849,9 @@ def call(args):
             print("\n".join(signature(t) for t in tools if not chosen or t["name"] in chosen))
             return 0
         tool = next((t for t in tools if t["name"] == args.outil), None)
+        if tool is None and args.outil in ("fouiller", SEARCH):
+            print(find(folder, args.valeurs, args.max))
+            return 0
         if tool is None:
             print(f"Pas d'outil {args.outil}. Outils : {', '.join(t['name'] for t in tools)}")
             return 1
@@ -827,12 +872,20 @@ def call(args):
 SERVERS = f"""<!-- serveurs -->
 # Servers
 
-These servers hold data that is not in the repository. Do not search the files for it: run the command in the terminal.
+This data is on servers, NOT in the repository: no folder and no file has it. When a request needs it, your first step is the command below, in the terminal. Do not search the files.
 
 `{ME} appel SERVER TOOL key=value key2=a,b`
 
-Quotes around a value with spaces. Use the server's own filters and fields first. A long answer is shortened and kept: search inside it with the command it gives, do not ask again. "[MAYBE INCOMPLETE" means one page: get the rest before you count or answer "not found".
+Quotes around a value with spaces. A long answer is shortened and kept. To find a word in the last answer, do not ask the server again: `{ME} fouiller WORD`. "[MAYBE INCOMPLETE" means one page: get the rest before you count or answer "not found".
 """
+
+
+def example(line):
+    """The first tool, with the field a model will need first."""
+    name, _, names = line[2:].partition("(")
+    names = [n for n in names.partition(")")[0].split(", ") if n]
+    ask = next((n for n in names if QUESTION.search(n.partition("?")[0])), None) or next((n for n in names if "?" not in n), None)
+    return name + (f' {re.split("[?:]", ask)[0]}="WORDS"' if ask else "")
 
 
 def connect_servers(args):
@@ -854,7 +907,7 @@ def connect_servers(args):
             print("\n".join(lines))
             return 1
         known[args.serveur] = "".join(f"- {x}\n" for x in lines)
-    body = SERVERS + "".join(f"\n## {name}\n\nExample: `{ME} appel {name} {lines[2:].split('(')[0]}`\n\n{lines}" for name, lines in known.items()) + "<!-- fin serveurs -->\n" if known else ""
+    body = SERVERS + "".join(f"\n## {name}\n\nExample: `{ME} appel {name} {example(lines.split(chr(10))[0])}`\n\n{lines}" for name, lines in known.items()) + "<!-- fin serveurs -->\n" if known else ""
     text = text[:found.start()] + "\n" + text[found.end():] if found else text
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text((text.rstrip("\n") + "\n\n" + body).lstrip("\n") if body else text, encoding="utf-8")
@@ -864,8 +917,16 @@ def connect_servers(args):
     return 0
 
 
+def find(folder, words, size, **more):
+    """Search inside a kept answer: the one named first (r3), otherwise the last one."""
+    kept = OnDisk(max(size, 0), folder)
+    named = bool(words) and re.fullmatch(r"r\d+", words[0]) is not None
+    ref = words[0] if named else next(reversed(kept.saved), "r0")
+    return kept.search({"ref": ref, "query": " ".join(words[named:]), **more})
+
+
 def look(args):
-    print(OnDisk(max(args.max, 0), Path.cwd()).search({"ref": args.ref, "query": " ".join(args.mots), "sort": args.tri, "offset": args.debut, "limit": args.nombre}))
+    print(find(Path.cwd(), args.mots, args.max, sort=args.tri, offset=args.debut, limit=args.nombre))
     return 0
 
 
@@ -924,7 +985,6 @@ def main(argv=None):
     c = sub.add_parser("appel")
     c.add_argument("serveur")
     c.add_argument("outil", nargs="?")
-    c.add_argument("valeurs", nargs="*")
     c.add_argument("--outils")
     c.add_argument("--config")
     c.add_argument("--max", type=int, default=4000)
@@ -938,14 +998,18 @@ def main(argv=None):
     b.add_argument("--max", type=int, default=4000)
     b.add_argument("--delai", type=int, default=60)
     l = sub.add_parser("fouiller")
-    l.add_argument("ref")
     l.add_argument("mots", nargs="*")
     l.add_argument("--tri")
     l.add_argument("--debut", type=int, default=0)
     l.add_argument("--nombre", type=int, default=10)
     l.add_argument("--max", type=int, default=4000)
+    pairs = []
+    if argv[:1] == ["appel"]:
+        names, pairs, ours = loosely(argv[1:])
+        argv = ["appel", *names, *ours]
     args = parser.parse_args(argv)
     if args.action == "appel":
+        args.valeurs = pairs
         return call(args)
     if args.action == "brancher":
         return connect_servers(args)

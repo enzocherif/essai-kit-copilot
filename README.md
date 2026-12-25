@@ -9,7 +9,7 @@ Agents courts, filtre MCP et diagnostic, pour VS Code sous Windows.</p>
 <img alt="Aucune dépendance" src="https://img.shields.io/badge/d%C3%A9pendances-aucune-257de0">
 </p>
 
-<p align="center"><a href="#installer">Installer</a> · <a href="#les-résultats">Résultats</a> · <a href="#comment-ça-marche">Comment ça marche</a> · <a href="PLAN-DE-TEST.md">Plan de test</a> · <a href="mesures/STATISTIQUES.md">Statistiques</a> · <a href="simulation/FICHES.md">100 essais</a> · <a href="simulation/METIERS.md">15 métiers</a></p>
+<p align="center"><a href="#installer">Installer</a> · <a href="#les-résultats-dans-vs-code">Résultats</a> · <a href="#comment-ça-marche">Comment ça marche</a> · <a href="ETUDE.md">L'étude</a> · <a href="PLAN-DE-TEST.md">Plan de test</a> · <a href="mesures/STATISTIQUES.md">Statistiques</a> · <a href="simulation/FICHES.md">100 essais</a> · <a href="simulation/METIERS.md">15 métiers</a></p>
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="mesures/images/comparaison-sombre.svg">
@@ -53,34 +53,54 @@ La suite est dans la [notice](kit/LISEZMOI.md). Au travail, commencer par [AU-TR
 | Faire relire un gros changement | **Verifier** |
 | Gros journaux, CSV, Excel | **Donnees** |
 | Règles d'un seul domaine | **DotNet**, **Python**, **Web**, **Azure**, **Tests**, **Docs**, **GitHub** |
-| Un serveur MCP | un agent **MCP …**, créé en une commande |
+| Un serveur MCP (tickets, wiki…) | **Eco** aussi, après l'avoir [branché en une commande](kit/MCP.md) |
 
 ## Comment ça marche
 
 ```mermaid
 flowchart TB
-    V([Votre demande]) --> E["<b>Eco</b><br>14 outils au lieu de 95"]
+    V([Votre demande]) --> E["<b>Eco</b><br>une liste d'outils courte"]
     E --> C[Code et terminal]
-    E -->|question précise| S["<b>Sous-agent MCP</b><br>contexte à part"]
-    S --> F["<b>Filtre</b><br>passages utiles seulement"]
+    C -->|une commande| F["<b>Filtre</b><br>passages utiles seulement"]
     F <--> M[(Serveur MCP)]
     C --> T{"Tests<br>à la fin"}
     T -->|échec| E
     T -->|réussite| R([Réponse])
-    S --> R
 ```
 
 | Pièce | Ce qu'elle évite |
 |---|---|
 | Agent **Eco** | Renvoyer 95 outils à chaque appel |
-| **Sous-agent MCP** | Garder les longues réponses d'un serveur dans la conversation |
+| **MCP au terminal** | Envoyer le catalogue des serveurs : l'agent les appelle par une commande |
 | **Filtre MCP** | Lire toute une réponse : une page de 23 800 caractères est réduite à 2 800, avec le bon passage |
 | **Contrôle final** | Lancer les tests plusieurs fois : ils tournent une fois, sans tokens s'ils passent |
 | **Diagnostic** | Deviner : il classe vos dépenses, de la plus grosse à la plus petite |
 
-## Les résultats
+## Pourquoi ça marche : l'étude
 
-De vraies conversations dans VS Code, avec les crédits enregistrés par Copilot.
+À chaque appel, Copilot renvoie tout : outils, consignes, conversation. Le prix suit donc une équation simple. Sur 25 vraies conversations, elle calcule 11,41 crédits pour 11,38 facturés.
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-appels-sombre.svg">
+<img alt="À chaque appel, Copilot renvoie la liste des outils, les consignes et toute la conversation" src="mesures/images/etude-appels-clair.svg" width="100%">
+</picture>
+
+Pour savoir **quelle pièce** fait gagner, nous avons rejoué les mêmes 2 000 cas en changeant un seul élément à la fois :
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-pieces-sombre.svg">
+<img alt="Prix moyen d'une demande pour chaque réglage" src="mesures/images/etude-pieces-clair.svg" width="100%">
+</picture>
+
+- **Face à un Copilot déjà bien réglé : 34 % de moins.** Face à un Copilot où tout est branché : 73 % de moins.
+- **Notre ancien sous-agent MCP faisait perdre de l'argent.** L'étude l'a montré, la version 9 le retire.
+- **Le gain baisse avec la longueur** : 15 % pour une demande dix fois plus longue.
+
+L'équation, ce que d'autres ont essayé, les limites : **[lire l'étude](ETUDE.md)**.
+
+## Les résultats dans VS Code
+
+De vraies conversations, avec les crédits enregistrés par Copilot. Elles datent de la version 8.3, avant le retrait du sous-agent.
 
 <!-- chiffres -->
 | Demande | Copilot normal | Boîte à outils | Écart moyen | Pire cas |
@@ -156,6 +176,7 @@ python -m pytest tests
 | Document | Pour |
 |---|---|
 | [Notice](kit/LISEZMOI.md) | Installer, utiliser, régler |
+| [L'étude](ETUDE.md) | Pourquoi ça marche, avec les preuves et les schémas |
 | [Au travail](kit/AU-TRAVAIL.md) | Les premières choses à faire, avec un message prêt pour l'administrateur |
 | [Coûts](kit/COUTS.md) | Tout ce qui consomme des crédits, et quoi faire |
 | [MCP](kit/MCP.md) | Rendre un serveur MCP économe |

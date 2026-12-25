@@ -24,6 +24,7 @@
 | `test_sessions.py` | Lecture des conversations, attente des sous-agents |
 | `test_credits.py` | Rapport d'usage GitHub, part des relectures automatiques |
 | `test_simulation.py` | Faux modèle, faux serveurs, calcul des crédits, écart avec les vraies conversations |
+| `test_etude.py` | L'équation et ses conséquences, tableaux et schémas de l'étude à jour |
 | `test_metiers.py` | 20 tests × 100 variantes : données, critères, seuils, pages à jour |
 | `test_statistiques.py` | Chiffres du README et graphiques à jour, liens valides |
 
@@ -45,15 +46,21 @@ Dernier résultat, boîte à outils : **2 000 sur 2 000**. Le but, les variation
 | Modifier du code et des réglages | C#, Python, web, C embarqué, déploiement, Bicep, paramètres par site, tests, manuel | un oubli dans un des fichiers, une valeur fausse, un test pas lancé |
 | Répondre sur des fichiers | écarts de configuration, gros journal, exigences, relecture de document, relecture de code, architecture | une lecture coupée, un compte faux, une liste incomplète |
 | Lire un serveur MCP | chercher un ticket, compter, wiki, cause d'échec de la CI | une liste coupée sans le dire, un ancien tableau, une cause noyée dans 4 000 lignes |
-| Les deux à la suite | réparer la CI | une cause mal transmise par le sous-agent |
+| Les deux à la suite | réparer la CI | une cause mal recopiée du serveur vers le code |
 
 **Pour ne pas se tromper soi-même**
 
-- Les variantes 1 à 100 servent à mettre au point. Le résultat publié vient des variantes 101 à 200, jamais vues avant.
+- Les variantes 1 à 100 servent à mettre au point. Le résultat publié vient des variantes 301 à 400, jamais vues avant.
 - Les deux réglages reçoivent la même variante, et le faux modèle y fait les mêmes gestes et les mêmes erreurs.
 - La bonne réponse est tirée au sort avant l'essai. Le faux modèle ne répond qu'avec ce que Copilot lui a envoyé.
 
 `python simulation/essais_metiers.py Journal PageWeb --fois 100`
+
+### Une pièce à la fois
+
+Savoir que l'ensemble marche ne dit pas **quelle pièce** fait gagner. [L'étude](ETUDE.md) rejoue les mêmes 2 000 cas en changeant un seul élément à chaque fois.
+
+**Règle : une pièce reste seulement si la retirer coûte plus cher, ou fait plus d'erreurs.** C'est ainsi que le sous-agent MCP est sorti de la boîte à outils.
 
 ## Niveau 4 : essais réels
 
@@ -129,4 +136,5 @@ Chaque demande est posée avec Copilot normal, puis avec la boîte à outils, su
 | v8.3, par la simulation | Conseil « une conversation par tâche » : 12 % plus cher pour de petites demandes à la suite | conseil corrigé, alerte à 50 000 tokens au lieu de 80 000 |
 | v8.4, par les 100 variantes | Journal de CI : la recherche rendait dix fois « 0 Error(s) » et cachait la cause | le filtre montre les lignes d'erreur, et regroupe les lignes semblables |
 | v8.4, par les 100 variantes | Contrôle final jamais lancé quand seuls des YAML, JSON ou documents changent | lancé dès que le dossier modifié a un test |
+| v9, par l'étude | Le sous-agent MCP coûtait plus qu'il n'économisait, même sans serveur : +12 % sur du code | retiré, les serveurs s'appellent depuis le terminal |
 | Copilot | Modèle demandé remplacé par un autre sans avertissement | vérifier le nom affiché sous la réponse |

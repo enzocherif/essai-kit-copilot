@@ -16,7 +16,7 @@ def test_fifteen_profiles_and_a_hundred_runs():
         assert sum(p.tasks.values()) == 100
     for name in TASKS:
         for setting in ("normal", "boite"):
-            assert [r["graine"] for r in metiers.RUNS[name][setting]] == list(range(101, 201))
+            assert [r["graine"] for r in metiers.RUNS[name][setting]] == list(range(301, 401))
 
 
 def test_every_test_passes_its_threshold():
@@ -24,7 +24,7 @@ def test_every_test_passes_its_threshold():
         good, number = metiers.count(name, "boite")
         assert good >= 95 and number == 100, name
         assert metiers.mean(name, "boite") < metiers.mean(name, "peu") < metiers.mean(name, "tous"), name
-        assert all(r["outils"][0] <= 16 and r["outils"][1] <= 4 for r in metiers.RUNS[name]["boite"]), name
+        assert all(r["outils"][0] <= 14 and not r["outils"][1] for r in metiers.RUNS[name]["boite"]), name
 
 
 def test_cost_is_the_measured_one():

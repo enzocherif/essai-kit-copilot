@@ -180,6 +180,17 @@ def test_passages_random():
     for _ in range(300):
         t="".join(R.choice(["mot ","capteur ","é ","\n","\n\n","# T\n\n","| a | b |\n","| --- | --- |\n","x"*50]) for _ in range(R.randint(0,300)));n=R.choice([50,200,900]);x=M.passages(t,R.choice([[],["capteur"],["absent"]]),n);assert len(x)<=n+30 and isinstance(x,str) and (len(t)>n or x==t)
 # ---------------------------------------------------------------- un serveur depuis le terminal
+SAME=[["wiki","chercher_pages","query=module maintenance"],["wiki","chercher_pages","module maintenance"],["wiki","chercher_pages","module","maintenance"],["wiki","chercher_pages","--query","module maintenance"],["wiki","chercher_pages","--query=module maintenance"],["--max","4000","wiki","chercher_pages","-query","module maintenance"]]
+@pytest.mark.parametrize("words",SAME)
+def test_every_way_to_write_the_same_call(tmp_path,words):
+    """Vu avec de vrais modeles : ils ecrivent --query x, --query=x, ou le mot tout seul."""
+    project(tmp_path);first=run(tmp_path,"appel",*SAME[0]).stdout;o=run(tmp_path,"appel",*words).stdout;assert re.sub(r"r\d+","r",o)==re.sub(r"r\d+","r",first) and o.startswith('[{"titre":"maintenance"')
+def test_search_the_last_answer(tmp_path):
+    sys.path.insert(0,str(SIMULATED.parent));import donnees
+    d=donnees.tickets("85");project(tmp_path);run(tmp_path,"appel","tickets","lister_tickets")
+    for words in(["fouiller",d["code"]],["fouiller","r1",d["code"]],["appel","tickets","fouiller",d["code"]]): assert d["phrase"] in run(tmp_path,*words).stdout,words
+    assert "Unknown ref" in run(tmp_path/".vscode","fouiller","mot").stdout
+def test_best_title_first(): r=[{"titre":f"page {i}","texte":"module maintenance "*9} for i in range(9)]+[{"titre":"Maintenance","texte":"x"}];assert M.best_first(r,["module","maintenance"])[0]["titre"]=="Maintenance" and M.best_first(r,[]) is r and M.best_first(r,["zut"])==r
 SIMULATED = Path(__file__).resolve().parent.parent / "simulation" / "serveur.py"
 def project(tmp,seed="85",place=".vscode/mcp.json",wrap=False,**more):
     raw=[sys.executable,str(SIMULATED)];one=lambda n:raw+[n,seed];filtered=lambda c:[sys.executable,str(Path(M.__file__)),"filtre","--outils","x","--",*c]
@@ -197,10 +208,10 @@ def test_call_and_search_again_in_another_process(tmp_path,wrap):
 def test_call_types(tmp_path):
     project(tmp_path);o=run(tmp_path,"appel","tickets","lister_tickets","limite=2","champs=id").stdout;assert o.count('"id"')==2 or "rows" in o
     t=lambda kind,v:M.typed({"properties":{"a":{"type":kind}}},["a="+v])["a"];assert (t("integer","3"),t("number","1.5"),t("boolean","oui"),t("array","a, b"),t("array","[1]"),t("object",'{"x":1}'),t("string","3"),t(["null","integer"],"4"))==(3,1.5,True,["a","b"],[1],{"x":1},"3",4)
-@pytest.mark.parametrize("args,words",[(("rien",),"Serveur rien absent"),(("tickets","zut"),"Pas d'outil zut"),(("tickets","lister_tickets","zut=1"),"pas de champ zut"),(("tickets","lister_tickets","limite"),"ecrire cle=valeur"),(("tickets","lister_tickets","limite=beaucoup"),"Echec")])
+@pytest.mark.parametrize("args,words",[(("rien",),"Serveur rien absent"),(("tickets","zut"),"Pas d'outil zut"),(("tickets","lister_tickets","zut=1"),"pas de champ zut"),(("tickets","lister_tickets","un","mot"),"ecrire cle=valeur"),(("tickets","lister_tickets","--filtre","A80"),"fouiller MOT"),(("tickets","lister_tickets","limite=beaucoup"),"Echec")])
 def test_call_mistakes(tmp_path,args,words): project(tmp_path);o=run(tmp_path,"appel",*args);assert o.returncode==1 and words in o.stdout and "Traceback" not in o.stderr
 def test_call_dead_server(tmp_path): project(tmp_path,mort={"command":sys.executable,"args":["-c","1"]},absent={"command":"programme-absent"});assert "Echec" in run(tmp_path,"appel","mort").stdout and "Echec" in run(tmp_path,"appel","absent").stdout
-def test_private_file_first(tmp_path): project(tmp_path);project(tmp_path,place=".github/eco/serveurs.json",seul={"command":sys.executable,"args":[str(SIMULATED),"wiki","3"]});assert run(tmp_path,"appel","seul").returncode==0 and "seul" in run(tmp_path,"mesurer").stdout
+def test_private_file_too(tmp_path): project(tmp_path);project(tmp_path,place=".github/eco/serveurs.json",seul={"command":sys.executable,"args":[str(SIMULATED),"wiki","3"]});assert run(tmp_path,"appel","seul").returncode==0;(tmp_path/".github/eco/serveurs.json").write_text(json.dumps({"servers":{"prive":{"command":sys.executable,"args":[str(SIMULATED),"wiki","3"]}}}),encoding="utf-8");assert run(tmp_path,"appel","prive").returncode==0 and run(tmp_path,"appel","tickets").returncode==0 and "prive" in run(tmp_path,"mesurer").stdout
 def test_connect_servers(tmp_path):
     project(tmp_path);f=tmp_path/".github/copilot-instructions.md";f.parent.mkdir(exist_ok=True);f.write_text("# Regles\n\nUne regle.\n",encoding="utf-8")
     assert run(tmp_path,"brancher","tickets","--outils","lister_tickets").returncode==0 and run(tmp_path,"brancher","wiki","--outils","lire_page").returncode==0;t=f.read_text(encoding="utf-8");assert t.startswith("# Regles\n\nUne regle.\n\n<!-- serveurs -->") and t.count("# Servers")==1 and "appel tickets lister_tickets`" in t and "- lire_page(titre?)" in t and M.tokens(t)<400
