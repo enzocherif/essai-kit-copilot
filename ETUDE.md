@@ -115,7 +115,7 @@ Une compression parfaite rapporte donc peu, et un seul appel de plus suffit à l
 - **Un faux modèle**, qui fait les mêmes gestes et les mêmes erreurs partout (seule exception : les erreurs de « Réparer la CI », tirées au sort à part). Le hasard d'un vrai modèle ne peut ni créer ni cacher une économie.
 - **Cas 1 à 100** pour la mise au point, **201 à 300** pour ces résultats.
 
-Les deux dernières lignes du tableau suivant ont été imaginées après un essai sur 60 cas de mise au point. Elles ont donc été vérifiées une seconde fois, [plus bas](#la-vérification), sur des cas jamais vus.
+Les deux dernières lignes du tableau suivant ont été imaginées après un essai sur 60 cas de mise au point. Elles ont donc été vérifiées une seconde fois, [plus bas](#la-vérification), sur des cas jamais vus. La v9 de cette partie est la première version, avant les corrections de la [partie 6](#6-et-avec-un-vrai-modèle-dia-).
 
 ## 5. Une pièce à la fois
 
@@ -266,7 +266,7 @@ Gardés, parce que l'essai les confirme : la liste d'outils courte, le filtre, l
 
 ## 8. Limites
 
-- **Un seul vrai modèle, très petit, et 97 cas.** Haiku ou Sonnet se perdraient moins, des deux côtés.
+- **Un seul vrai modèle, très petit, et 97 cas.** Haiku ou Sonnet se perdraient sans doute moins, des deux côtés. À vérifier.
 - **Le faux modèle ne se fatigue pas et ne se trompe pas de commande.** Il mesure un prix, pas une intelligence.
 - **Les demandes sont courtes** : 2 à 8 appels. Au-delà, c'est l'équation qui prolonge.
 - **Copilot en ligne de commande, pas VS Code.** Même moteur, mais l'éditeur ajoute ses propres outils.
