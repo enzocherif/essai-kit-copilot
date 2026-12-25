@@ -121,7 +121,7 @@ class Arm(Bench):
         args = [shutil.which("copilot"), "-p", mark + task.question, "--allow-all-tools", "--allow-all-paths", "--disable-builtin-mcps", "--additional-mcp-config", "@" + str(config), *self.agent(task)]
         begin, late = time.time(), False
         try:
-            done = moteur.subprocess.run(args, cwd=self.folder, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1500 if self.endpoint else 300)
+            done = moteur.subprocess.run(args, cwd=self.folder, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900 if self.endpoint else 300)
             code, out, err = done.returncode, done.stdout, done.stderr
         except moteur.subprocess.TimeoutExpired:
             code, out, err, late = 1, "", "trop long", True
@@ -149,12 +149,13 @@ class Relay(faux_modele.Server):
     """Entre Copilot et un vrai modele : transmet tout, et note les tokens comptes par le modele."""
 
     def __init__(self, target):
-        self.target, self.most = target.rstrip("/"), 0
+        self.target, self.most, self.slow = target.rstrip("/"), 0, True
         super().__init__(self.forward)
 
     def forward(self, request, number):
         self.most = max(self.most, len(request.get("tools") or []))
-        body = {**request, "stream": False, "temperature": 0.2, "seed": 7}
+        body = {**request, "stream": False, "temperature": 0.2, "seed": 7, "max_tokens": 1500}
+        body.pop("max_completion_tokens", None)
         body.pop("stream_options", None)
         ask = urllib.request.Request(self.target + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
         try:
@@ -162,6 +163,7 @@ class Relay(faux_modele.Server):
         except urllib.error.HTTPError as exc:
             return {"text": "", "error": exc.read(300).decode("utf-8", "replace"), "usage": {}}
         message = data["choices"][0]["message"]
+        print(f"      appel {number} : {data.get('usage', {}).get('prompt_tokens')} tokens, {(data.get('usage', {}).get('prompt_tokens_details') or {}).get('cached_tokens')} du cache, {data.get('usage', {}).get('completion_tokens')} ecrits, {round(sum((data.get('timings') or {}).get(k, 0) for k in ('prompt_ms', 'predicted_ms')) / 1000)} s", flush=True)
         tools = []
         for c in message.get("tool_calls") or []:
             try:

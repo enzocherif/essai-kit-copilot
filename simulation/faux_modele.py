@@ -38,8 +38,27 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send(json.dumps({"object": "list", "data": [{"id": "faux-modele", "object": "model"}]}).encode())
 
+    def wait(self):
+        """Un vrai modele peut mettre des minutes : un signe de vie toutes les cinq secondes, sinon Copilot recommence sa demande."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection, over = True, threading.Event()
+
+        def beat():
+            while not over.wait(5):
+                try:
+                    self.wfile.write(b": attente\n\n")
+                    self.wfile.flush()
+                except OSError:
+                    return
+        threading.Thread(target=beat, daemon=True).start()
+        return over
+
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        over = self.wait() if getattr(self.server, "slow", False) and request.get("stream") else None
         with self.server.lock:
             number = len(self.server.calls)
             self.server.calls.append({"time": time.time(), "path": self.path, "request": request})
@@ -55,7 +74,13 @@ class Handler(BaseHTTPRequestHandler):
             chunks += [{"delta": {"tool_calls": [c]}, "finish_reason": None} for c in calls]
             chunks.append({"delta": {}, "finish_reason": reason})
             lines = [{**base, "object": "chat.completion.chunk", "choices": [{"index": 0, **c}]} for c in chunks] + [{**base, "object": "chat.completion.chunk", "choices": [], "usage": usage}]
-            self.send(("".join(f"data: {json.dumps(x)}\n\n" for x in lines) + "data: [DONE]\n\n").encode(), "text/event-stream")
+            body = ("".join(f"data: {json.dumps(x)}\n\n" for x in lines) + "data: [DONE]\n\n").encode()
+            if over:
+                over.set()
+                self.wfile.write(body)
+                self.wfile.flush()
+            else:
+                self.send(body, "text/event-stream")
         else:
             for c in calls:
                 c.pop("index")
