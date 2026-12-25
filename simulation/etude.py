@@ -9,11 +9,11 @@ Les bras :
   court         une liste d'outils courte, et les outils bruts du serveur utile
   filtre        court, avec le filtre MCP devant le serveur (2 ou 3 outils, reponses allegees)
   sous          court, avec un sous-agent, sans filtre
-  boite         la boite a outils complete : liste courte, sous-agent, filtre, consignes, controle final
+  boite         la boite a outils v8.6 : liste courte, sous-agent, filtre, consignes, controle final
   sanscontrole  boite, sans le controle final
   sansconsigne  boite, sans les consignes generales
   direct        candidat : boite, sans sous-agent. Les outils filtres des 3 serveurs sont dans la liste de l'agent
-  terminal      candidat : boite, sans sous-agent. Les 3 serveurs MCP sont appeles depuis le terminal, rien au catalogue
+  terminal      la boite a outils v9 : sans sous-agent. Les 3 serveurs MCP sont appeles depuis le terminal, rien au catalogue
 """
 import argparse, json, os, re, shutil, sys, tempfile, time, urllib.request
 from pathlib import Path
@@ -21,29 +21,19 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import demandes, essais_metiers, faux_modele, moteur
-from essais_metiers import Bench, compact, heard, judge, player
+from essais_metiers import Bench, compact, heard, judge, player, terminal
 
 ARMS = ["normal", "peu", "court", "filtre", "sous", "boite", "sanscontrole", "sansconsigne", "direct", "terminal"]
 ONLY_MCP = {"filtre", "sous"}  # sans serveur MCP, ces bras sont les memes que « court » ou « boite »
-KIT = "python .github/eco/mcp_econome.py"
-
-
-def command(name, args):
-    """L'appel d'un outil MCP, ecrit comme une commande."""
-    if name.endswith("-search_saved_answer"):
-        return f"{KIT} fouiller {args['ref']} " + " ".join('"' + w.replace('"', "").replace("|", "").strip() + '"' for w in [args.get("query", "")] if w)
-    server, tool = name.split("-", 1)
-    show = lambda v: ",".join(map(str, v)) if isinstance(v, list) else str(v)
-    return f"{KIT} appel {server} {tool} " + " ".join(f'"{k}={show(v)}"' for k, v in args.items())
 
 
 class Arm(Bench):
     def __init__(self, base, arm, endpoint=""):
         self.arm, self.endpoint = arm, endpoint
         kit = arm not in ("normal", "peu")
-        super().__init__(base / arm, kit)
+        super().__init__(base / arm, kit, old=arm != "terminal")
         self.kit = arm in ("boite", "sanscontrole", "sansconsigne", "sous")  # le modele delegue au sous-agent
-        if kit:
+        if kit and arm != "terminal":  # « terminal » est la boite a outils v9, telle qu'elle est livree
             self.adapt()
             self.git("add", "-A")
             self.git("commit", "-qm", "bras " + arm)
@@ -67,13 +57,7 @@ class Arm(Bench):
         base = re.sub(r"\nFor data behind.*", "", body, flags=re.S)
         if self.arm == "direct":
             self.write("eco", ["read", "search", "edit", "execute"], base, ", ".join(f"'{s}/{t}'" for s, names in moteur.MCP.items() for t in [*names.split(","), "search_saved_answer"]))
-        if self.arm == "terminal":
-            path = self.config(1)
-            for server, names in moteur.MCP.items():
-                done = moteur.run([sys.executable, "-X", "utf8", str(HERE.parent / "kit/.github/eco/mcp_econome.py"), "brancher", server, "--outils", names, "--config", str(path)], cwd=self.folder)
-                assert not done.returncode, done.stdout + done.stderr
-            self.write("eco", ["read", "search", "edit", "execute"], base, "")
-        if self.arm in ("direct", "terminal"):
+        if self.arm == "direct":
             for old in (hub / "agents").glob("mcp-*.agent.md"):
                 old.unlink()
         self.write("etude", ["read", "search", "edit", "execute"] + (["agent"] if self.arm == "sous" else []), "\nWork on the request.\n", "")
@@ -81,13 +65,6 @@ class Arm(Bench):
     def write(self, name, tools, body, more):
         listed = ", ".join([f"'{t}'" for t in tools] + ([more] if more else []))
         (self.folder / f".github/agents/{name}.agent.md").write_text(f"---\nname: {name}\ndescription: Etude\ntools: [{listed}]\n---\n{body}", encoding="utf-8")
-
-    def config(self, seed):
-        """Le fichier mcp.json du projet, lu par la commande « appel »."""
-        path = self.folder / ".vscode/mcp.json"
-        path.parent.mkdir(exist_ok=True)
-        path.write_text(json.dumps({"servers": {server: {"command": sys.executable, "args": [str(HERE / "serveur.py"), server, str(seed)]} for server in moteur.MCP}}), encoding="utf-8")
-        return path
 
     def patience(self, task):
         """La premiere conversation remplit le cache du modele : sur un simple processeur, cela peut prendre une demi-heure."""
@@ -100,9 +77,9 @@ class Arm(Bench):
     def agent(self, task):
         if self.arm in ("normal", "peu"):
             return []
-        if self.arm in ("boite", "sanscontrole", "sansconsigne"):
+        if self.arm in ("boite", "sanscontrole", "sansconsigne", "terminal"):
             return ["--agent", task.agent]
-        if self.arm in ("direct", "terminal"):
+        if self.arm == "direct":
             return ["--agent", "eco"]
         return ["--agent", f"etude-{task.server}" if task.server and self.arm != "sous" else "etude"]
 
@@ -111,7 +88,7 @@ class Arm(Bench):
         self.git("clean", "-fdq")
         task = demandes.TASKS[name](seed, self.folder, self.kit)
         if self.arm == "terminal":
-            self.config(task.seed)
+            moteur.registry(self.folder, task.seed)
         self.put(task.files)
         if hasattr(task, "later"):
             self.put(task.later)
@@ -123,11 +100,7 @@ class Arm(Bench):
         config.write_text(json.dumps(servers), encoding="utf-8")
         play = player(task)
         if self.arm == "terminal":
-            inner = play
-
-            def play(request, number):
-                answer = inner(request, number)
-                return {**answer, "tools": [(demandes.SHELL, {"command": command(n, a), "description": "Serveur"}) if re.match(r"(tickets|wiki|pipelines)-", n) else (n, a) for n, a in answer.get("tools", [])]}
+            play = terminal(play)
         server = faux_modele.Server(play) if not self.endpoint else Relay(self.endpoint)
         env = {**os.environ, "COPILOT_PROVIDER_BASE_URL": server.url, "COPILOT_MODEL": "gpt-5", "COPILOT_OFFLINE": "true", "COPILOT_HOME": str(self.home), "PYTHONUTF8": "1"}
         mark = "" if self.endpoint else "[D:demande] "

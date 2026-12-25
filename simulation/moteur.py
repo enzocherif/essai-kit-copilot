@@ -29,7 +29,8 @@ def run(args, **kw):
 
 # ---------------------------------------------------------------- l'entreprise
 
-def company(folder, kit):
+def company(folder, kit, old=False):
+    """kit : installe la boite a outils. old : avec les agents de la v8.6 (sous-agents MCP), pour refaire les mesures de cette version."""
     source = Path(tempfile.gettempdir()) / f"eshop-{ESHOP[:8]}"
     if not source.exists():
         for args in (["init", "-q", str(source)], ["-C", str(source), "fetch", "-q", "--depth", "1", "https://github.com/dotnet/eShop", ESHOP], ["-C", str(source), "checkout", "-q", "FETCH_HEAD"]):
@@ -55,10 +56,23 @@ def company(folder, kit):
         (folder / ".github/eco/config.json").write_text(json.dumps({"tests": [{"paths": ["boutique", "tests"], "command": "python -m unittest -q"}]}), encoding="utf-8")
         done = run([PY, "-X", "utf8", str(ROOT / "kit/installer.py"), str(folder)])
         assert (folder / ".github/agents/eco.agent.md").exists(), done.stdout + done.stderr
+        if old:
+            for agent in (HERE / "v86").glob("*.agent.md"):
+                shutil.copy(agent, folder / ".github/agents")
+        else:
+            registry(folder, 1)
         for server, tools in MCP.items():
-            run([PY, "-X", "utf8", ".github/eco/mcp_econome.py", "agent", server, "--outils", tools], cwd=folder)
+            done = run([PY, "-X", "utf8", ".github/eco/mcp_econome.py", "agent" if old else "brancher", server, "--outils", tools], cwd=folder)
+            assert not done.returncode, done.stdout + done.stderr
     git("add", "-A")
     git("commit", "-qm", "depart")
+
+
+def registry(folder, seed):
+    """Le fichier mcp.json du projet, lu par la commande « appel »."""
+    path = folder / ".vscode/mcp.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps({"servers": {s: {"command": PY, "args": [str(HERE / "serveur.py"), s, str(seed)]} for s in MCP}}), encoding="utf-8")
 
 
 MCP = {"tickets": "lister_tickets,lire_ticket", "wiki": "chercher_pages,lire_page", "pipelines": "lister_executions,lire_journal"}
@@ -279,7 +293,7 @@ def main():
     wanted = [a for a in sys.argv[1:] if not a.startswith("-")]
     base = Path(tempfile.mkdtemp())
     company(base / "sans", False)
-    company(base / "avec", True)
+    company(base / "avec", True, old=True)
     version = run([shutil.which("copilot"), "--version"]).stdout.strip().splitlines()[0]
     print(version, flush=True)
     results = [ask((name,), setting, base) for name in wanted or TASKS for setting in SETTINGS]
