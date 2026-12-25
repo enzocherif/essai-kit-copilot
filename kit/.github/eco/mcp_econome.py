@@ -7,16 +7,22 @@
   python .github/eco/mcp_econome.py filtre --outils a,b --max 4000 --url https://... --entete "Authorization: Bearer ${env:JETON}"
         a mettre dans mcp.json a la place du serveur : ne montre que ces outils, allege les reponses, et ajoute un outil pour
         fouiller une reponse coupee
+  python .github/eco/mcp_econome.py appel X                     ses outils, une ligne chacun (--outils a,b pour choisir)
+  python .github/eco/mcp_econome.py appel X OUTIL cle=valeur    une question au serveur X, depuis le terminal : rien au catalogue
+  python .github/eco/mcp_econome.py fouiller r3 MOTS            la suite d'une reponse coupee par « appel »
 
 Mesurer lance vos serveurs locaux comme VS Code le fait, demande leur liste d'outils, puis les arrete. Aucun outil n'est appele.
 """
 import argparse
+import hashlib
 import json
+import queue
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import unicodedata
 import urllib.error
@@ -672,6 +678,147 @@ def measure(args):
     return 0
 
 
+# ---------------------------------------------------------------- appel : un serveur MCP comme une commande
+
+ME = "python .github/eco/mcp_econome.py"
+
+
+class OnDisk(Answers):
+    """The same answers, kept in the temporary folder of this project: each command is a new process."""
+
+    def __init__(self, limit, folder):
+        super().__init__(limit)
+        self.place = Path(tempfile.gettempdir()) / f"eco-mcp-{hashlib.sha256(str(folder).encode()).hexdigest()[:12]}"
+        self.place.mkdir(exist_ok=True)
+        numbers = sorted(int(p.stem[1:]) for p in self.place.glob("r*.json") if p.stem[1:].isdigit())
+        self.count = numbers[-1] if numbers else 0
+        for n in numbers[-20:]:
+            try:
+                self.saved[f"r{n}"] = tuple(json.loads((self.place / f"r{n}.json").read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                pass
+        for n in numbers[:-20]:
+            (self.place / f"r{n}.json").unlink(missing_ok=True)
+
+    def keep(self, text):
+        ref = super().keep(text)
+        (self.place / f"{ref}.json").write_text(json.dumps([text, self.asked], ensure_ascii=False), encoding="utf-8")
+        return ref
+
+    def cut(self, full, what):
+        return f"[CUT: {what}. The rest is kept. To look inside: {ME} fouiller {self.keep(full)} ONE OR TWO WORDS (or --tri FIELD). Do not ask the server for the same thing again.]"
+
+
+def signature(tool):
+    """name(needed, optional?) and the first sentence of its description."""
+    schema = tool.get("inputSchema") or {}
+    needed = schema.get("required") or []
+    names = [n + ("" if n in needed else "?") + (":" + "|".join(map(str, v["enum"])) if isinstance(v, dict) and v.get("enum") and len(v["enum"]) < 8 else "") for n, v in (schema.get("properties") or {}).items()]
+    first = re.split(r"(?<=[.!?])\s", " ".join((tool.get("description") or "").split()))[0]
+    return f"{tool['name']}({', '.join(names)})  {first[:120]}".rstrip()
+
+
+def typed(schema, pairs):
+    """cle=valeur -> the types that the server expects."""
+    out = {}
+    for pair in pairs:
+        key, equal, value = pair.partition("=")
+        if not equal:
+            raise ValueError(f"« {pair} » : ecrire cle=valeur")
+        known = (schema.get("properties") or {}).get(key)
+        if known is None and schema.get("properties"):
+            raise ValueError(f"pas de champ {key}. Champs : {', '.join(schema['properties'])}")
+        kind = (known or {}).get("type")
+        kind = next((k for k in kind if k != "null"), None) if isinstance(kind, list) else kind
+        if kind in ("integer", "number"):
+            value = float(value) if kind == "number" and not re.fullmatch(r"-?\d+", value) else int(value)
+        elif kind == "boolean":
+            value = value.lower() in ("true", "1", "yes", "oui")
+        elif kind == "array" and not value.startswith("["):
+            value = [x.strip() for x in value.split(",") if x.strip()]
+        elif kind in ("array", "object") or kind is None and value[:1] in "[{":
+            value = json.loads(value)
+        out[key] = value
+    return out
+
+
+def connection(server, folder, receive):
+    """The real server behind an entry of mcp.json, even when the entry already goes through « filtre »."""
+    if server.get("url"):
+        return Remote(fill(server["url"], folder), {k: fill(v, folder) for k, v in (server.get("headers") or {}).items()}, receive)
+    command = [fill(server["command"], folder), *[fill(a, folder) for a in server.get("args") or []]]
+    if "filtre" in command:
+        rest = command[command.index("filtre") + 1:]
+        if "--" in rest:
+            command = rest[rest.index("--") + 1:]
+        else:
+            headers = {}
+            for i, x in enumerate(rest):
+                if x == "--entete":
+                    k, _, v = rest[i + 1].partition(":")
+                    headers[k.strip()] = fill(v.strip(), folder)
+            return Remote(rest[rest.index("--url") + 1], headers, receive)
+    os.environ.update({k: fill(v, folder) for k, v in (server.get("env") or {}).items()})
+    return Local(command, receive)
+
+
+def call(args):
+    folder, path = Path.cwd(), Path(args.config)
+    servers = (read_jsonc(path).get("servers") or {}) if path.exists() else {}
+    if args.serveur not in servers:
+        print(f"Serveur {args.serveur} absent de {path}. Serveurs : {', '.join(servers) or 'aucun'}.")
+        return 1
+    inbox, link = queue.Queue(), None
+    try:
+        link = connection(servers[args.serveur], folder, inbox.put)
+        threading.Thread(target=lambda: (link.run(), inbox.put(None)), daemon=True).start()
+
+        def ask(number, method, params):
+            link.send({"jsonrpc": "2.0", "id": number, "method": method, "params": params})
+            while True:
+                message = inbox.get(timeout=args.delai)
+                if message is None:
+                    raise ValueError("le serveur s'est arrete")
+                if message.get("id") == number and "method" not in message:
+                    if "error" in message:
+                        raise ValueError(str(message["error"].get("message")))
+                    return message.get("result") or {}
+
+        ask(1, "initialize", HELLO)
+        link.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        tools, cursor, number = [], None, 2
+        while number < 50:
+            page = ask(number, "tools/list", {"cursor": cursor} if cursor else {})
+            tools, cursor, number = tools + (page.get("tools") or []), page.get("nextCursor"), number + 1
+            if not cursor:
+                break
+        chosen = {x.strip() for x in (args.outils or "").split(",") if x.strip()}
+        if not args.outil:
+            print("\n".join(signature(t) for t in tools if not chosen or t["name"] in chosen))
+            return 0
+        tool = next((t for t in tools if t["name"] == args.outil), None)
+        if tool is None:
+            print(f"Pas d'outil {args.outil}. Outils : {', '.join(t['name'] for t in tools)}")
+            return 1
+        given = typed(tool.get("inputSchema") or {}, args.valeurs)
+        result = OnDisk(max(args.max, 0), folder).slim(ask(99, "tools/call", {"name": args.outil, "arguments": given}), given)
+        print("\n".join(c.get("text") or f"[{c.get('type')}, not shown]" for c in result.get("content") or [] if isinstance(c, dict)))
+        return 1 if result.get("isError") else 0
+    except queue.Empty:
+        print(f"Pas de reponse du serveur en {args.delai} secondes.")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"Echec : {exc}")
+    finally:
+        if link:
+            link.close()
+    return 1
+
+
+def look(args):
+    print(OnDisk(max(args.max, 0), Path.cwd()).search({"ref": args.ref, "query": " ".join(args.mots), "sort": args.tri, "offset": args.debut, "limit": args.nombre}))
+    return 0
+
+
 AGENT = """---
 name: MCP {name}
 description: Asks the {name} server and returns only the answer. Give it one precise question and the exact fields wanted.
@@ -724,7 +871,26 @@ def main(argv=None):
     f.add_argument("--max", type=int, default=4000)
     f.add_argument("--url")
     f.add_argument("--entete", action="append", default=[])
+    c = sub.add_parser("appel")
+    c.add_argument("serveur")
+    c.add_argument("outil", nargs="?")
+    c.add_argument("valeurs", nargs="*")
+    c.add_argument("--outils")
+    c.add_argument("--config", default=".vscode/mcp.json")
+    c.add_argument("--max", type=int, default=4000)
+    c.add_argument("--delai", type=int, default=60)
+    l = sub.add_parser("fouiller")
+    l.add_argument("ref")
+    l.add_argument("mots", nargs="*")
+    l.add_argument("--tri")
+    l.add_argument("--debut", type=int, default=0)
+    l.add_argument("--nombre", type=int, default=10)
+    l.add_argument("--max", type=int, default=4000)
     args = parser.parse_args(argv)
+    if args.action == "appel":
+        return call(args)
+    if args.action == "fouiller":
+        return look(args)
     if args.action == "mesurer":
         return measure(args)
     if args.action == "agent":
@@ -741,7 +907,7 @@ def main(argv=None):
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] != "filtre" and hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")
+        sys.stdout.reconfigure(errors="replace", **({"encoding": "utf-8"} if sys.argv[1] in ("appel", "fouiller") else {}))  # read by the agent
     code = main()
     if sys.argv[1:2] == ["filtre"]:
         os._exit(code)  # the thread that waits for VS Code cannot be stopped another way
