@@ -1,7 +1,7 @@
 ---
 name: Web
 description: HTML, CSS, and JavaScript. Pages, forms, calls to the API.
-tools: ['read', 'search', 'edit', 'execute', 'agent']
+tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 

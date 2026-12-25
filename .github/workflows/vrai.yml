@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON('[{"bras":"terminal","demandes":"ChercherTicket CompterTickets LireWiki CauseEchec OutilPython Journal"},{"bras":"direct","demandes":"ChercherTicket CompterTickets LireWiki CauseEchec OutilPython Journal"},{"bras":"boite","demandes":"ChercherTicket CompterTickets LireWiki CauseEchec OutilPython Journal"},{"bras":"peu","demandes":"ChercherTicket CompterTickets"}]') }}
+        include: ${{ fromJSON('[{"modele": "qwen4", "bras": "terminal", "demandes": "ChercherTicket LireWiki CauseEchec CompterTickets OutilPython Journal", "minutes": 14}, {"modele": "qwen4", "bras": "direct", "demandes": "ChercherTicket LireWiki CauseEchec CompterTickets OutilPython Journal", "minutes": 14}, {"modele": "qwen4", "bras": "boite", "demandes": "ChercherTicket LireWiki CauseEchec CompterTickets OutilPython Journal", "minutes": 14}, {"modele": "qwen4", "bras": "peu", "demandes": "ChercherTicket CompterTickets", "minutes": 14}, {"modele": "gptoss", "bras": "terminal", "demandes": "ChercherTicket LireWiki CauseEchec CompterTickets OutilPython Journal", "minutes": 14}, {"modele": "gptoss", "bras": "direct", "demandes": "ChercherTicket LireWiki CauseEchec CompterTickets OutilPython Journal", "minutes": 14}, {"modele": "gptoss", "bras": "boite", "demandes": "ChercherTicket LireWiki CauseEchec CompterTickets OutilPython Journal", "minutes": 14}, {"modele": "qwen4", "bras": "normal", "demandes": "ChercherTicket LireWiki CauseEchec CompterTickets OutilPython Journal", "minutes": 14}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,9 +37,10 @@ jobs:
           cd ~; for t in b13707 $(gh release list -R ggml-org/llama.cpp --limit 5 --json tagName -q '.[].tagName'); do gh release download $t -R ggml-org/llama.cpp -p "llama-$t-bin-ubuntu-x64.tar.gz" && break; done
           mkdir lib; tar xf llama-*.tar.gz -C lib
           S=$(find ~/lib -name llama-server | head -1); F=$(ls ~/m/*.gguf | grep -v mmproj | head -1)
-          case ${{ matrix.modele || 'gptoss' }} in gptoss) X='--chat-template-kwargs {"reasoning_effort":"low"}';; *) X='--chat-template-kwargs {"enable_thinking":false}';; esac
-          LD_LIBRARY_PATH=$(dirname $S) nohup $S -m $F -c $([ ${{ matrix.bras }} = boite ] && echo 65536 || echo 40960) -np $([ ${{ matrix.bras }} = boite ] && echo 2 || echo 1) -kvu --cache-ram 0 --ctx-checkpoints 6 --jinja $X --port 8080 --no-webui > ~/srv.log 2>&1 &
+          case ${{ matrix.modele || 'gptoss' }} in gptoss) X='--swa-full --chat-template-kwargs {"reasoning_effort":"low"}';; *) X='--ctx-checkpoints 24 --chat-template-kwargs {"enable_thinking":false}';; esac
+          case ${{ matrix.bras }} in boite) C="-c 65536 -np 2 -kvu";; normal) C="-c 81920 -np 1";; *) C="-c 40960 -np 1";; esac
+          LD_LIBRARY_PATH=$(dirname $S) nohup $S -m $F $C -b 2048 -ub 1024 --cache-ram 0 --jinja $X --port 8080 --no-webui > ~/srv.log 2>&1 &
           for i in $(seq 120); do curl -sf localhost:8080/health && break; sleep 2; done; tail -3 ~/srv.log; free -m | head -2
-      - run: timeout $((60 * ${{ matrix.minutes || 20 }} + 900)) python -u simulation/etude.py --vrai http://127.0.0.1:8080/v1 --bras ${{ matrix.bras }} --demandes ${{ matrix.demandes }} --fois 40 --debut ${{ matrix.debut || 1 }} --minutes ${{ matrix.minutes || 20 }} --sortie resultats.json -v
+      - run: timeout $((60 * ${{ matrix.minutes || 20 }} + 1500)) python -u simulation/etude.py --vrai http://127.0.0.1:8080/v1 --bras ${{ matrix.bras }} --demandes ${{ matrix.demandes }} --fois 40 --debut ${{ matrix.debut || 1 }} --minutes ${{ matrix.minutes || 20 }} --sortie resultats.json -v
       - if: always()
         run: tail -5 ~/srv.log; free -m | head -2; python -c "import base64,zlib;d=base64.b64encode(zlib.compress(open('resultats.json','rb').read(),9)).decode();print('\n'.join('DONNEES '+d[i:i+4000] for i in range(0,len(d),4000)))"

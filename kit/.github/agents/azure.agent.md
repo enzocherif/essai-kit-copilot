@@ -1,7 +1,7 @@
 ---
 name: Azure
 description: Azure resources, Bicep or Terraform, pipelines, app settings.
-tools: ['read', 'search', 'edit', 'execute', 'agent']
+tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 

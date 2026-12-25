@@ -189,3 +189,108 @@ def picture_method(theme, counts):
     body += box(300, 196, 220, 60, theme, ["Faux modèle", f"{counts[0]} conversations"]) + box(536, 196, 240, 60, theme, ["Vrai modèle ouvert", f"{counts[1]} conversations"], stroke=theme["normal"])
     body += [text(24, 216, "Faux modèle : mêmes gestes partout.", theme, 12.5, True), text(24, 234, "On mesure le prix, sans le hasard.", theme, 12.5, True), text(24, 252, "Vrai modèle : la qualité tient-elle ?", theme, 12.5, True)]
     return svg(800, 276, theme, "Le plan de l'expérience", body)
+
+
+# ---------------------------------------------------------------- graphiques
+
+def average(cases, arm, names, **how):
+    values = [cost(x[arm], **how) for (name, _), x in cases.items() if name in names and arm in x]
+    return sum(values) / len(values) if values else None
+
+
+def chart_pieces(cases, theme):
+    """Une piece a la fois : le prix moyen, demandes de code a gauche, demandes MCP a droite."""
+    body = [text(24, 34, "Une pièce à la fois : prix moyen d'une demande, en crédits", theme, 18, weight=600), text(24, 56, "Les mêmes cas pour chaque ligne, modèle rapide. Moins, c'est mieux.", theme, 13, True)]
+    x0, x1, wide, top = 250, 545, 200, 104
+    most = max(average(cases, "normal", n) for n in (CODE, MCP))
+    body += [text(x0, 88, "Code et fichiers", theme, 13, weight=600), text(x1, 88, "Serveur MCP", theme, 13, weight=600)]
+    for i, (arm, name) in enumerate(ARMS.items()):
+        y = top + 34 * i
+        color = theme["normal"] if arm in ("normal", "peu") else theme["tool"] if arm in ("direct", "terminal") else theme["box"]
+        body.append(text(x0 - 14, y + 16, name, theme, 13, weight=600 if arm in ("direct", "terminal") else 400, anchor="end"))
+        for x, names in ((x0, CODE), (x1, MCP)):
+            value = average(cases, arm, names)
+            if value is None:
+                body.append(text(x, y + 16, "même chose que « courte »", theme, 12, True))
+            else:
+                body += [bar(x, y, value / most * wide, 22, color), text(x + value / most * wide + 7, y + 16, number(value), theme, 13, weight=600)]
+    return svg(800, top + 34 * len(ARMS) + 10, theme, "Prix moyen d'une demande pour chaque réglage", body)
+
+
+def chart_tasks(cases, theme):
+    """Les vingt tests : du meilleur cas de Copilot normal au candidat retenu."""
+    body = [text(24, 34, "Les vingt tests, un par un", theme, 18, weight=600), text(24, 56, "Crédits par demande. Cent cas par test, les mêmes pour chaque point.", theme, 13, True)]
+    x0, top, wide = 300, 112, 440
+    rows = sorted(TASKS, key=lambda n: -average(cases, "peu", [n]))
+    most = max(average(cases, "normal", [n]) for n in TASKS)
+    x = 24
+    for name, color in (("Copilot chargé", theme["grid"]), ("Copilot léger", theme["normal"]), ("Boîte à outils v9", theme["tool"])):
+        body += [f'<circle cx="{x + 5}" cy="78" r="6" fill="{color}" stroke="{theme["soft"] if color == theme["grid"] else color}"/>', text(x + 18, 83, name, theme, 13, True)]
+        x += 150
+    for t in (0, 0.5, 1, 1.5):
+        if t <= most:
+            body += [f'<line x1="{x0 + t / most * wide:.0f}" x2="{x0 + t / most * wide:.0f}" y1="{top - 8}" y2="{top + 25 * len(rows)}" stroke="{theme["grid"]}"/>', text(x0 + t / most * wide, top + 25 * len(rows) + 16, number(t, 1), theme, 12, True, anchor="middle")]
+    for i, n in enumerate(rows):
+        y = top + 25 * i + 6
+        a, b, c = (x0 + average(cases, arm, [n]) / most * wide for arm in ("normal", "peu", "terminal"))
+        body += [text(x0 - 14, y + 4, TASKS[n].title, theme, 12.5, anchor="end"), f'<line x1="{c:.0f}" x2="{a:.0f}" y1="{y}" y2="{y}" stroke="{theme["box"]}" stroke-width="2"/>',
+                 f'<circle cx="{a:.0f}" cy="{y}" r="5" fill="{theme["grid"]}" stroke="{theme["soft"]}"/>', f'<circle cx="{b:.0f}" cy="{y}" r="5.5" fill="{theme["normal"]}"/>', f'<circle cx="{c:.0f}" cy="{y}" r="5.5" fill="{theme["tool"]}"/>']
+    return svg(800, top + 25 * len(rows) + 28, theme, "Crédits par demande pour les vingt tests", body)
+
+
+def curve(points, color, wide=2.5, dash=""):
+    return f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in points)}" fill="none" stroke="{color}" stroke-width="{wide}"{f" stroke-dasharray={chr(34)}{dash}{chr(34)}" if dash else ""}/>'
+
+
+def chart_subagent(theme, start, turns, raw, slim, summary):
+    """Cout, en credits, d'une reponse gardee dans la conversation, ou confiee a un sous-agent, selon le nombre d'appels qui suivent."""
+    new, cached, _ = PRICES["rapide"]
+    keep = lambda size, n: size * (new + cached * n) / 1e6
+    away = lambda size, n: (start * (new + cached * turns) + size * (new + cached) + summary * (new + cached * n)) / 1e6
+    x0, y0, wide, high, last = 80, 340, 520, 240, 140
+    most = 0.5
+    X, Y = lambda n: x0 + n / last * wide, lambda v: y0 - v / most * high
+    body = [text(24, 34, "Quand un sous-agent devient-il rentable ?", theme, 18, weight=600), text(24, 56, "Prix de la lecture d'une réponse de serveur, selon le nombre d'appels qui la traînent ensuite.", theme, 13, True)]
+    for v in range(0, 6):
+        body += [f'<line x1="{x0}" x2="{x0 + wide}" y1="{Y(v / 10):.0f}" y2="{Y(v / 10):.0f}" stroke="{theme["grid"]}"/>', text(x0 - 10, Y(v / 10) + 4, number(v / 10, 1), theme, 12, True, anchor="end")]
+    for n in range(0, last + 1, 20):
+        body.append(text(X(n), y0 + 20, str(n), theme, 12, True, anchor="middle"))
+    body.append(text(x0 + wide / 2, y0 + 42, "appels qui suivent dans la même conversation", theme, 12.5, True, anchor="middle"))
+    N = range(0, last + 1, 2)
+    lines = [(lambda n: keep(raw, n), theme["normal"], "", f"réponse brute, gardée ({raw / 1000:.0f} 000 tokens)"), (lambda n: away(raw, n), theme["normal"], "5 4", "réponse brute, sous-agent"),
+             (lambda n: away(slim, n), theme["tool"], "5 4", "réponse filtrée, sous-agent"), (lambda n: keep(slim, n), theme["tool"], "", "réponse filtrée, gardée")]
+    ends = []
+    for f, color, dash, label in lines:
+        inside = [n for n in N if f(n) <= most]
+        body.append(curve([(X(n), Y(f(n))) for n in inside], color, 2.6, dash))
+        if inside[-1] < last:
+            body.append(text(X(inside[-1]) + 10, Y(f(inside[-1])) + 14, label, theme, 12))
+        else:
+            ends.append([Y(f(last)), label])
+    cross = breakeven(start, turns, slim, summary, 0)
+    body += [f'<circle cx="{X(cross):.0f}" cy="{Y(keep(slim, cross)):.0f}" r="6" fill="none" stroke="{theme["ink"]}" stroke-width="2"/>', text(X(cross), Y(keep(slim, cross)) - 14, f"{cross:.0f} appels", theme, 12.5, weight=600, anchor="middle")]
+    first = breakeven(start, turns, raw, summary, 0)
+    body += [f'<circle cx="{X(first):.0f}" cy="{Y(keep(raw, first)):.0f}" r="6" fill="none" stroke="{theme["ink"]}" stroke-width="2"/>', text(X(first) + 14, Y(keep(raw, first)) + 19, f"{first:.0f} appels", theme, 12.5, weight=600)]
+    ends.sort()
+    for i in range(1, len(ends)):
+        ends[i][0] = max(ends[i][0], ends[i - 1][0] + 18)
+    for y, label in ends:
+        body.append(text(X(last) + 8, y + 4, label, theme, 12))
+    return svg(860, y0 + 58, theme, "Prix d'une réponse de serveur, avec ou sans sous-agent", body)
+
+
+def chart_length(cases, theme):
+    """L'economie quand la demande s'allonge."""
+    x0, y0, wide, high = 80, 330, 480, 230
+    sizes = [1, 2, 3, 5, 8, 12, 20]
+    body = [text(24, 34, "Plus la demande est longue, plus le gain baisse", theme, 18, weight=600), text(24, 56, "Économie de la v9, en %. Au-delà de l'essai mesuré (×1), c'est l'équation qui prolonge.", theme, 13, True)]
+    X, Y = lambda s: x0 + math.log(s) / math.log(20) * wide, lambda g: y0 - g * high
+    for g in (0, 0.25, 0.5, 0.75, 1):
+        body += [f'<line x1="{x0}" x2="{x0 + wide}" y1="{Y(g):.0f}" y2="{Y(g):.0f}" stroke="{theme["grid"]}"/>', text(x0 - 10, Y(g) + 4, f"{round(100 * g)} %", theme, 12, True, anchor="end")]
+    for s in sizes:
+        body.append(text(X(s), y0 + 20, f"×{s}", theme, 12, True, anchor="middle"))
+    body.append(text(x0 + wide / 2, y0 + 42, "longueur de la demande", theme, 12.5, True, anchor="middle"))
+    for base, color, label in (("normal", theme["soft"], "face à Copilot chargé"), ("peu", theme["normal"], "face à Copilot léger")):
+        points = [(X(s), Y(gain(pairs(cases, base, "terminal", size=s)))) for s in sizes]
+        body += [curve(points, color), *[f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{color}"/>' for x, y in points], text(points[-1][0] + 12, points[-1][1] + 4, label, theme, 13)]
+    return svg(800, y0 + 58, theme, "Économie selon la longueur de la demande", body)

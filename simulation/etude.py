@@ -89,6 +89,14 @@ class Arm(Bench):
         path.write_text(json.dumps({"servers": {server: {"command": sys.executable, "args": [str(HERE / "serveur.py"), server, str(seed)]} for server in moteur.MCP}}), encoding="utf-8")
         return path
 
+    def patience(self, task):
+        """La premiere conversation remplit le cache du modele : sur un simple processeur, cela peut prendre une demi-heure."""
+        key = task.server if self.arm == "peu" else ""
+        self.warm = getattr(self, "warm", set())
+        new = key not in self.warm
+        self.warm.add(key)
+        return 2700 if new else 600
+
     def agent(self, task):
         if self.arm in ("normal", "peu"):
             return []
@@ -126,7 +134,7 @@ class Arm(Bench):
         args = [shutil.which("copilot"), "-p", mark + task.question, "--allow-all-tools", "--allow-all-paths", "--disable-builtin-mcps", "--additional-mcp-config", "@" + str(config), *self.agent(task)]
         begin, late = time.time(), False
         try:
-            done = moteur.subprocess.run(args, cwd=self.folder, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900 if self.endpoint else 300)
+            done = moteur.subprocess.run(args, cwd=self.folder, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=self.patience(task) if self.endpoint else 300)
             code, out, err = done.returncode, done.stdout, done.stderr
         except moteur.subprocess.TimeoutExpired:
             code, out, err, late = 1, "", "trop long", True

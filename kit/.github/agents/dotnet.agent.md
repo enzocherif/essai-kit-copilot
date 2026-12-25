@@ -1,7 +1,7 @@
 ---
 name: DotNet
 description: C# and .NET. ASP.NET Core, EF Core, xUnit, MSBuild.
-tools: ['read', 'search', 'edit', 'execute', 'agent']
+tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 
