@@ -308,7 +308,7 @@ Page écrite par `metiers.py --ecrire`. Ne pas la modifier à la main.
 
 Ce sont cent essais **différents** : la graine change les fichiers, les données, l'ordre des gestes et les erreurs du modèle. Les deux réglages reçoivent les mêmes cent variantes.
 
-**Pas de triche** : les variantes 1 à 100 ont servi à mettre au point. Les chiffres ci-dessous viennent des variantes 301 à 400, jamais vues avant.
+**Pas de triche** : les variantes 1 à 100 ont servi à mettre au point. Les chiffres ci-dessous viennent des variantes 401 à 500, jamais vues avant.
 
 | N° | Test | Copilot normal | Boîte à outils | Taux prouvé | Crédits, normal | Crédits, boîte | Écart |
 |---|---|---|---|---|---|---|---|

@@ -409,7 +409,7 @@ def tables(cases):
     runs = json.loads((HERE / "essais-metiers.json").read_text(encoding="utf-8"))
     final = lambda names: [(cost(a), cost(b)) for n in names for a, b in zip(runs[n]["normal"], runs[n]["boite"])]
     good = lambda names, s: sum(not r["defauts"] for n in names for r in runs[n][s])
-    out["verification"] = table(["Variantes 301 à 400", "Copilot léger", "Boîte à outils v9", "Écart (intervalle à 95 %)", "Cas moins chers", "Réponses justes, avant → après"],
+    out["verification"] = table(["Variantes 401 à 500", "Copilot léger", "Boîte à outils v9", "Écart (intervalle à 95 %)", "Cas moins chers", "Réponses justes, avant → après"],
                                 [[label, number(sum(a for a, _ in v) / len(v), 3), number(sum(b for _, b in v) / len(v), 3), span(v), f"{whole(wins(v)[0])} sur {whole(len(v))}", f"{whole(good(names, 'normal'))} → {whole(good(names, 'boite'))}"] for label, names in (("Code et fichiers", CODE), ("Serveur MCP", MCP), ("**Tout**", CODE + MCP)) for v in [final(names)]])
     out["idees"] = table(["Idée", "Supposé", "Sur Copilot léger", "Sur la boîte à outils v9"], [[n, s, percent(a, 1), percent(b, 1)] for n, s, a, b in ideas(cases)])
     return out

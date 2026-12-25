@@ -50,7 +50,7 @@ Dernier résultat, boîte à outils : **2 000 sur 2 000**. Le but, les variation
 
 **Pour ne pas se tromper soi-même**
 
-- Les variantes 1 à 100 servent à mettre au point. Le résultat publié vient des variantes 301 à 400, jamais vues avant.
+- Les variantes 1 à 100 servent à mettre au point. Le résultat publié vient des variantes 401 à 500, jamais vues avant.
 - Les deux réglages reçoivent la même variante, et le faux modèle y fait les mêmes gestes et les mêmes erreurs.
 - La bonne réponse est tirée au sort avant l'essai. Le faux modèle ne répond qu'avec ce que Copilot lui a envoyé.
 

@@ -16,7 +16,7 @@ def test_fifteen_profiles_and_a_hundred_runs():
         assert sum(p.tasks.values()) == 100
     for name in TASKS:
         for setting in ("normal", "boite"):
-            assert [r["graine"] for r in metiers.RUNS[name][setting]] == list(range(301, 401))
+            assert [r["graine"] for r in metiers.RUNS[name][setting]] == list(range(401, 501))
 
 
 def test_every_test_passes_its_threshold():
