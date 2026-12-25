@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON('[{"modele":"qwen4","bras":"terminal","debut":1,"fois":1,"minutes":7},{"modele":"gptoss","bras":"terminal","debut":1,"fois":1,"minutes":9}]') }}
+        include: ${{ fromJSON('[{"bras":"terminal","demandes":"ChercherTicket CompterTickets LireWiki CauseEchec OutilPython Journal"},{"bras":"direct","demandes":"ChercherTicket CompterTickets LireWiki CauseEchec OutilPython Journal"},{"bras":"boite","demandes":"ChercherTicket CompterTickets LireWiki CauseEchec OutilPython Journal"},{"bras":"peu","demandes":"ChercherTicket CompterTickets"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,7 +29,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           pip install -q -U huggingface_hub
-          case ${{ matrix.modele }} in
+          case ${{ matrix.modele || 'gptoss' }} in
             qwen4) hf download unsloth/Qwen3.5-4B-GGUF --include "*-Q4_K_M.gguf" --local-dir ~/m;;
             qwen9) hf download unsloth/Qwen3.5-9B-GGUF --include "*-Q4_K_M.gguf" --local-dir ~/m;;
             gptoss) hf download ggml-org/gpt-oss-20b-GGUF --include "gpt-oss-20b-*.gguf" --local-dir ~/m;;
@@ -37,9 +37,9 @@ jobs:
           cd ~; for t in b13707 $(gh release list -R ggml-org/llama.cpp --limit 5 --json tagName -q '.[].tagName'); do gh release download $t -R ggml-org/llama.cpp -p "llama-$t-bin-ubuntu-x64.tar.gz" && break; done
           mkdir lib; tar xf llama-*.tar.gz -C lib
           S=$(find ~/lib -name llama-server | head -1); F=$(ls ~/m/*.gguf | grep -v mmproj | head -1)
-          case ${{ matrix.modele }} in gptoss) X='--chat-template-kwargs {"reasoning_effort":"low"}';; *) X='--chat-template-kwargs {"enable_thinking":false}';; esac
-          LD_LIBRARY_PATH=$(dirname $S) nohup $S -m $F -c 131072 -np 2 -kvu --cache-ram 1024 --jinja $X --port 8080 --no-webui > ~/srv.log 2>&1 &
+          case ${{ matrix.modele || 'gptoss' }} in gptoss) X='--chat-template-kwargs {"reasoning_effort":"low"}';; *) X='--chat-template-kwargs {"enable_thinking":false}';; esac
+          LD_LIBRARY_PATH=$(dirname $S) nohup $S -m $F -c $([ ${{ matrix.bras }} = boite ] && echo 65536 || echo 40960) -np $([ ${{ matrix.bras }} = boite ] && echo 2 || echo 1) -kvu --cache-ram 0 --ctx-checkpoints 6 --jinja $X --port 8080 --no-webui > ~/srv.log 2>&1 &
           for i in $(seq 120); do curl -sf localhost:8080/health && break; sleep 2; done; tail -3 ~/srv.log; free -m | head -2
-      - run: timeout $((60 * ${{ matrix.minutes || 45 }} + 900)) python -u simulation/etude.py --vrai http://127.0.0.1:8080/v1 --bras ${{ matrix.bras }} --demandes ChercherTicket CompterTickets LireWiki CauseEchec OutilPython RegleDotnet PageWeb ParametreSites MajDocument Journal EcartsConfig RevueCode --fois ${{ matrix.fois }} --debut ${{ matrix.debut }} --minutes ${{ matrix.minutes || 45 }} --sortie resultats.json -v
+      - run: timeout $((60 * ${{ matrix.minutes || 20 }} + 900)) python -u simulation/etude.py --vrai http://127.0.0.1:8080/v1 --bras ${{ matrix.bras }} --demandes ${{ matrix.demandes }} --fois 40 --debut ${{ matrix.debut || 1 }} --minutes ${{ matrix.minutes || 20 }} --sortie resultats.json -v
       - if: always()
         run: tail -5 ~/srv.log; free -m | head -2; python -c "import base64,zlib;d=base64.b64encode(zlib.compress(open('resultats.json','rb').read(),9)).decode();print('\n'.join('DONNEES '+d[i:i+4000] for i in range(0,len(d),4000)))"

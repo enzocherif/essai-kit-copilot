@@ -827,7 +827,11 @@ def call(args):
 SERVERS = f"""<!-- serveurs -->
 # Servers
 
-Not in your tool list: call them from the terminal with `{ME} appel SERVER TOOL key=value` (a list: `key=a,b`; quotes around a value with spaces). Use the server's own filters and fields first. A long answer is shortened and kept: search inside it as it tells you, do not ask again. "[MAYBE INCOMPLETE" means one page: get the rest before you count or answer "not found".
+These servers hold data that is not in the repository. Do not search the files for it: run the command in the terminal.
+
+`{ME} appel SERVER TOOL key=value key2=a,b`
+
+Quotes around a value with spaces. Use the server's own filters and fields first. A long answer is shortened and kept: search inside it with the command it gives, do not ask again. "[MAYBE INCOMPLETE" means one page: get the rest before you count or answer "not found".
 """
 
 
@@ -836,7 +840,7 @@ def connect_servers(args):
     file = Path(args.fichier)
     text = file.read_text(encoding="utf-8-sig") if file.exists() else ""
     found = re.search(r"\n*<!-- serveurs -->\n(.*?)<!-- fin serveurs -->\n?", text, re.S)
-    known = dict(re.findall(r"^## (.+)\n\n((?:- .*\n)+)", found[1], re.M)) if found else {}
+    known = dict(re.findall(r"^## (.+)\n\n(?:Example.*\n\n)?((?:- .*\n)+)", found[1], re.M)) if found else {}
     if args.enlever:
         if known.pop(args.serveur, None) is None:
             print(f"{args.serveur} n'est pas branche.")
@@ -850,7 +854,7 @@ def connect_servers(args):
             print("\n".join(lines))
             return 1
         known[args.serveur] = "".join(f"- {x}\n" for x in lines)
-    body = SERVERS + "".join(f"\n## {name}\n\n{lines}" for name, lines in known.items()) + "<!-- fin serveurs -->\n" if known else ""
+    body = SERVERS + "".join(f"\n## {name}\n\nExample: `{ME} appel {name} {lines[2:].split('(')[0]}`\n\n{lines}" for name, lines in known.items()) + "<!-- fin serveurs -->\n" if known else ""
     text = text[:found.start()] + "\n" + text[found.end():] if found else text
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text((text.rstrip("\n") + "\n\n" + body).lstrip("\n") if body else text, encoding="utf-8")

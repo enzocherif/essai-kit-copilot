@@ -69,8 +69,13 @@ class Arm(Bench):
             self.write("eco", ["read", "search", "edit", "execute"], base, ", ".join(f"'{s}/{t}'" for s, names in moteur.MCP.items() for t in [*names.split(","), "search_saved_answer"]))
         if self.arm == "terminal":
             path = self.config(1)
-            lines = "".join(f"\n{server}:\n" + moteur.run([sys.executable, str(HERE.parent / "kit/.github/eco/mcp_econome.py"), "appel", server, "--outils", names, "--config", str(path)], cwd=self.folder).stdout for server, names in moteur.MCP.items())
-            self.write("eco", ["read", "search", "edit", "execute"], f"{base}\nServers, from the terminal: `{KIT} appel SERVER TOOL key=value` (a list: key=a,b). Long answers are shortened and kept: search them as they tell you.\n{lines}", "")
+            for server, names in moteur.MCP.items():
+                done = moteur.run([sys.executable, "-X", "utf8", str(HERE.parent / "kit/.github/eco/mcp_econome.py"), "brancher", server, "--outils", names, "--config", str(path)], cwd=self.folder)
+                assert not done.returncode, done.stdout + done.stderr
+            self.write("eco", ["read", "search", "edit", "execute"], base, "")
+        if self.arm in ("direct", "terminal"):
+            for old in (hub / "agents").glob("mcp-*.agent.md"):
+                old.unlink()
         self.write("etude", ["read", "search", "edit", "execute"] + (["agent"] if self.arm == "sous" else []), "\nWork on the request.\n", "")
 
     def write(self, name, tools, body, more):
@@ -149,11 +154,13 @@ class Relay(faux_modele.Server):
     """Entre Copilot et un vrai modele : transmet tout, et note les tokens comptes par le modele."""
 
     def __init__(self, target):
-        self.target, self.most, self.slow = target.rstrip("/"), 0, True
+        self.target, self.most, self.slow, self.limit = target.rstrip("/"), 0, True, 20
         super().__init__(self.forward)
 
     def forward(self, request, number):
         self.most = max(self.most, len(request.get("tools") or []))
+        if number >= self.limit:
+            return {"text": "Abandon : trop d'etapes.", "usage": {}}
         body = {**request, "stream": False, "temperature": 0.2, "seed": 7, "max_tokens": 1500}
         body.pop("max_completion_tokens", None)
         body.pop("stream_options", None)

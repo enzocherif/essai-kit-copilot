@@ -71,6 +71,7 @@ def drawn(name, seed):
     """Le meme catalogue d'outils, avec d'autres donnees."""
     if name == "tickets":
         tools, _ = tickets()
+        tools[0]["inputSchema"]["properties"]["priorite"]["enum"] = ["haute", "normale", "basse"]
         tools[0]["inputSchema"]["properties"]["page"] = {"type": "integer", "description": "Numero de page, a partir de 1."}
         d = donnees.tickets(seed)
 
