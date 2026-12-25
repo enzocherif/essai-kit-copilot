@@ -26,7 +26,7 @@ def test_rows():
 
 def test_images_are_valid():
     images = list((ROOT / "mesures/images").glob("*.svg"))
-    assert len(images) == 24
+    assert len(images) == 26
     for image in images:
         minidom.parse(str(image))
 

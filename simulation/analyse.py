@@ -404,6 +404,23 @@ def real_table():
     return table(["Demandes", "Cas", "Réponses justes", "Appels", "Crédits, au prix d'un modèle rapide", "Écart"], rows)
 
 
+def chart_real(theme):
+    """Le vrai modele : reponses justes et prix, sur les memes cas."""
+    groups = (("Tickets", ["ChercherTicket", "CompterTickets"]), ("Wiki", ["LireWiki"]), ("Journal de CI", ["CauseEchec"]), ("Code et fichiers", CODE_REAL))
+    body = [text(24, 34, "Avec un vrai modèle : plus souvent juste, et moins cher", theme, 18, weight=600), text(24, 56, "Qwen3.5-4B, un petit modèle ouvert. Les mêmes cas des deux côtés.", theme, 13, True)]
+    for x, name, color in ((24, "Copilot léger", theme["normal"]), (160, "Boîte à outils v9", theme["tool"])):
+        body += [f'<rect x="{x}" y="72" width="12" height="12" rx="3" fill="{color}"/>', text(x + 18, 83, name, theme, 13, True)]
+    x0, x1, wide = 160, 500, 210
+    body += [text(x0, 112, "Réponses justes", theme, 13, weight=600), text(x1, 112, "Crédits par demande", theme, 13, weight=600)]
+    for i, (label, names) in enumerate(groups):
+        both, y = real_pairs(names), 124 + 62 * i
+        body += [text(x0 - 14, y + 22, label, theme, 13, weight=600, anchor="end"), text(x0 - 14, y + 39, f"{len(both)} cas", theme, 12, True, anchor="end")]
+        for k, color in ((0, theme["normal"]), (1, theme["tool"])):
+            good, price = sum(not p[k]["defauts"] for p in both) / len(both), statistics.mean(real_cost(p[k]) for p in both)
+            body += [bar(x0, y + 24 * k, good * wide, 21, color), text(x0 + good * wide + 7, y + 24 * k + 15, f"{round(100 * good)} %", theme, 13, weight=600), bar(x1, y + 24 * k, price / 0.55 * wide, 21, color), text(x1 + price / 0.55 * wide + 7, y + 24 * k + 15, number(price), theme, 13, weight=600)]
+    return svg(800, 124 + 62 * 4 + 6, theme, "Réponses justes et prix avec un vrai modèle", body)
+
+
 # ---------------------------------------------------------------- tableaux
 
 def percent(v, digits=0):
@@ -464,7 +481,7 @@ def pictures(cases):
     n = whole(sum(len(x) for x in cases.values()))
     real = 2 * len(real_pairs(list(TASKS)))
     draw = {"appels": picture_calls, "chemins": lambda t: picture_paths(t, [number(v) for v in code]), "methode": lambda t: picture_method(t, (n, whole(real))), "factures": chart_bills, "pieces": lambda t: chart_pieces(cases, t),
-            "sous-agent": lambda t: chart_subagent(t, 6000, 2, 20000, 1000, 150), "tests": lambda t: chart_tasks(cases, t), "longueur": lambda t: chart_length(cases, t)}
+            "sous-agent": lambda t: chart_subagent(t, 6000, 2, 20000, 1000, 150), "tests": lambda t: chart_tasks(cases, t), "longueur": lambda t: chart_length(cases, t), "vrai": chart_real}
     return {f"etude-{name}-{shade}": f(theme) for name, f in draw.items() for shade, theme in THEMES.items()}
 
 

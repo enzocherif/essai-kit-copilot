@@ -25,10 +25,11 @@ Pour essayer à la main :
 
 ```
 python .github/eco/mcp_econome.py appel tickets lister_tickets etat=ouvert champs=id,titre
-python .github/eco/mcp_econome.py fouiller r1 B47
+python .github/eco/mcp_econome.py appel tickets lister_tickets find=B47
+python .github/eco/mcp_econome.py fouiller B47
 ```
 
-La seconde commande cherche dans la réponse gardée, sans rappeler le serveur.
+`find` cherche un mot dans **toute** la réponse, même si le serveur ne sait pas le faire. `fouiller` cherche dans la dernière réponse gardée, sans rappeler le serveur.
 
 **Pour qu'aucun agent ne voie le catalogue**, même Copilot normal : déplacer le serveur de `.vscode/mcp.json` vers `.github/eco/serveurs.json`. VS Code ne lit pas ce fichier, la commande si.
 

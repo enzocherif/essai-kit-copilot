@@ -337,6 +337,6 @@ Les mêmes 2 000 cas, rejoués avec huit réglages qui ne diffèrent que d'un é
 - **Le sous-agent MCP coûtait plus qu'il n'économisait** : +46 % sur les demandes MCP quand le filtre est là. Retiré. Les serveurs s'appellent depuis le terminal.
 - Face à un Copilot déjà bien réglé : 34 % de moins (v8.6 : 20 %). Face à un Copilot où tout est branché : 73 % de moins.
 - L'équation du coût, comparée à 25 vraies conversations : 11,41 crédits calculés, 11,38 facturés.
-- **Avec un vrai petit modèle**, la première version de la commande échouait souvent : il écrivait `--query x` ou oubliait la référence. Elle accepte maintenant toutes ces façons d'écrire, et le filtre montre d'abord les éléments dont le titre contient les mots cherchés.
+- **Avec un vrai petit modèle**, la première version de la commande échouait souvent. Il écrivait `--query x`, inventait un filtre, ou cherchait dans la mauvaise réponse. Elle comprend maintenant tout cela, et le nombre total est écrit en premier. Sur 97 cas identiques avec Qwen3.5-4B : 75 réponses justes contre 64 pour Copilot léger, moitié moins cher. Le wiki reste un point faible (14 contre 17).
 
 Tout est dans [l'étude](https://github.com/enzocherif/essai-kit-copilot/blob/main/ETUDE.md).

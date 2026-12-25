@@ -76,6 +76,16 @@ def test_figures_quoted_in_the_text():
     assert all(x in (ROOT / "kit/MCP.md").read_text(encoding="utf-8") for x in ("53 % moins cher", "27 % moins cher"))
 
 
+def test_real_model_figures():
+    both = A.real_pairs(list(A.TASKS))
+    assert len(both) == 97 and [sum(not x[i]["defauts"] for x in both) for i in (0, 1)] == [64, 75] and A.mcnemar(both)[:2] == (18, 7) and 0.04 < A.mcnemar(both)[2] < 0.05
+    costs = [(A.real_cost(a), A.real_cost(b)) for a, b in both]
+    assert 0.44 < A.interval(costs)[0] < A.gain(costs) < 0.56 and round(100 * A.gain(costs)) == 50
+    assert [sum("trop long" in x[i]["defauts"] for x in both) for i in (0, 1)] == [12, 4]
+    first = [(x["peu"], x["terminal1"]) for (name, _), x in A.load("etude-vrai.json").items() if name == "LireWiki" and {"peu", "terminal1"} <= set(x)]
+    assert len(first) == 14 and [sum(not x[i]["defauts"] for x in first) for i in (0, 1)] == [10, 6]
+
+
 def test_page_and_pictures_up_to_date():
     for path, content in A.outputs().items():
         assert path.read_text(encoding="utf-8") == content, path.name

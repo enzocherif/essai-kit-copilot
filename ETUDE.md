@@ -16,7 +16,7 @@
 4. **La version 9 coûte 34 % de moins qu'un Copilot déjà bien réglé, et 73 % de moins qu'un Copilot où tout est branché**, sur les mêmes 2 000 cas.
 5. **Le gain baisse quand la conversation s'allonge** : 15 % au lieu de 34 % pour une demande dix fois plus longue.
 
-Les points 2 à 5 viennent d'un faux modèle, qui fait toujours les mêmes gestes : ils mesurent le **prix**. La [partie 6](#6-et-avec-un-vrai-modèle-dia-) essaie avec de vrais modèles.
+Les points 2 à 5 viennent d'un faux modèle, qui fait toujours les mêmes gestes : ils mesurent le **prix**. Avec un **vrai** petit modèle, sur 97 cas identiques : 75 réponses justes contre 64, pour moitié moins cher ([partie 6](#6-et-avec-un-vrai-modèle-dia-)).
 
 ## 1. Où part l'argent
 
@@ -209,16 +209,47 @@ La v9 reste moins chère dans tous les cas, mais **le gain dépend beaucoup de l
 La v9, une fois **terminée et installée comme chez vous**, a été rejouée sur 2 000 cas neufs. Aucun réglage n'a changé après.
 
 <!-- verification -->
-| Variantes 401 à 500 | Copilot léger | Boîte à outils v9 | Écart (intervalle à 95 %) | Cas moins chers | Réponses justes, avant → après |
+| Variantes 501 à 600 | Copilot léger | Boîte à outils v9 | Écart (intervalle à 95 %) | Cas moins chers | Réponses justes, avant → après |
 |---|---|---|---|---|---|
-| Code et fichiers | 0,427 | 0,316 | -26 % (26 à 26) | 1 499 sur 1 500 | 1 408 → 1 500 |
-| Serveur MCP | 0,433 | 0,206 | -52 % (52 à 53) | 500 sur 500 | 487 → 500 |
-| **Tout** | 0,428 | 0,289 | -33 % (32 à 33) | 1 999 sur 2 000 | 1 895 → 2 000 |
+| Code et fichiers | 0,429 | 0,318 | -26 % (26 à 26) | 1 500 sur 1 500 | 1 429 → 1 500 |
+| Serveur MCP | 0,434 | 0,200 | -54 % (53 à 55) | 500 sur 500 | 491 → 500 |
+| **Tout** | 0,430 | 0,288 | -33 % (32 à 34) | 2 000 sur 2 000 | 1 920 → 2 000 |
 <!-- fin -->
 
 ## 6. Et avec un vrai modèle d'IA ?
 
-@@VRAI@@
+Le faux modèle dit combien coûte un chemin. Il ne dit pas si un vrai modèle le **trouve**. Nous avons donc servi un modèle ouvert et gratuit, Qwen3.5-4B, sur les machines de GitHub, avec le même Copilot et les mêmes cas. C'est un très petit modèle : il se perd facilement, donc il montre vite les défauts d'un outil.
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-vrai-sombre.svg">
+<img alt="Réponses justes et prix avec un vrai modèle" src="mesures/images/etude-vrai-clair.svg" width="100%">
+</picture>
+
+<!-- vrai -->
+| Demandes | Cas | Réponses justes | Appels | Crédits, au prix d'un modèle rapide | Écart |
+|---|---|---|---|---|---|
+| Tickets | 32 | 19 → **27** | 4,9 → 3,3 | 0,47 → 0,16 | -66 % (60 à 71) |
+| Wiki | 24 | 17 → **14** | 3,6 → 5,6 | 0,38 → 0,25 | -35 % (21 à 45) |
+| Journal de CI | 22 | 17 → **21** | 4,1 → 2,7 | 0,40 → 0,15 | -61 % (53 à 66) |
+| Code et fichiers | 19 | 11 → **13** | 9,7 → 11,8 | 0,45 → 0,32 | -29 % (17 à 38) |
+| **Tout** | 97 | 64 → **75** | 5,4 → 5,4 | 0,43 → 0,21 | -50 % (45 à 56) |
+<!-- fin -->
+
+- **Réponses justes : 75 sur 97, contre 64.** La v9 gagne 18 cas et en perd 7. Un tel écart arrive par hasard environ 4 fois sur 100 : c'est un bon signe, pas une certitude.
+- **Moitié moins cher**, au prix d'un modèle rapide.
+- **Le wiki reste le point faible** : 14 réponses justes au lieu de 17. L'écart est trop petit pour conclure, mais il va dans le mauvais sens. Pour lire de longues pages avec un petit modèle, vérifier la réponse.
+
+### Ce que ce vrai modèle nous a appris
+
+La première version de la v9 lisait encore plus mal le wiki : 6 réponses justes sur 14, contre 10 pour Copilot léger. Le faux modèle ne pouvait pas le voir, car il écrit toujours la bonne commande. En lisant les conversations, nous avons trouvé et corrigé cinq défauts :
+
+1. Le modèle écrit `--query mot` ou `mot` tout seul : c'est maintenant accepté.
+2. Il invente un filtre que le serveur n'a pas : la commande cherche alors le mot dans toute la réponse.
+3. Il cherche dans la mauvaise réponse gardée : la commande regarde aussi dans les autres.
+4. Une page lue juste après une recherche montrait son début, pas le passage cherché.
+5. « 13 éléments affichés sur 16 » était écrit à la fin, et le modèle répondait 13 : le total est maintenant écrit en premier.
+
+**À savoir** : ces corrections viennent de conversations faites sur une partie de ces mêmes cas. Le tableau est donc un peu flatteur pour la v9. Copilot léger a aussi été coupé plus souvent (12 fois contre 4) par la limite de 15 minutes, parce qu'il envoie plus de texte à une machine lente.
 
 ## 7. Ce qui change dans la boîte à outils (v9)
 
@@ -227,14 +258,15 @@ La v9, une fois **terminée et installée comme chez vous**, a été rejouée su
 | Un sous-agent par serveur MCP | Le serveur s'appelle depuis le terminal, à travers le filtre | Partie 5 |
 | Outil « sous-agent » dans tous les agents | Retiré | Partie 5 |
 | Une recherche dans la réponse gardée, par un outil MCP | Une commande, `fouiller`, sans rien au catalogue | [MCP.md](kit/MCP.md) |
-| Une commande stricte, qui échouait au moindre écart | `--query x`, `query=x` ou `x` tout seul : la même chose | Partie 6 |
-| Le filtre gardait l'ordre du serveur | Les éléments dont le titre contient les mots cherchés passent devant | Partie 6 |
+| Une commande stricte, qui échouait au moindre écart | Elle comprend les écritures qu'un vrai modèle invente | Partie 6 |
+| Le nombre total d'éléments écrit à la fin | Écrit en premier | Partie 6 |
 | Conseil : « MCP = sous-agent et filtre » | Conseil : « MCP = terminal et filtre » | Parties 3 et 5 |
 
 Gardés, parce que l'essai les confirme : la liste d'outils courte, le filtre, le contrôle final, les consignes courtes.
 
 ## 8. Limites
 
+- **Un seul vrai modèle, très petit, et 97 cas.** Haiku ou Sonnet se perdraient moins, des deux côtés.
 - **Le faux modèle ne se fatigue pas et ne se trompe pas de commande.** Il mesure un prix, pas une intelligence.
 - **Les demandes sont courtes** : 2 à 8 appels. Au-delà, c'est l'équation qui prolonge.
 - **Copilot en ligne de commande, pas VS Code.** Même moteur, mais l'éditeur ajoute ses propres outils.
@@ -251,7 +283,7 @@ python simulation/analyse.py
 python simulation/analyse.py --ecrire
 ```
 
-Les 13 000 conversations mesurées sont dans [etude.json](simulation/etude.json). Avec un vrai modèle servi sur votre PC : ajouter `--vrai http://127.0.0.1:8080/v1`.
+Les 13 000 conversations mesurées sont dans [etude.json](simulation/etude.json), celles du vrai modèle dans [etude-vrai.json](simulation/etude-vrai.json). Avec un vrai modèle servi sur votre PC : ajouter `--vrai http://127.0.0.1:8080/v1`.
 
 ## Sources
 
