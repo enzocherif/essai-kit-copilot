@@ -1,4 +1,4 @@
-import json,os,subprocess,sys,asyncio,threading,time
+import json,re,os,subprocess,sys,asyncio,threading,time
 from pathlib import Path
 import pytest
 S=Path(__file__).resolve().parent.parent/"kit/.github/eco/mcp_econome.py";sys.path.insert(0,str(S.parent));import mcp_econome as M
@@ -179,3 +179,37 @@ def test_passages_random():
     import random;R=random.Random(3)
     for _ in range(300):
         t="".join(R.choice(["mot ","capteur ","é ","\n","\n\n","# T\n\n","| a | b |\n","| --- | --- |\n","x"*50]) for _ in range(R.randint(0,300)));n=R.choice([50,200,900]);x=M.passages(t,R.choice([[],["capteur"],["absent"]]),n);assert len(x)<=n+30 and isinstance(x,str) and (len(t)>n or x==t)
+# ---------------------------------------------------------------- un serveur depuis le terminal
+SIMULATED = Path(__file__).resolve().parent.parent / "simulation" / "serveur.py"
+def project(tmp,seed="85",place=".vscode/mcp.json",wrap=False,**more):
+    raw=[sys.executable,str(SIMULATED)];one=lambda n:raw+[n,seed];filtered=lambda c:[sys.executable,str(Path(M.__file__)),"filtre","--outils","x","--",*c]
+    servers={n:{"command":c[0],"args":c[1:]} for n in("tickets","wiki","pipelines") for c in[filtered(one(n)) if wrap else one(n)]};servers.update(more)
+    p=tmp/place;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps({"servers":servers}),encoding="utf-8")
+def test_call_lists_tools(tmp_path):
+    project(tmp_path);o=run(tmp_path,"appel","wiki","--outils","lire_page");assert o.returncode==0 and o.stdout.strip()=="lire_page(titre?)  Renvoie une page complete en Markdown."
+    assert len(run(tmp_path,"appel","tickets").stdout.strip().split("\n"))==46
+@pytest.mark.parametrize("wrap",[False,True])
+def test_call_and_search_again_in_another_process(tmp_path,wrap):
+    sys.path.insert(0,str(SIMULATED.parent));import donnees
+    d=donnees.tickets("85");project(tmp_path,wrap=wrap);o=run(tmp_path,"appel","tickets","lister_tickets","champs=id,description").stdout;ref=re.search(r"fouiller (r\d+)",o)[1];assert "[CUT" in o and len(o)<5000
+    x=run(tmp_path,"fouiller",ref,d["code"]).stdout;assert d["phrase"] in x and str(d["ticket"]) in x and "1 of" in x
+    assert "Unknown ref" in run(tmp_path,"fouiller","r999","a").stdout
+def test_call_types(tmp_path):
+    project(tmp_path);o=run(tmp_path,"appel","tickets","lister_tickets","limite=2","champs=id").stdout;assert o.count('"id"')==2 or "rows" in o
+    t=lambda kind,v:M.typed({"properties":{"a":{"type":kind}}},["a="+v])["a"];assert (t("integer","3"),t("number","1.5"),t("boolean","oui"),t("array","a, b"),t("array","[1]"),t("object",'{"x":1}'),t("string","3"),t(["null","integer"],"4"))==(3,1.5,True,["a","b"],[1],{"x":1},"3",4)
+@pytest.mark.parametrize("args,words",[(("rien",),"Serveur rien absent"),(("tickets","zut"),"Pas d'outil zut"),(("tickets","lister_tickets","zut=1"),"pas de champ zut"),(("tickets","lister_tickets","limite"),"ecrire cle=valeur"),(("tickets","lister_tickets","limite=beaucoup"),"Echec")])
+def test_call_mistakes(tmp_path,args,words): project(tmp_path);o=run(tmp_path,"appel",*args);assert o.returncode==1 and words in o.stdout and "Traceback" not in o.stderr
+def test_call_dead_server(tmp_path): project(tmp_path,mort={"command":sys.executable,"args":["-c","1"]},absent={"command":"programme-absent"});assert "Echec" in run(tmp_path,"appel","mort").stdout and "Echec" in run(tmp_path,"appel","absent").stdout
+def test_private_file_first(tmp_path): project(tmp_path);project(tmp_path,place=".github/eco/serveurs.json",seul={"command":sys.executable,"args":[str(SIMULATED),"wiki","3"]});assert run(tmp_path,"appel","seul").returncode==0 and "seul" in run(tmp_path,"mesurer").stdout
+def test_connect_servers(tmp_path):
+    project(tmp_path);f=tmp_path/".github/copilot-instructions.md";f.parent.mkdir(exist_ok=True);f.write_text("# Regles\n\nUne regle.\n",encoding="utf-8")
+    assert run(tmp_path,"brancher","tickets","--outils","lister_tickets").returncode==0 and run(tmp_path,"brancher","wiki","--outils","lire_page").returncode==0;t=f.read_text(encoding="utf-8");assert t.startswith("# Regles\n\nUne regle.\n\n<!-- serveurs -->") and t.count("# Servers")==1 and "appel tickets lister_tickets`" in t and "- lire_page(titre?)" in t and M.tokens(t)<400
+    run(tmp_path,"brancher","wiki","--outils","lire_page");assert f.read_text(encoding="utf-8")==t
+    run(tmp_path,"brancher","tickets","--enlever");assert "tickets" not in f.read_text(encoding="utf-8").split("## wiki")[1];run(tmp_path,"brancher","wiki","--enlever");assert f.read_text(encoding="utf-8")=="# Regles\n\nUne regle.\n"
+    assert run(tmp_path,"brancher","wiki","--enlever").returncode==1 and run(tmp_path,"brancher","rien").returncode==1
+@pytest.mark.parametrize("seed",range(1,101))
+def test_hundred_answers_from_the_terminal(tmp_path,seed):
+    """Chercher un mot dans une reponse coupee, sans serveur : cent jeux de donnees."""
+    sys.path.insert(0,str(SIMULATED.parent));import donnees
+    d=donnees.tickets(seed);a=M.OnDisk(4000,tmp_path);x=a.slim({"content":[{"type":"text","text":json.dumps(d["items"],ensure_ascii=False)}]},{})["content"][0]["text"];ref=re.search(r"fouiller (r\d+)",x)
+    assert d["phrase"] in (M.OnDisk(4000,tmp_path).search({"ref":ref[1],"query":d["code"]}) if ref else x)
