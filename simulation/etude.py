@@ -12,7 +12,8 @@ Les bras :
   boite         la boite a outils complete : liste courte, sous-agent, filtre, consignes, controle final
   sanscontrole  boite, sans le controle final
   sansconsigne  boite, sans les consignes generales
-  terminal      liste courte, consignes, controle final, et le serveur MCP appele depuis le terminal
+  direct        candidat : boite, sans sous-agent. Les outils filtres des 3 serveurs sont dans la liste de l'agent
+  terminal      candidat : boite, sans sous-agent. Les 3 serveurs MCP sont appeles depuis le terminal, rien au catalogue
 """
 import argparse, json, os, re, shutil, sys, tempfile, time, urllib.request
 from pathlib import Path
@@ -22,8 +23,8 @@ sys.path.insert(0, str(HERE))
 import demandes, essais_metiers, faux_modele, moteur
 from essais_metiers import Bench, compact, heard, judge, player
 
-ARMS = ["normal", "peu", "court", "filtre", "sous", "boite", "sanscontrole", "sansconsigne", "terminal"]
-ONLY_MCP = {"filtre", "sous", "terminal"}  # sans serveur MCP, ces bras sont les memes que « court » ou « boite »
+ARMS = ["normal", "peu", "court", "filtre", "sous", "boite", "sanscontrole", "sansconsigne", "direct", "terminal"]
+ONLY_MCP = {"filtre", "sous"}  # sans serveur MCP, ces bras sont les memes que « court » ou « boite »
 KIT = "python .github/eco/mcp_econome.py"
 
 
@@ -60,24 +61,27 @@ class Arm(Bench):
             mine = f"'{server}/*'" if self.arm == "court" else ", ".join(f"'{server}/{t}'" for t in [*tools.split(","), "search_saved_answer"])
             if self.arm in ("court", "filtre"):
                 self.write(f"etude-{server}", ["read", "search", "edit", "execute"], "\nWork on the request.\n", mine)
-            if self.arm == "terminal":
-                lines = moteur.run([sys.executable, str(HERE.parent / "kit/.github/eco/mcp_econome.py"), "appel", server, "--outils", tools, "--config", str(self.config(server, 1))], cwd=self.folder).stdout
-                part = f"\nFor the {server} server, use the terminal: `{KIT} appel {server} TOOL key=value` (lists: a,b). Its tools:\n\n{lines}"
-                self.write(f"etude-{server}", ["read", "search", "edit", "execute"], re.sub(r"\nFor data behind.*", part, body, flags=re.S), "")
             if self.arm == "sous":
                 path = hub / f"agents/mcp-{server}.agent.md"
-                path.write_text(re.sub(r"tools: \[.*?\]", f"tools: ['{server}/*']", path.read_text(encoding="utf-8")), encoding="utf-8")
+                path.write_text(re.sub(r"tools: \[.*?\]", f"tools: ['read', 'search', '{server}/*']", path.read_text(encoding="utf-8")), encoding="utf-8")
+        base = re.sub(r"\nFor data behind.*", "", body, flags=re.S)
+        if self.arm == "direct":
+            self.write("eco", ["read", "search", "edit", "execute"], base, ", ".join(f"'{s}/{t}'" for s, names in moteur.MCP.items() for t in [*names.split(","), "search_saved_answer"]))
+        if self.arm == "terminal":
+            path = self.config(1)
+            lines = "".join(f"\n{server}:\n" + moteur.run([sys.executable, str(HERE.parent / "kit/.github/eco/mcp_econome.py"), "appel", server, "--outils", names, "--config", str(path)], cwd=self.folder).stdout for server, names in moteur.MCP.items())
+            self.write("eco", ["read", "search", "edit", "execute"], f"{base}\nServers, from the terminal: `{KIT} appel SERVER TOOL key=value` (a list: key=a,b). Long answers are shortened and kept: search them as they tell you.\n{lines}", "")
         self.write("etude", ["read", "search", "edit", "execute"] + (["agent"] if self.arm == "sous" else []), "\nWork on the request.\n", "")
 
     def write(self, name, tools, body, more):
         listed = ", ".join([f"'{t}'" for t in tools] + ([more] if more else []))
         (self.folder / f".github/agents/{name}.agent.md").write_text(f"---\nname: {name}\ndescription: Etude\ntools: [{listed}]\n---\n{body}", encoding="utf-8")
 
-    def config(self, server, seed):
+    def config(self, seed):
         """Le fichier mcp.json du projet, lu par la commande « appel »."""
         path = self.folder / ".vscode/mcp.json"
         path.parent.mkdir(exist_ok=True)
-        path.write_text(json.dumps({"servers": {server: {"command": sys.executable, "args": [str(HERE / "serveur.py"), server, str(seed)]}}}), encoding="utf-8")
+        path.write_text(json.dumps({"servers": {server: {"command": sys.executable, "args": [str(HERE / "serveur.py"), server, str(seed)]} for server in moteur.MCP}}), encoding="utf-8")
         return path
 
     def agent(self, task):
@@ -85,16 +89,16 @@ class Arm(Bench):
             return []
         if self.arm in ("boite", "sanscontrole", "sansconsigne"):
             return ["--agent", task.agent]
-        if self.arm == "terminal" and not task.server:
-            return ["--agent", task.agent]
+        if self.arm in ("direct", "terminal"):
+            return ["--agent", "eco"]
         return ["--agent", f"etude-{task.server}" if task.server and self.arm != "sous" else "etude"]
 
     def one(self, name, seed, verbose=False):
         self.git("reset", "-q", "--hard", self.start)
         self.git("clean", "-fdq")
         task = demandes.TASKS[name](seed, self.folder, self.kit)
-        if self.arm == "terminal" and task.server:
-            self.config(task.server, task.seed)
+        if self.arm == "terminal":
+            self.config(task.seed)
         self.put(task.files)
         if hasattr(task, "later"):
             self.put(task.later)
