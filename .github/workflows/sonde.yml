@@ -1,0 +1,50 @@
+name: Sonde modele
+on:
+  push:
+    branches: [etude-sonde]
+permissions:
+  contents: read
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {nom: gptoss, repo: ggml-org/gpt-oss-20b-GGUF, motif: "gpt-oss-20b-*.gguf"}
+          - {nom: qwen9, repo: unsloth/Qwen3.5-9B-GGUF, motif: "*Q4_K_M.gguf"}
+          - {nom: qwen4, repo: unsloth/Qwen3.5-4B-GGUF, motif: "*Q4_K_M.gguf"}
+          - {nom: qwen2, repo: unsloth/Qwen3.5-2B-GGUF, motif: "*Q4_K_M.gguf"}
+    steps:
+      - uses: actions/checkout@v4
+      - run: nproc; free -g; df -h / ; lscpu | grep -E "Model name|Flags" | cut -c1-900 | grep -oE "Model name.*|avx512[a-z_]*|amx[a-z_0-9]*" | tr '\n' ' '
+      - run: |
+          pip install -q -U huggingface_hub
+          hf download ${{ matrix.repo }} --include "${{ matrix.motif }}" --local-dir m || true
+          ls -la m
+          for t in $(gh release list -R ggml-org/llama.cpp --limit 8 --json tagName -q '.[].tagName'); do
+            A=$(gh release view $t -R ggml-org/llama.cpp --json assets -q '.assets[].name' | grep -E 'ubuntu.*x64' | grep -vE 'vulkan|cuda|rocm|hip|sycl|openvino' | head -1); echo "$t $A"
+            [ -n "$A" ] && gh release download $t -R ggml-org/llama.cpp -p "$A" && break
+          done
+          mkdir -p lib; for f in llama-*; do case $f in *.zip) unzip -q $f -d lib;; *) tar xf $f -C lib;; esac; done; find lib -name 'llama-server*'
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: |
+          S=$(find . -name llama-server -type f | head -1); F=$(ls m/*.gguf | grep -v mmproj | head -1)
+          export LD_LIBRARY_PATH=$(dirname $S)
+          $S -m $F -c 49152 -np 1 --jinja --port 8080 --no-webui > srv.log 2>&1 &
+          for i in $(seq 90); do curl -sf localhost:8080/health && break; sleep 2; done
+          python - <<'P'
+          import json,time,urllib.request
+          def ask(messages,tools,n=200):
+              t=time.time()
+              r=urllib.request.Request("http://localhost:8080/v1/chat/completions",json.dumps({"messages":messages,"tools":tools,"max_tokens":n}).encode(),{"Content-Type":"application/json"})
+              d=json.loads(urllib.request.urlopen(r,timeout=2400).read()); print(round(time.time()-t,1),"s",d["usage"],d.get("timings"),json.dumps(d["choices"][0]["message"])[:400],flush=True); return d
+          tools=[{"type":"function","function":{"name":f"outil_{i}","description":"Un outil inutile pour cette demande, avec une description assez longue. "*4,"parameters":{"type":"object","properties":{"a":{"type":"string","description":"valeur"}}}}} for i in range(60)]
+          tools.append({"type":"function","function":{"name":"grep","description":"Search text in files","parameters":{"type":"object","properties":{"pattern":{"type":"string"},"path":{"type":"string"}},"required":["pattern"]}}})
+          m=[{"role":"system","content":"You are a coding agent."},{"role":"user","content":"Find where the function convertir is defined."}]
+          ask(m,tools); ask(m,tools)
+          m[1]["content"]="Find every TODO in the docs folder."; ask(m,tools)
+          P
+          free -g; tail -5 srv.log
