@@ -227,6 +227,8 @@ La v9, une fois **terminée et installée comme chez vous**, a été rejouée su
 | Un sous-agent par serveur MCP | Le serveur s'appelle depuis le terminal, à travers le filtre | Partie 5 |
 | Outil « sous-agent » dans tous les agents | Retiré | Partie 5 |
 | Une recherche dans la réponse gardée, par un outil MCP | Une commande, `fouiller`, sans rien au catalogue | [MCP.md](kit/MCP.md) |
+| Une commande stricte, qui échouait au moindre écart | `--query x`, `query=x` ou `x` tout seul : la même chose | Partie 6 |
+| Le filtre gardait l'ordre du serveur | Les éléments dont le titre contient les mots cherchés passent devant | Partie 6 |
 | Conseil : « MCP = sous-agent et filtre » | Conseil : « MCP = terminal et filtre » | Parties 3 et 5 |
 
 Gardés, parce que l'essai les confirme : la liste d'outils courte, le filtre, le contrôle final, les consignes courtes.

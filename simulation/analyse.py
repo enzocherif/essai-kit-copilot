@@ -362,6 +362,48 @@ def ideas(cases):
     return rows
 
 
+# ---------------------------------------------------------------- le vrai modele
+
+CODE_REAL = ["OutilPython", "MajDocument", "ParametreSites", "Journal", "EcartsConfig"]
+
+
+def real_cost(row, prices="rapide"):
+    """Meme equation, avec les tokens comptes par le vrai modele : [sous-agent ?, envoyes, ecrits, relus]."""
+    new, cached, out = PRICES[prices]
+    total, before = 0, 0
+    for _, sent, wrote, _ in row["appels"]:
+        if sent:  # 0 : appel coupe, puis repete
+            again = min(before, sent)
+            total += (again * cached + (sent - again) * new + wrote * out) / 1e6
+            before = sent
+    return total
+
+
+def real_pairs(names):
+    """Les cas faits avec les deux reglages, et eux seuls."""
+    return [(x["peu"], x["terminal"]) for (name, _), x in sorted(load("etude-vrai.json").items()) if name in names and "peu" in x and "terminal" in x]
+
+
+def mcnemar(both):
+    """Reussites gagnees, perdues, et la probabilite d'un tel ecart par hasard (test exact)."""
+    up, down = sum(bool(a["defauts"]) and not b["defauts"] for a, b in both), sum(not a["defauts"] and bool(b["defauts"]) for a, b in both)
+    n = up + down
+    return up, down, min(1, 2 * sum(math.comb(n, k) for k in range(min(up, down) + 1)) / 2 ** n) if n else 1
+
+
+def real_table():
+    rows = []
+    for label, names in (("Tickets", ["ChercherTicket", "CompterTickets"]), ("Wiki", ["LireWiki"]), ("Journal de CI", ["CauseEchec"]), ("Code et fichiers", CODE_REAL), ("**Tout**", MCP + CODE_REAL)):
+        both = real_pairs(names)
+        if not both:
+            continue
+        good = [sum(not x[i]["defauts"] for x in both) for i in (0, 1)]
+        costs = [(real_cost(a), real_cost(b)) for a, b in both]
+        calls = [statistics.mean(sum(c[1] > 0 for c in x[i]["appels"]) for x in both) for i in (0, 1)]
+        rows.append([label, len(both), f"{good[0]} → **{good[1]}**", f"{number(calls[0], 1)} → {number(calls[1], 1)}", f"{number(statistics.mean(a for a, _ in costs))} → {number(statistics.mean(b for _, b in costs))}", span(costs) if len(both) > 9 else percent(gain(costs))])
+    return table(["Demandes", "Cas", "Réponses justes", "Appels", "Crédits, au prix d'un modèle rapide", "Écart"], rows)
+
+
 # ---------------------------------------------------------------- tableaux
 
 def percent(v, digits=0):
@@ -411,6 +453,8 @@ def tables(cases):
     good = lambda names, s: sum(not r["defauts"] for n in names for r in runs[n][s])
     out["verification"] = table(["Variantes 401 à 500", "Copilot léger", "Boîte à outils v9", "Écart (intervalle à 95 %)", "Cas moins chers", "Réponses justes, avant → après"],
                                 [[label, number(sum(a for a, _ in v) / len(v), 3), number(sum(b for _, b in v) / len(v), 3), span(v), f"{whole(wins(v)[0])} sur {whole(len(v))}", f"{whole(good(names, 'normal'))} → {whole(good(names, 'boite'))}"] for label, names in (("Code et fichiers", CODE), ("Serveur MCP", MCP), ("**Tout**", CODE + MCP)) for v in [final(names)]])
+    if (HERE / "etude-vrai.json").exists():
+        out["vrai"] = real_table()
     out["idees"] = table(["Idée", "Supposé", "Sur Copilot léger", "Sur la boîte à outils v9"], [[n, s, percent(a, 1), percent(b, 1)] for n, s, a, b in ideas(cases)])
     return out
 
@@ -418,7 +462,7 @@ def tables(cases):
 def pictures(cases):
     code = [average(cases, a, MCP) for a in ("court", "boite", "terminal")]
     n = whole(sum(len(x) for x in cases.values()))
-    real = sum(len(x) for x in load("etude-vrai.json").values())
+    real = 2 * len(real_pairs(list(TASKS)))
     draw = {"appels": picture_calls, "chemins": lambda t: picture_paths(t, [number(v) for v in code]), "methode": lambda t: picture_method(t, (n, whole(real))), "factures": chart_bills, "pieces": lambda t: chart_pieces(cases, t),
             "sous-agent": lambda t: chart_subagent(t, 6000, 2, 20000, 1000, 150), "tests": lambda t: chart_tasks(cases, t), "longueur": lambda t: chart_length(cases, t)}
     return {f"etude-{name}-{shade}": f(theme) for name, f in draw.items() for shade, theme in THEMES.items()}

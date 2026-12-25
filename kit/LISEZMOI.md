@@ -1,4 +1,4 @@
-# Boîte à outils Copilot économe, v8.6
+# Boîte à outils Copilot économe, v9
 
 But : moins de tokens, un modèle rapide par défaut, un modèle fort pour le complexe. Rien ne ralentit Copilot pendant qu'il travaille.
 
@@ -18,6 +18,7 @@ Il faut Git et Python 3.9 ou plus.
 2. Dans VS Code : ouvrir la **racine** du projet et l'approuver.
 3. Nouveau chat, en bas de la fenêtre : cible **Copilot** (pas Local), agent **Eco**, modèle **Haiku**.
    Si **Eco** n'apparaît pas, le dossier n'est pas approuvé : l'approuver, puis rouvrir le chat.
+   *Vous venez de la v8 ?* Pour chaque serveur MCP : `python .github/eco/mcp_econome.py brancher NOM --outils outil1,outil2`, puis supprimer `.github/agents/mcp-*.agent.md`.
 4. Taper `/carte-projet` une fois et relire la carte (30 lignes).
 
 ## Au quotidien

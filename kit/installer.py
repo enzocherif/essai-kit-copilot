@@ -254,6 +254,9 @@ def main():
         if left.is_file() and known[key] == sha(content(left)):
             left.unlink()
             print(f"retire       {left} (ancienne version)")
+    for old in sorted((project / ".github/agents").glob("mcp-*.agent.md")):
+        name = old.name[4:-9]
+        print(f"A remplacer  {old.name} : ce sous-agent coute plus que le terminal. python .github/eco/mcp_econome.py brancher {name} --outils ..., puis le supprimer (MCP.md).")
     print("\nVerification des controles :")
     check(project)
     print("\nDans VS Code : activer le reglage chat.copilot.modelRouter.enabled, puis choisir le routeur Eco.")
