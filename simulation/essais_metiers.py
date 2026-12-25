@@ -13,7 +13,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import faux_modele, moteur
-from demandes import TASKS, TEST
+from demandes import SHELL, TASKS, TEST
+
+KIT = "python .github/eco/mcp_econome.py"
 
 
 def heard(messages):
@@ -56,6 +58,23 @@ def player(task):
     return answer
 
 
+def command(name, args):
+    """L'appel d'un outil MCP, ecrit comme une commande."""
+    if name.endswith("-search_saved_answer"):
+        return f"{KIT} fouiller {args['ref']} " + " ".join('"' + w.replace('"', "").replace("|", "").strip() + '"' for w in [args.get("query", "")] if w)
+    server, tool = name.split("-", 1)
+    show = lambda v: ",".join(map(str, v)) if isinstance(v, list) else str(v)
+    return f"{KIT} appel {server} {tool} " + " ".join(f'"{k}={show(v)}"' for k, v in args.items())
+
+
+def terminal(play):
+    """Le meme modele, mais il appelle les serveurs MCP depuis le terminal."""
+    def answer(request, number):
+        a = play(request, number)
+        return {**a, "tools": [(SHELL, {"command": command(n, x), "description": "Serveur"}) if re.match(r"(tickets|wiki|pipelines)-", n) else (n, x) for n, x in a.get("tools", [])]}
+    return answer
+
+
 def compact(calls):
     """[(0 pour l'agent, 1 pour le sous-agent), tokens nouveaux, tokens ecrits] pour chaque appel, et le nombre d'outils."""
     _, rows = moteur.bill(calls)
@@ -83,10 +102,10 @@ def real_credits(home, begin):
 
 
 class Bench:
-    def __init__(self, base, kit, real=""):
-        self.real = real
+    def __init__(self, base, kit, real="", old=False):
+        self.real, self.old = real, old
         self.kit, self.folder, self.home = kit, base / ("avec" if kit else "sans"), base / f"home-{kit}"
-        moteur.company(self.folder, kit)
+        moteur.company(self.folder, kit, old)
         if kit:
             config = json.loads((self.folder / ".github/eco/config.json").read_text(encoding="utf-8-sig"))
             config["tests"] = [{"paths": ["metier"], "command": TEST}]
@@ -113,18 +132,21 @@ class Bench:
     def run(self, name, seed, verbose=False):
         self.git("reset", "-q", "--hard", self.start)
         self.git("clean", "-fdq")
-        task = TASKS[name](seed, self.folder, self.kit)
+        task = TASKS[name](seed, self.folder, self.old)
+        if self.kit and not self.old:
+            moteur.registry(self.folder, task.seed)
         self.put(task.files)
         if hasattr(task, "later"):
             self.put(task.later)
         config = self.home / "mcp.json"
-        servers = moteur.servers(self.folder, list(moteur.MCP) if self.kit else [task.server] if task.server else [], self.kit)
+        servers = moteur.servers(self.folder, [] if self.kit and not self.old else list(moteur.MCP) if self.kit else [task.server] if task.server else [], self.kit)
         for s in servers["mcpServers"].values():
             s["args"].append(str(task.seed))
         config.write_text(json.dumps(servers), encoding="utf-8")
         if self.real:
             return self.run_real(task, config)
-        server = faux_modele.Server(player(task))
+        play = player(task)
+        server = faux_modele.Server(terminal(play) if self.kit and not self.old else play)
         env = {**os.environ, "COPILOT_PROVIDER_BASE_URL": server.url, "COPILOT_MODEL": "gpt-5", "COPILOT_OFFLINE": "true", "COPILOT_HOME": str(self.home), "PYTHONUTF8": "1"}
         args = [shutil.which("copilot"), "-p", f"[D:demande] {task.question}", "--allow-all-tools", "--allow-all-paths", "--disable-builtin-mcps", "--additional-mcp-config", "@" + str(config)] + (["--agent", task.agent] if self.kit else [])
         done = moteur.run(args, cwd=self.folder, env=env)
@@ -182,7 +204,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("demandes", nargs="*", choices=[*TASKS, []], help="toutes par defaut")
     parser.add_argument("--fois", type=int, default=100)
-    parser.add_argument("--debut", type=int, default=101, help="premiere variante (101 : la serie finale. 1 a 100 ont servi a la mise au point)")
+    parser.add_argument("--debut", type=int, default=501, help="premiere variante (501 : la serie finale de la v9. 1 a 100 ont servi a la mise au point)")
     parser.add_argument("--graine", type=int)
     parser.add_argument("--sortie", default="")
     parser.add_argument("--reel", default="", metavar="MODELE", help="un vrai modele : depense vos credits")

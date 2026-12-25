@@ -1,0 +1,48 @@
+name: Etude, vrai modele
+on:
+  push:
+    branches: ["etude-vrai*"]
+permissions:
+  contents: read
+concurrency:
+  group: vrai-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON('[{"modele":"qwen4","bras":"terminal","demandes":"LireWiki","debut":201,"minutes":45},{"modele":"qwen4","bras":"terminal","demandes":"LireWiki","debut":209,"minutes":45},{"modele":"qwen4","bras":"terminal","demandes":"LireWiki","debut":217,"minutes":45},{"modele":"qwen4","bras":"terminal","demandes":"LireWiki","debut":224,"minutes":45},{"modele":"qwen4","bras":"terminal","demandes":"CauseEchec","debut":201,"minutes":40},{"modele":"qwen4","bras":"terminal","demandes":"CauseEchec","debut":216,"minutes":40},{"modele":"qwen4","bras":"terminal","demandes":"ChercherTicket CompterTickets","debut":201,"minutes":45},{"modele":"qwen4","bras":"terminal","demandes":"ChercherTicket CompterTickets","debut":205,"minutes":45},{"modele":"qwen4","bras":"terminal","demandes":"ChercherTicket CompterTickets","debut":208,"minutes":45},{"modele":"qwen4","bras":"terminal","demandes":"ChercherTicket CompterTickets","debut":212,"minutes":45},{"modele":"qwen4","bras":"terminal","demandes":"ChercherTicket CompterTickets","debut":215,"minutes":45},{"modele":"qwen4","bras":"terminal","demandes":"ChercherTicket CompterTickets","debut":219,"minutes":45},{"modele":"qwen4","bras":"terminal","demandes":"OutilPython MajDocument ParametreSites Journal EcartsConfig","debut":201,"minutes":50},{"modele":"qwen4","bras":"terminal","demandes":"OutilPython MajDocument ParametreSites Journal EcartsConfig","debut":204,"minutes":50},{"modele":"qwen4","bras":"terminal","demandes":"OutilPython MajDocument ParametreSites Journal EcartsConfig","debut":207,"minutes":50},{"modele":"qwen4","bras":"terminal","demandes":"OutilPython MajDocument ParametreSites Journal EcartsConfig","debut":209,"minutes":50}]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install -g @github/copilot
+      - name: Modele
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q -U huggingface_hub
+          case ${{ matrix.modele || 'gptoss' }} in
+            qwen4) hf download unsloth/Qwen3.5-4B-GGUF --include "*-Q4_K_M.gguf" --local-dir ~/m;;
+            qwen9) hf download unsloth/Qwen3.5-9B-GGUF --include "*-Q4_K_M.gguf" --local-dir ~/m;;
+            gptoss) hf download ggml-org/gpt-oss-20b-GGUF --include "gpt-oss-20b-*.gguf" --local-dir ~/m;;
+          esac
+          cd ~; for t in b13707 $(gh release list -R ggml-org/llama.cpp --limit 5 --json tagName -q '.[].tagName'); do gh release download $t -R ggml-org/llama.cpp -p "llama-$t-bin-ubuntu-x64.tar.gz" && break; done
+          mkdir lib; tar xf llama-*.tar.gz -C lib
+          S=$(find ~/lib -name llama-server | head -1); F=$(ls ~/m/*.gguf | grep -v mmproj | head -1)
+          case ${{ matrix.modele || 'gptoss' }} in gptoss) X='--swa-full --chat-template-kwargs {"reasoning_effort":"low"}';; *) X='--ctx-checkpoints 24 --chat-template-kwargs {"enable_thinking":false}';; esac
+          case ${{ matrix.bras }} in boite) C="-c 65536 -np 2 -kvu";; normal) C="-c 81920 -np 1";; *) C="-c 40960 -np 1";; esac
+          LD_LIBRARY_PATH=$(dirname $S) nohup $S -m $F $C -b 2048 -ub 1024 --cache-ram 0 --jinja $X --port 8080 --no-webui > ~/srv.log 2>&1 &
+          for i in $(seq 120); do curl -sf localhost:8080/health && break; sleep 2; done; tail -3 ~/srv.log; free -m | head -2
+      - env:
+          MODELE: ${{ matrix.modele }}
+        run: timeout $((60 * ${{ matrix.minutes || 20 }} + 1500)) python -u simulation/etude.py --vrai http://127.0.0.1:8080/v1 --bras ${{ matrix.bras }} --demandes ${{ matrix.demandes }} --fois 40 --debut ${{ matrix.debut || 1 }} --minutes ${{ matrix.minutes || 20 }} --sortie resultats.json -v
+      - if: always()
+        run: tail -5 ~/srv.log; free -m | head -2; python -c "import base64,zlib;d=base64.b64encode(zlib.compress(open('resultats.json','rb').read(),9)).decode();print('\n'.join('DONNEES '+d[i:i+4000] for i in range(0,len(d),4000)))"

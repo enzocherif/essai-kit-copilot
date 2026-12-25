@@ -21,7 +21,7 @@ Il dit aussi où vous en êtes de vos 12 800 crédits ce mois-ci. Autre plafond 
 
 ## 2. Vérifier la relecture automatique des pull requests
 
-**C'est souvent le plus gros poste** : dans notre simulation, un développeur en usage courant passe de 2 200 à 5 900 crédits par mois quand elle est allumée au niveau par défaut.
+**C'est souvent le plus gros poste** : dans notre simulation, un développeur en usage courant passe de 2 300 à 5 900 crédits par mois quand elle est allumée au niveau par défaut.
 
 **Qui paie ?** Si l'administrateur n'a rien choisi : l'auteur de la pull request, sur ses 12 800 crédits, jusqu'au 29 décembre 2026. À partir du **30 décembre 2026**, l'organisation. Le réglage s'appelle *Choose how members with a Copilot license are billed*.
 

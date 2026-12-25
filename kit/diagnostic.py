@@ -122,7 +122,7 @@ def leaks(sessions):
 
 
 ADVICE = {
-    "outils": ("Catalogue d'outils et de serveurs MCP", "Prendre l'agent Eco ou un agent specialise. Pour un serveur MCP : un sous-agent (MCP.md)."),
+    "outils": ("Catalogue d'outils et de serveurs MCP", "Prendre l'agent Eco ou un agent specialise. Pour un serveur MCP : l'appeler depuis le terminal (MCP.md)."),
     "reponses": ("Reponses d'outils gardees dans la conversation", "Demander moins de champs et moins de lignes. MCP : le filtre. Commandes : les options courtes."),
     "cache": ("Texte paye deux fois (cache perdu)", "Regler modele, effort et outils avant de commencer. Apres une longue pause : nouveau chat ou /compact."),
     "longues": (f"Conversations au-dela de {LONG // 1000} 000 tokens", "Une conversation par tache. /compact quand elle s'allonge."),

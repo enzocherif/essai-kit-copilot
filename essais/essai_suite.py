@@ -38,7 +38,7 @@ def learn(folder, agent):
     server = {"type": "http", "url": URL}
     if agent == "Eco":
         server = {"type": "stdio", "command": sys.executable, "args": [TOOL, "filtre", "--outils", "microsoft_docs_search,microsoft_docs_fetch", "--max", "4000", "--url", URL]}
-        subprocess.run([sys.executable, "-X", "utf8", TOOL, "agent", "learn", "--outils", "microsoft_docs_search,microsoft_docs_fetch"], cwd=project)
+        subprocess.run([sys.executable, "-X", "utf8", TOOL, "brancher", "learn", "--outils", "microsoft_docs_search,microsoft_docs_fetch"], cwd=project)
     (project / ".vscode/mcp.json").write_text(json.dumps({"servers": {"learn": server}}, indent=2), encoding="utf-8")
     E.say(E.run([sys.executable, "-X", "utf8", TOOL, "mesurer"], cwd=project)[1].splitlines()[0])
     send(project, agent, LEARN)

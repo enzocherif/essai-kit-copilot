@@ -1,4 +1,4 @@
-"""Essai MCP dans le vrai VS Code : la meme question avec le serveur branche normalement, puis avec le sous-agent et le filtre.
+"""Essai MCP dans le vrai VS Code : la meme question avec le serveur branche normalement, puis depuis le terminal, a travers le filtre.
 
 Utilise les dossiers essai-simple-N et essai-complexe-N crees et approuves avec ESSAYER.cmd. Quelques credits Copilot.
 
@@ -80,7 +80,7 @@ def trial(name, folder, agent, server):
     (project / ".vscode/tickets.py").write_text(SERVER, encoding="utf-8")
     (project / ".vscode/mcp.json").write_text(json.dumps({"servers": {"tickets": server}}, indent=2), encoding="utf-8")
     if agent == "Eco":
-        subprocess.run([PYTHON, "-X", "utf8", ".github/eco/mcp_econome.py", "agent", "tickets", "--outils", "lister_tickets,lire_ticket"], cwd=project)
+        subprocess.run([PYTHON, "-X", "utf8", ".github/eco/mcp_econome.py", "brancher", "tickets", "--outils", "lister_tickets,lire_ticket"], cwd=project)
     measured = E.run([PYTHON, "-X", "utf8", ".github/eco/mcp_econome.py", "mesurer"], cwd=project)[1]
     E.say(f"\n##### {name}\n{measured.splitlines()[0]}")
     code = shutil.which("code")
@@ -104,7 +104,7 @@ if __name__ == "__main__":
         if compare:
             trial("Serveur branche normalement, agent normal", "simple", "agent", {"type": "stdio", "command": PYTHON, "args": [".vscode/tickets.py"]})
         for folder in ["complexe"] if compare else ["simple", "complexe"]:
-            trial("Boite a outils : agent Eco, sous-agent MCP, filtre", folder, "Eco", {"type": "stdio", "command": PYTHON, "args": [".github/eco/mcp_econome.py", "filtre", "--outils", "lister_tickets,lire_ticket", "--max", "4000", "--", PYTHON, ".vscode/tickets.py"]})
+            trial("Boite a outils : agent Eco, terminal et filtre", folder, "Eco", {"type": "stdio", "command": PYTHON, "args": [".github/eco/mcp_econome.py", "filtre", "--outils", "lister_tickets,lire_ticket", "--max", "4000", "--", PYTHON, ".vscode/tickets.py"]})
         E.say("TERMINE")
     except BaseException as exc:
         E.say(f"ARRET : {type(exc).__name__}: {exc}")

@@ -1,7 +1,7 @@
 ---
 name: Docs
 description: Markdown and technical documents. Write, shorten, update, find what is out of date.
-tools: ['read', 'search', 'edit', 'execute', 'agent']
+tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 

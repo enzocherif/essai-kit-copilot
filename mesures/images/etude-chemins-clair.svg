@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 414" width="800" height="414" role="img" aria-label="Outils bruts, sous-agent, ou terminal : trois chemins vers un serveur MCP" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<rect width="800" height="414" rx="10" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#191919">Trois façons de poser une question à un serveur MCP</text>
+<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Exemple : « quel ticket parle du module B47 ? » Prix moyens des cent essais, modèle rapide.</text>
+<text x="24" y="98" font-size="14" font-weight="600" text-anchor="start" fill="#191919">1. Outils bruts</text>
+<text x="776" y="98" font-size="14" font-weight="600" text-anchor="end" fill="#191919">0,32 crédit</text>
+<rect x="24" y="110" width="190" height="58" rx="8" fill="#ffffff" stroke="#f47230" stroke-width="1.5"/>
+<text x="119" y="135" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Agent</text>
+<text x="119" y="152" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">+ 46 outils au catalogue</text>
+<line x1="214" y1="131" x2="420" y2="131" stroke="#666666" stroke-width="1.6"/>
+<path d="M420 131L412.8 134.5L412.8 127.5z" fill="#666666"/>
+<text x="317" y="124" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">question</text>
+<line x1="420" y1="151" x2="214" y2="151" stroke="#666666" stroke-width="1.6"/>
+<path d="M214 151L221.2 147.5L221.2 154.5z" fill="#666666"/>
+<rect x="420" y="110" width="150" height="58" rx="8" fill="#ffffff" stroke="#f47230" stroke-width="1.5"/>
+<text x="495" y="135" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Serveur</text>
+<text x="495" y="152" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">réponse entière</text>
+<text x="590" y="136" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">tout reste dans la</text>
+<text x="590" y="153" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">conversation, à chaque appel</text>
+<text x="24" y="210" font-size="14" font-weight="600" text-anchor="start" fill="#191919">2. Sous-agent et filtre (v8.6)</text>
+<text x="776" y="210" font-size="14" font-weight="600" text-anchor="end" fill="#191919">0,28 crédit</text>
+<rect x="24" y="222" width="130" height="58" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<text x="89" y="247" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Agent</text>
+<text x="89" y="264" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">+ outil « agent »</text>
+<line x1="154" y1="251" x2="214" y2="251" stroke="#666666" stroke-width="1.6"/>
+<path d="M214 251L206.8 254.5L206.8 247.5z" fill="#666666"/>
+<rect x="214" y="222" width="170" height="58" rx="8" fill="#ffffff" stroke="#f47230" stroke-width="1.5"/>
+<text x="299" y="247" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Sous-agent</text>
+<text x="299" y="264" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">départ : 6 000 tokens</text>
+<line x1="384" y1="251" x2="444" y2="251" stroke="#666666" stroke-width="1.6"/>
+<path d="M444 251L436.8 254.5L436.8 247.5z" fill="#666666"/>
+<rect x="444" y="222" width="130" height="58" rx="8" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="509" y="247" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Filtre</text>
+<text x="509" y="264" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">l'utile seulement</text>
+<line x1="574" y1="251" x2="634" y2="251" stroke="#666666" stroke-width="1.6"/>
+<path d="M634 251L626.8 254.5L626.8 247.5z" fill="#666666"/>
+<rect x="634" y="222" width="142" height="58" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<text x="705" y="255.5" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Serveur</text>
+<text x="24" y="322" font-size="14" font-weight="600" text-anchor="start" fill="#191919">3. Terminal et filtre (v9)</text>
+<text x="776" y="322" font-size="14" font-weight="600" text-anchor="end" fill="#191919">0,20 crédit</text>
+<rect x="24" y="334" width="190" height="58" rx="8" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="119" y="359" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Agent</text>
+<text x="119" y="376" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">deux lignes d'explication</text>
+<line x1="214" y1="363" x2="330" y2="363" stroke="#666666" stroke-width="1.6"/>
+<path d="M330 363L322.8 366.5L322.8 359.5z" fill="#666666"/>
+<text x="272" y="356" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">commande</text>
+<rect x="330" y="334" width="150" height="58" rx="8" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="405" y="359" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Filtre</text>
+<text x="405" y="376" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">l'utile seulement</text>
+<line x1="480" y1="363" x2="634" y2="363" stroke="#666666" stroke-width="1.6"/>
+<path d="M634 363L626.8 366.5L626.8 359.5z" fill="#666666"/>
+<rect x="634" y="334" width="142" height="58" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<text x="705" y="367.5" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Serveur</text>
+</svg>

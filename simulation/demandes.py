@@ -79,7 +79,7 @@ class Task:
 
     def saved(self, seen):
         """Une reponse trop longue est rangee : par le filtre (ref) ou par Copilot (fichier)."""
-        ref = re.search(r"\bref (r\d+)", seen)
+        ref = re.search(r"\b(?:ref|fouiller) (r\d+)", seen)
         path = re.search(r"([A-Za-z]:\\[^\s\"']+?\.txt|/[^\s\"']+?\.txt)", seen)
         return ("ref", ref[1]) if ref else ("fichier", path[1]) if path else (None, None)
 

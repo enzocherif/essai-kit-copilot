@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 378" width="800" height="378" role="img" aria-label="Réponses justes et prix avec un vrai modèle" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<rect width="800" height="378" rx="10" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#191919">Avec un vrai modèle : plus souvent juste, et moins cher</text>
+<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Qwen3.5-4B, un petit modèle ouvert. Les mêmes cas des deux côtés.</text>
+<rect x="24" y="72" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="42" y="83" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Copilot léger</text>
+<rect x="160" y="72" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="178" y="83" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Boîte à outils v9</text>
+<text x="160" y="112" font-size="13" font-weight="600" text-anchor="start" fill="#191919">Réponses justes</text>
+<text x="500" y="112" font-size="13" font-weight="600" text-anchor="start" fill="#191919">Crédits par demande</text>
+<text x="146" y="146" font-size="13" font-weight="600" text-anchor="end" fill="#191919">Tickets</text>
+<text x="146" y="163" font-size="12" font-weight="400" text-anchor="end" fill="#666666">32 cas</text>
+<path d="M160 124h120.7a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-120.7z" fill="#f47230"/>
+<text x="291.688" y="139" font-size="13" font-weight="600" text-anchor="start" fill="#191919">59 %</text>
+<path d="M500 124h177.3a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-177.3z" fill="#f47230"/>
+<text x="688.315" y="139" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,47</text>
+<path d="M160 148h173.2a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-173.2z" fill="#257de0"/>
+<text x="344.188" y="163" font-size="13" font-weight="600" text-anchor="start" fill="#191919">84 %</text>
+<path d="M500 148h58.0a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-58.0z" fill="#257de0"/>
+<text x="569.017" y="163" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,16</text>
+<text x="146" y="208" font-size="13" font-weight="600" text-anchor="end" fill="#191919">Wiki</text>
+<text x="146" y="225" font-size="12" font-weight="400" text-anchor="end" fill="#666666">24 cas</text>
+<path d="M160 186h144.8a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-144.8z" fill="#f47230"/>
+<text x="315.75" y="201" font-size="13" font-weight="600" text-anchor="start" fill="#191919">71 %</text>
+<path d="M500 186h141.9a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-141.9z" fill="#f47230"/>
+<text x="652.917" y="201" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,38</text>
+<path d="M160 210h118.5a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-118.5z" fill="#257de0"/>
+<text x="289.5" y="225" font-size="13" font-weight="600" text-anchor="start" fill="#191919">58 %</text>
+<path d="M500 210h91.5a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-91.5z" fill="#257de0"/>
+<text x="602.547" y="225" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,25</text>
+<text x="146" y="270" font-size="13" font-weight="600" text-anchor="end" fill="#191919">Journal de CI</text>
+<text x="146" y="287" font-size="12" font-weight="400" text-anchor="end" fill="#666666">22 cas</text>
+<path d="M160 248h158.3a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-158.3z" fill="#f47230"/>
+<text x="329.273" y="263" font-size="13" font-weight="600" text-anchor="start" fill="#191919">77 %</text>
+<path d="M500 248h147.8a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-147.8z" fill="#f47230"/>
+<text x="658.788" y="263" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,40</text>
+<path d="M160 272h196.5a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-196.5z" fill="#257de0"/>
+<text x="367.455" y="287" font-size="13" font-weight="600" text-anchor="start" fill="#191919">95 %</text>
+<path d="M500 272h54.6a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-54.6z" fill="#257de0"/>
+<text x="565.579" y="287" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,15</text>
+<text x="146" y="332" font-size="13" font-weight="600" text-anchor="end" fill="#191919">Code et fichiers</text>
+<text x="146" y="349" font-size="12" font-weight="400" text-anchor="end" fill="#666666">19 cas</text>
+<path d="M160 310h117.6a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-117.6z" fill="#f47230"/>
+<text x="288.579" y="325" font-size="13" font-weight="600" text-anchor="start" fill="#191919">58 %</text>
+<path d="M500 310h168.7a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-168.7z" fill="#f47230"/>
+<text x="679.701" y="325" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,45</text>
+<path d="M160 334h139.7a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-139.7z" fill="#257de0"/>
+<text x="310.684" y="349" font-size="13" font-weight="600" text-anchor="start" fill="#191919">68 %</text>
+<path d="M500 334h119.2a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-119.2z" fill="#257de0"/>
+<text x="630.202" y="349" font-size="13" font-weight="600" text-anchor="start" fill="#191919">0,32</text>
+</svg>

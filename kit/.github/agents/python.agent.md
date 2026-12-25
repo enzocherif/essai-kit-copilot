@@ -1,7 +1,7 @@
 ---
 name: Python
 description: Python and Flask. Routes, services, SQLAlchemy, pytest.
-tools: ['read', 'search', 'edit', 'execute', 'agent']
+tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 

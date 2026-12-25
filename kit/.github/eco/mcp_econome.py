@@ -7,17 +7,27 @@
   python .github/eco/mcp_econome.py filtre --outils a,b --max 4000 --url https://... --entete "Authorization: Bearer ${env:JETON}"
         a mettre dans mcp.json a la place du serveur : ne montre que ces outils, allege les reponses, et ajoute un outil pour
         fouiller une reponse coupee
+  python .github/eco/mcp_econome.py brancher X --outils a,b     apprend aux agents a appeler le serveur X depuis le terminal
+  python .github/eco/mcp_econome.py appel X                     ses outils, une ligne chacun (--outils a,b pour choisir)
+  python .github/eco/mcp_econome.py appel X OUTIL cle=valeur    une question au serveur X, depuis le terminal : rien au catalogue
+  python .github/eco/mcp_econome.py fouiller r3 MOTS            la suite d'une reponse coupee par « appel »
 
 Mesurer lance vos serveurs locaux comme VS Code le fait, demande leur liste d'outils, puis les arrete. Aucun outil n'est appele.
 """
 import argparse
+import contextlib
+import hashlib
+import io
 import json
+import queue
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
+import time
 import unicodedata
 import urllib.error
 import urllib.request
@@ -283,6 +293,14 @@ def fit(rows, limit, words=()):
     return fill_up([shorten(x, 160, words) for x in rows], limit)
 
 
+def best_first(rows, words):
+    """The records whose title or other short field has the words asked for come first: the others may be cut."""
+    if not words:
+        return rows
+    score = lambda x: sum(w in names for names in [plain(" ".join(v for v in x.values() if isinstance(v, str) and len(v) <= 80 and "://" not in v))] for w in words)
+    return sorted(rows, key=score, reverse=True)
+
+
 def shorten(value, size, words=()):
     if isinstance(value, str) and len(value) > size + 40:
         text = passages(value, words, size) if words else value[:size]
@@ -351,9 +369,9 @@ class Answers:
             return text
         if not rows:
             return f"{text[:self.limit]}\n{self.cut(full, f'{self.limit} of {len(text)} characters shown')}"
-        shown, number = fit(rows, self.limit, self.words)
+        shown, number = fit(best_first(rows, self.words), self.limit, self.words)
         about = dump(clean(around))[:500] if around else ""
-        return "\n".join(x for x in (about, shown, facts, self.cut(full, f"{number} of {len(rows)} items shown, long texts shortened")) if x)
+        return "\n".join(x for x in (f"[{len(rows)} items in total. Only {number} are shown here.]", facts, about, shown, self.cut(full, f"{number} of {len(rows)} items shown, long texts shortened")) if x)
 
     def cut(self, full, what):
         return f"[CUT: {what}. The rest is kept: call the tool {SEARCH} with ref {self.keep(full)} and, in query, one or two words you look for. Do not ask the server for the same thing again.]"
@@ -387,7 +405,11 @@ class Answers:
             page = "\n".join(found[offset:offset + limit])[:self.limit or None]
             return f"[{len(found)} of {len(lines)} lines match, {offset + 1} to {min(offset + limit, len(found))} shown]\n{page}" if found else self.nearest(lines, words)
         warning = partial(rows, around, asked)
-        found = [x for x in rows if all(w in plain(dump(x)) for w in words)]
+        found, few = [x for x in rows if all(w in plain(dump(x)) for w in words)], ""
+        if not found and len(words) > 1:
+            count = [sum(w in plain(dump(x)) for w in words) for x in rows]
+            if max(count):
+                found, few = [x for x, n in zip(rows, count) if n == max(count)], f"[No item has all these words. Below: those with {max(count)} of the {len(words)}.]\n"
         order = args.get("sort")
         if isinstance(order, str) and order.strip("-"):
             name = order.strip("-")
@@ -404,7 +426,7 @@ class Answers:
         text = table(page) if page else "[]"
         if self.limit and len(text) > self.limit:
             text, shown = fit(page, self.limit, words)
-        return f"[{len(found)} of {len(rows)} items match, {min(len(page), shown)} shown from {offset}]\n" + "\n".join(x for x in (text, computed(found), warning) if x)
+        return few + f"[{len(found)} of {len(rows)} items match, {min(len(page), shown)} shown from {offset}]\n" + "\n".join(x for x in (text, computed(found), warning) if x)
 
 
 # ---------------------------------------------------------------- filtre : les deux sortes de serveur
@@ -648,11 +670,10 @@ def list_http(server, folder, limit):
 
 
 def measure(args):
-    path = Path(args.config)
-    if not path.exists():
-        print(f"{path} est absent. Donner le fichier avec --config (celui de l'utilisateur s'ouvre avec « MCP: Open User Configuration »).")
+    servers, path = config_of(args)
+    if not servers:
+        print(f"{path} : aucun serveur. Donner le fichier avec --config (celui de l'utilisateur s'ouvre avec « MCP: Open User Configuration »).")
         return 1
-    servers = read_jsonc(path).get("servers") or {}
     total, folder = 0, Path.cwd()
     for name, server in servers.items():
         if args.serveur and name != args.serveur:
@@ -669,6 +690,277 @@ def measure(args):
             print(f"      {size:>6}  {tool}")
     print(f"\nTotal : environ {total} tokens (estimation, 4 caracteres par token), si VS Code charge tout.")
     print("Pour reduire : python .github/eco/mcp_econome.py agent SERVEUR --outils OUTIL1,OUTIL2")
+    return 0
+
+
+# ---------------------------------------------------------------- appel : un serveur MCP comme une commande
+
+ME = "python .github/eco/mcp_econome.py"
+
+
+class OnDisk(Answers):
+    """The same answers, kept in the temporary folder of this project: each command is a new process."""
+
+    def __init__(self, limit, folder):
+        super().__init__(limit)
+        self.place = Path(tempfile.gettempdir()) / f"eco-mcp-{hashlib.sha256(str(folder).encode()).hexdigest()[:12]}"
+        self.place.mkdir(exist_ok=True)
+        numbers = sorted(int(p.stem[1:]) for p in self.place.glob("r*.json") if p.stem[1:].isdigit())
+        self.count = numbers[-1] if numbers else 0
+        for n in numbers[-20:]:
+            try:
+                self.saved[f"r{n}"] = tuple(json.loads((self.place / f"r{n}.json").read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                pass
+        for n in numbers[:-20]:
+            (self.place / f"r{n}.json").unlink(missing_ok=True)
+        self.last = self.place / "words.json"
+        try:  # the search made just before says what to show of the page read now
+            self.words = json.loads(self.last.read_text(encoding="utf-8")) if time.time() - self.last.stat().st_mtime < 600 else []
+        except (OSError, ValueError):
+            pass
+
+    def slim(self, result, asked=None):
+        out = super().slim(result, asked)
+        if words_of(asked):
+            self.last.write_text(json.dumps(self.words), encoding="utf-8")
+        return out
+
+    def look(self, words, **more):
+        """Search the answer named first (r3), otherwise the last one. Models often name the wrong one: then look in the others too."""
+        named = words[0] if words and re.fullmatch(r"r\d+", words[0]) else ""
+        query, order = " ".join(words[bool(named):]), list(reversed(self.saved))
+        first = named or next(iter(order), "r0")
+        answer = self.search({"ref": first, "query": query, **more})
+        if not query or not answer.startswith(("[No ", "Unknown ref")):
+            return answer
+        others = [r for r in order if r != first]
+        for ref in others:
+            other = self.search({"ref": ref, "query": query, **more})
+            if not other.startswith("[No "):
+                return f"[Not in {first}. Found in {ref}:]\n{other}"
+        wanted = plain(query).split()
+        best = max([first, *others] if first in self.saved else others, key=lambda r: sum(w in plain(self.saved[r][0]) for w in wanted), default=first)
+        return answer if best == first else f"[Not in {first}. Nearest, in {best}:]\n" + self.search({"ref": best, "query": query, **more})
+
+    def keep(self, text):
+        ref = super().keep(text)
+        (self.place / f"{ref}.json").write_text(json.dumps([text, self.asked], ensure_ascii=False), encoding="utf-8")
+        return ref
+
+    def cut(self, full, what):
+        return f"[CUT: {what}. The rest is kept. To look inside: {ME} fouiller {self.keep(full)} ONE OR TWO WORDS (or --tri FIELD). Do not ask the server for the same thing again.]"
+
+
+def signature(tool):
+    """name(needed, optional?) and the first sentence of its description."""
+    schema = tool.get("inputSchema") or {}
+    needed = schema.get("required") or []
+    names = [n + ("" if n in needed else "?") + (":" + "|".join(map(str, v["enum"])) if isinstance(v, dict) and v.get("enum") and len(v["enum"]) < 8 else "") for n, v in (schema.get("properties") or {}).items()]
+    first = re.split(r"(?<=[.!?])\s", " ".join((tool.get("description") or "").split()))[0]
+    return f"{tool['name']}({', '.join(names)})  {first[:120]}".rstrip()
+
+
+def loosely(argv):
+    """`appel` as models write it: `--query x`, `--query=x` and `query=x` are the same thing. Return (server, tool, pairs, our own options)."""
+    names, pairs, ours, i = [], [], [], 0
+    while i < len(argv):
+        word, following = argv[i], argv[i + 1] if i + 1 < len(argv) else None
+        i += 1
+        if word in ("--outils", "--config", "--max", "--delai") and following is not None:
+            ours += [word, following]
+            i += 1
+        elif word in ("-h", "--help"):
+            ours.append(word)
+        elif re.match(r"--?[A-Za-z]", word):
+            key, equal, value = word.lstrip("-").partition("=")
+            if not equal and following is not None and not re.match(r"--?[A-Za-z]", following):
+                value, i = following, i + 1
+            pairs.append(f"{key}={value or 'true'}")
+        elif len(names) < 2 and not pairs and "=" not in word:
+            names.append(word)
+        else:
+            pairs.append(word)
+    return names, pairs, ours
+
+
+def typed(schema, pairs):
+    """cle=valeur -> the types that the server expects."""
+    out, fields, words = {}, schema.get("properties") or {}, []
+    loose = [p for p in pairs if not re.match(r"[\w.-]+=", p)]
+    if loose:  # words without a name: for the only field that can take them
+        texts = [n for n, v in fields.items() if isinstance(v, dict) and v.get("type", "string") == "string" and not v.get("enum")]
+        search = [n for n in texts if QUESTION.search(n)] or [n for n in texts if n in (schema.get("required") or [])] or texts
+        pairs = [p for p in pairs if p not in loose] + [f"{search[0] if len(search) == 1 else 'find'}={' '.join(loose)}"]
+    for pair in pairs:
+        key, _, value = pair.partition("=")
+        known = fields.get(key)
+        if known is None and (fields or key == "find"):  # models invent « filter=B47 »: they want the items that have this word
+            if re.search(r"[A-Za-z]", value) and value != "true":
+                words.append(value)
+                continue
+            raise ValueError(f"pas de champ {key}. Champs : {', '.join(fields)}. Pour chercher un mot : find=MOT")
+        kind = (known or {}).get("type")
+        kind = next((k for k in kind if k != "null"), None) if isinstance(kind, list) else kind
+        if kind in ("integer", "number"):
+            value = float(value) if kind == "number" and not re.fullmatch(r"-?\d+", value) else int(value)
+        elif kind == "boolean":
+            value = value.lower() in ("true", "1", "yes", "oui")
+        elif kind == "array" and not value.startswith("["):
+            value = [x.strip() for x in value.split(",") if x.strip()]
+        elif kind in ("array", "object") or kind is None and value[:1] in "[{":
+            value = json.loads(value)
+        out[key] = value
+    return out, " ".join(words)
+
+
+def connection(server, folder, receive):
+    """The real server behind an entry of mcp.json, even when the entry already goes through « filtre »."""
+    if server.get("url"):
+        return Remote(fill(server["url"], folder), {k: fill(v, folder) for k, v in (server.get("headers") or {}).items()}, receive)
+    command = [fill(server["command"], folder), *[fill(a, folder) for a in server.get("args") or []]]
+    if "filtre" in command:
+        rest = command[command.index("filtre") + 1:]
+        if "--" in rest:
+            command = rest[rest.index("--") + 1:]
+        else:
+            headers = {}
+            for i, x in enumerate(rest):
+                if x == "--entete":
+                    k, _, v = rest[i + 1].partition(":")
+                    headers[k.strip()] = fill(v.strip(), folder)
+            return Remote(rest[rest.index("--url") + 1], headers, receive)
+    os.environ.update({k: fill(v, folder) for k, v in (server.get("env") or {}).items()})
+    return Local(command, receive)
+
+
+PRIVATE = ".github/eco/serveurs.json"  # same format as .vscode/mcp.json, but VS Code does not read it: nothing in any catalogue
+
+
+def config_of(args):
+    """The project's servers: those of VS Code, then the private ones."""
+    paths = [Path(x) for x in ([args.config] if args.config else [".vscode/mcp.json", PRIVATE]) if Path(x).exists()]
+    servers = {}
+    for path in paths:
+        servers.update(read_jsonc(path).get("servers") or {})
+    return servers, " et ".join(map(str, paths)) or args.config or ".vscode/mcp.json"
+
+
+def call(args):
+    folder, (servers, path) = Path.cwd(), config_of(args)
+    if args.serveur not in servers:
+        print(f"Serveur {args.serveur} absent de {path}. Serveurs : {', '.join(servers) or 'aucun'}.")
+        return 1
+    inbox, link = queue.Queue(), None
+    try:
+        link = connection(servers[args.serveur], folder, inbox.put)
+        threading.Thread(target=lambda: (link.run(), inbox.put(None)), daemon=True).start()
+
+        def ask(number, method, params):
+            link.send({"jsonrpc": "2.0", "id": number, "method": method, "params": params})
+            while True:
+                message = inbox.get(timeout=args.delai)
+                if message is None:
+                    raise ValueError("le serveur s'est arrete")
+                if message.get("id") == number and "method" not in message:
+                    if "error" in message:
+                        raise ValueError(str(message["error"].get("message")))
+                    return message.get("result") or {}
+
+        ask(1, "initialize", HELLO)
+        link.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        tools, cursor, number = [], None, 2
+        while number < 50:
+            page = ask(number, "tools/list", {"cursor": cursor} if cursor else {})
+            tools, cursor, number = tools + (page.get("tools") or []), page.get("nextCursor"), number + 1
+            if not cursor:
+                break
+        chosen = {x.strip() for x in (args.outils or "").split(",") if x.strip()}
+        if not args.outil:
+            print("\n".join(signature(t) for t in tools if not chosen or t["name"] in chosen))
+            return 0
+        tool = next((t for t in tools if t["name"] == args.outil), None)
+        if tool is None and args.outil in ("fouiller", SEARCH):
+            print(find(folder, args.valeurs, args.max))
+            return 0
+        if tool is None:
+            print(f"Pas d'outil {args.outil}. Outils : {', '.join(t['name'] for t in tools)}")
+            return 1
+        given, words = typed(tool.get("inputSchema") or {}, args.valeurs)
+        answer, kept = ask(99, "tools/call", {"name": args.outil, "arguments": given}), OnDisk(max(args.max, 0), folder)
+        whole = "\n".join(c["text"] for c in answer.get("content") or [] if isinstance(c, dict) and isinstance(c.get("text"), str))
+        if words and whole and not answer.get("isError"):
+            kept.asked = given
+            print(kept.look([kept.keep(whole), words]))
+            return 0
+        result = kept.slim(answer, given)
+        print("\n".join(c.get("text") or f"[{c.get('type')}, not shown]" for c in result.get("content") or [] if isinstance(c, dict)))
+        return 1 if result.get("isError") else 0
+    except queue.Empty:
+        print(f"Pas de reponse du serveur en {args.delai} secondes.")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"Echec : {exc}")
+    finally:
+        if link:
+            link.close()
+    return 1
+
+
+SERVERS = f"""<!-- serveurs -->
+# Servers
+
+This data is on servers, NOT in the repository: no folder and no file has it. When a request needs it, your first step is the command below, in the terminal. Do not search the files.
+
+`{ME} appel SERVER TOOL key=value key2=a,b`
+
+To find a word, add `find="WORD"`: the whole answer is searched, only what has it comes back. A long answer is shortened and kept: search inside the last one with `{ME} fouiller WORD`, do not ask the server again. "[MAYBE INCOMPLETE" means one page: get the rest before you count or answer "not found".
+"""
+
+
+def example(line):
+    """The first tool, with the field a model will need first."""
+    name, _, names = line[2:].partition("(")
+    names = [n for n in names.partition(")")[0].split(", ") if n]
+    ask = next((n for n in names if QUESTION.search(n.partition("?")[0])), None) or next((n for n in names if "?" not in n), None)
+    return name + (f' {re.split("[?:]", ask)[0]}="WORDS"' if ask else "")
+
+
+def connect_servers(args):
+    """Write the few lines that agents need, once, in the project's instructions."""
+    file = Path(args.fichier)
+    text = file.read_text(encoding="utf-8-sig") if file.exists() else ""
+    found = re.search(r"\n*<!-- serveurs -->\n(.*?)<!-- fin serveurs -->\n?", text, re.S)
+    known = dict(re.findall(r"^## (.+)\n\n(?:Example.*\n\n)?((?:- .*\n)+)", found[1], re.M)) if found else {}
+    if args.enlever:
+        if known.pop(args.serveur, None) is None:
+            print(f"{args.serveur} n'est pas branche.")
+            return 1
+    else:
+        args.outil, args.valeurs = None, []
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = call(args)
+        lines = out.getvalue().strip().split("\n")
+        if code or not lines[0]:
+            print("\n".join(lines))
+            return 1
+        known[args.serveur] = "".join(f"- {x}\n" for x in lines)
+    body = SERVERS + "".join(f"\n## {name}\n\nExample: `{ME} appel {name} {example(lines.split(chr(10))[0])}`\n\n{lines}" for name, lines in known.items()) + "<!-- fin serveurs -->\n" if known else ""
+    text = text[:found.start()] + "\n" + text[found.end():] if found else text
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text((text.rstrip("\n") + "\n\n" + body).lstrip("\n") if body else text, encoding="utf-8")
+    print(f"{file} : {', '.join(known) or 'aucun serveur'}. Environ {tokens(body)} tokens.")
+    if known and not Path(PRIVATE).exists():
+        print(f"Pour que Copilot normal ne charge plus ces serveurs non plus, les deplacer de .vscode/mcp.json vers {PRIVATE}.")
+    return 0
+
+
+def find(folder, words, size, **more):
+    """Search inside a kept answer: the one named first (r3), otherwise the last one."""
+    return OnDisk(max(size, 0), folder).look(words, **more)
+
+
+def look(args):
+    print(find(Path.cwd(), args.mots, args.max, sort=args.tri, offset=args.debut, limit=args.nombre))
     return 0
 
 
@@ -712,7 +1004,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="action", required=True)
     m = sub.add_parser("mesurer")
-    m.add_argument("--config", default=".vscode/mcp.json")
+    m.add_argument("--config")
     m.add_argument("--serveur")
     m.add_argument("--delai", type=int, default=60)
     a = sub.add_parser("agent")
@@ -724,7 +1016,39 @@ def main(argv=None):
     f.add_argument("--max", type=int, default=4000)
     f.add_argument("--url")
     f.add_argument("--entete", action="append", default=[])
+    c = sub.add_parser("appel")
+    c.add_argument("serveur")
+    c.add_argument("outil", nargs="?")
+    c.add_argument("--outils")
+    c.add_argument("--config")
+    c.add_argument("--max", type=int, default=4000)
+    c.add_argument("--delai", type=int, default=60)
+    b = sub.add_parser("brancher")
+    b.add_argument("serveur")
+    b.add_argument("--outils")
+    b.add_argument("--enlever", action="store_true")
+    b.add_argument("--fichier", default=".github/copilot-instructions.md")
+    b.add_argument("--config")
+    b.add_argument("--max", type=int, default=4000)
+    b.add_argument("--delai", type=int, default=60)
+    l = sub.add_parser("fouiller")
+    l.add_argument("mots", nargs="*")
+    l.add_argument("--tri")
+    l.add_argument("--debut", type=int, default=0)
+    l.add_argument("--nombre", type=int, default=10)
+    l.add_argument("--max", type=int, default=4000)
+    pairs = []
+    if argv[:1] == ["appel"]:
+        names, pairs, ours = loosely(argv[1:])
+        argv = ["appel", *names, *ours]
     args = parser.parse_args(argv)
+    if args.action == "appel":
+        args.valeurs = pairs
+        return call(args)
+    if args.action == "brancher":
+        return connect_servers(args)
+    if args.action == "fouiller":
+        return look(args)
     if args.action == "mesurer":
         return measure(args)
     if args.action == "agent":
@@ -741,7 +1065,7 @@ def main(argv=None):
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] != "filtre" and hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")
+        sys.stdout.reconfigure(errors="replace", **({"encoding": "utf-8"} if sys.argv[1] in ("appel", "fouiller") else {}))  # read by the agent
     code = main()
     if sys.argv[1:2] == ["filtre"]:
         os._exit(code)  # the thread that waits for VS Code cannot be stopped another way

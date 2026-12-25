@@ -1,7 +1,7 @@
 ---
 name: Tests
 description: Add the tests that are missing, or repair failing or unstable ones.
-tools: ['read', 'search', 'edit', 'execute', 'agent']
+tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 

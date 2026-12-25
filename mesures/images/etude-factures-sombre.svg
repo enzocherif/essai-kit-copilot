@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 430" width="800" height="430" role="img" aria-label="Crédits calculés et crédits facturés pour 25 vraies conversations" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<rect width="800" height="430" rx="10" fill="#0d1117"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#efefef">L'équation, comparée à la vraie facture</text>
+<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Un point : une vraie conversation. Sur la ligne : calcul parfait.</text>
+<line x1="80" x2="370" y1="372" y2="372" stroke="#2b2f36"/>
+<text x="70" y="376" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">0,0</text>
+<text x="80" y="392" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">0,0</text>
+<line x1="80" x2="370" y1="275" y2="275" stroke="#2b2f36"/>
+<text x="70" y="279.333" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">0,4</text>
+<text x="176.667" y="392" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">0,4</text>
+<line x1="80" x2="370" y1="179" y2="179" stroke="#2b2f36"/>
+<text x="70" y="182.667" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">0,8</text>
+<text x="273.333" y="392" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">0,8</text>
+<line x1="80" x2="370" y1="82" y2="82" stroke="#2b2f36"/>
+<text x="70" y="86" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">1,2</text>
+<text x="370" y="392" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">1,2</text>
+<line x1="80" y1="372" x2="370" y2="82" stroke="#a3a3a3" stroke-width="1.5"/>
+<text x="225" y="414" font-size="12.5" font-weight="400" text-anchor="middle" fill="#a3a3a3">crédits facturés</text>
+<text x="88" y="98" font-size="12.5" font-weight="400" text-anchor="start" fill="#a3a3a3">crédits calculés</text>
+<circle cx="107.3" cy="318.8" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="109.5" cy="322.5" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="110.7" cy="318.8" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="117.5" cy="322.5" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="120.4" cy="306.0" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="121.3" cy="305.1" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="122.5" cy="327.1" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="149.6" cy="301.7" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="153.2" cy="322.2" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="154.9" cy="309.9" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="160.5" cy="300.7" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="175.5" cy="283.1" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="177.6" cy="294.2" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="178.1" cy="266.9" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="181.7" cy="270.3" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="206.9" cy="242.0" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="210.3" cy="282.6" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="233.2" cy="218.8" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="233.7" cy="218.3" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="258.4" cy="190.0" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="259.8" cy="192.4" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="262.5" cy="190.8" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="271.2" cy="208.1" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="333.8" cy="118.2" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<circle cx="339.8" cy="112.2" r="5.5" fill="#338ced" fill-opacity="0.75" stroke="#0d1117" stroke-width="1.5"/>
+<text x="440" y="130" font-size="26" font-weight="600" text-anchor="start" fill="#efefef">11,38 → 11,41</text>
+<text x="440" y="152" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">crédits, facture totale → total calculé</text>
+<text x="440" y="212" font-size="26" font-weight="600" text-anchor="start" fill="#efefef">94 %</text>
+<text x="440" y="234" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">des écarts de prix entre conversations expliqués</text>
+<text x="440" y="294" font-size="26" font-weight="600" text-anchor="start" fill="#efefef">22 %</text>
+<text x="440" y="316" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">d'erreur moyenne sur une seule conversation</text>
+</svg>

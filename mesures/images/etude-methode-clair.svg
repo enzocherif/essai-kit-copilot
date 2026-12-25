@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 276" width="800" height="276" role="img" aria-label="Le plan de l'expérience" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<rect width="800" height="276" rx="10" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#191919">L'expérience : le même cas, avec chaque réglage</text>
+<rect x="24" y="74" width="150" height="74" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<text x="99" y="98.5" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Un cas tiré au sort</text>
+<text x="99" y="115.5" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">fichiers, données</text>
+<text x="99" y="132.5" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">la réponse est connue</text>
+<line x1="174" y1="111" x2="214" y2="111" stroke="#666666" stroke-width="1.6"/>
+<path d="M214 111L206.8 114.5L206.8 107.5z" fill="#666666"/>
+<rect x="214" y="60" width="190" height="102" rx="8" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="309" y="90" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">8 réglages</text>
+<text x="309" y="107" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">de « Copilot normal »</text>
+<text x="309" y="124" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">à « boîte à outils »,</text>
+<text x="309" y="141" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">une pièce à la fois</text>
+<line x1="404" y1="111" x2="444" y2="111" stroke="#666666" stroke-width="1.6"/>
+<path d="M444 111L436.8 114.5L436.8 107.5z" fill="#666666"/>
+<rect x="444" y="74" width="150" height="74" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<text x="519" y="98.5" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Le vrai Copilot</text>
+<text x="519" y="115.5" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">ligne de commande,</text>
+<text x="519" y="132.5" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">sous Windows</text>
+<line x1="594" y1="111" x2="634" y2="111" stroke="#666666" stroke-width="1.6"/>
+<path d="M634 111L626.8 114.5L626.8 107.5z" fill="#666666"/>
+<rect x="634" y="74" width="142" height="74" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<text x="705" y="98.5" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Contrôle</text>
+<text x="705" y="115.5" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">réponse juste ?</text>
+<text x="705" y="132.5" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">combien de crédits ?</text>
+<line x1="500" y1="148" x2="500" y2="196" stroke="#666666" stroke-width="1.6"/>
+<path d="M500 196L496.5 188.8L503.5 188.8z" fill="#666666"/>
+<line x1="538" y1="196" x2="538" y2="148" stroke="#666666" stroke-width="1.6"/>
+<path d="M538 148L541.5 155.2L534.5 155.2z" fill="#666666"/>
+<rect x="300" y="196" width="220" height="60" rx="8" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<text x="410" y="222" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Faux modèle</text>
+<text x="410" y="239" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">13 000 conversations</text>
+<rect x="536" y="196" width="240" height="60" rx="8" fill="#ffffff" stroke="#f47230" stroke-width="1.5"/>
+<text x="656" y="222" font-size="13" font-weight="600" text-anchor="middle" fill="#191919">Vrai modèle ouvert</text>
+<text x="656" y="239" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">194 conversations</text>
+<text x="24" y="216" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">Faux modèle : mêmes gestes partout.</text>
+<text x="24" y="234" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">On mesure le prix, sans le hasard.</text>
+<text x="24" y="252" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">Vrai modèle : la qualité tient-elle ?</text>
+</svg>

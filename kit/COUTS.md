@@ -19,7 +19,8 @@ Avec 12 800 crédits par personne, 85 relectures au niveau normal vident tout vo
 | Fuite | Pourquoi ça coûte | Quoi faire |
 |---|---|---|
 | Catalogue d'outils | Renvoyé à chaque appel. Mesuré : 95 outils = 30 000 tokens, l'agent Eco = 4 900 | Agent **Eco** ou un agent spécialisé |
-| Serveurs MCP | Leur catalogue, puis leurs réponses gardées dans la conversation | `MCP.md` : sous-agent et filtre |
+| Serveurs MCP | Leur catalogue, puis leurs réponses gardées dans la conversation | `MCP.md` : les appeler depuis le terminal, à travers le filtre |
+| Sous-agents | Chacun repaie un départ complet, environ 6 000 tokens. Et l'outil qui les lance pèse 3 000 tokens à chaque demande | S'en passer, sauf pour lire un très gros texte au milieu d'une longue conversation |
 | Modèle | Sonnet coûte 20 fois Haiku par token, Opus 40 fois | Haiku par défaut, `MODELES.md` |
 | Effort de réflexion élevé | Le modèle écrit beaucoup plus, et l'écrit est le plus cher | Effort normal, plus haut seulement si besoin |
 | Conversation longue | Tout l'historique repart à chaque étape. Haiku coûte 5 fois plus au-delà de 100 000 tokens | Enchaîner les petites demandes liées, changer de conversation quand le sujet change ou vers 50 000 tokens, `/compact` |
@@ -34,7 +35,7 @@ Durée du cache d'après GitHub : 24 h pour les modèles OpenAI, 1 h pour la plu
 
 1. **Un chat pour chercher et décider**, avec l'agent **Expert**. Lui demander un plan court, avec les fichiers et les tests à écrire, enregistré dans un fichier.
 2. **Un nouveau chat pour réaliser**, avec **Eco** et Haiku, en lui donnant ce fichier.
-3. Le contrôle final lance les tests. En cas de doute : le sous-agent **Verifier**.
+3. Le contrôle final lance les tests. En cas de doute : un nouveau chat avec l'agent **Verifier**.
 
 Le modèle cher écrit peu, le modèle bon marché écrit beaucoup, et aucun ne traîne l'historique de l'autre.
 
