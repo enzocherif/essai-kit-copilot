@@ -72,7 +72,7 @@ class Arm(Bench):
         self.warm = getattr(self, "warm", set())
         new = key not in self.warm
         self.warm.add(key)
-        return 2700 if new else 900
+        return 3600 if new else 1800
 
     def agent(self, task):
         if self.arm in ("normal", "peu"):
