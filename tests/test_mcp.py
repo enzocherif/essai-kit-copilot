@@ -35,7 +35,7 @@ TXT=lambda m:m["result"]["content"][0]["text"]
 def test_filter(srv):
     g,o=talk(flt(srv,"--outils","t1,t2","--max","300"),req(1,"initialize"),req("a","tools/list"),req("b","tools/list",cursor="b"),req(3,"tools/call",name="t1",arguments={"n":200}),req(4,"tools/call",name="t9",arguments={}),req(5,"ping"),req(6,"tools/call",name="t2",arguments={"n":1}))
     assert [t["name"] for t in g["a"]["result"]["tools"]]==["t1","t2"] and "outputSchema" not in g["a"]["result"]["tools"][0] and g["a"]["result"]["nextCursor"]=="b" and [t["name"] for t in g["b"]["result"]["tools"]]==[M.SEARCH]
-    r=g[3]["result"];x=TXT(g[3]);assert "structuredContent" not in r and "of 200 items shown" in x and len(x)<900 and r["content"][1]["type"]=="image" and x.startswith("[200 items in total. Only ") and json.loads(next(l for l in x.split("\n") if l.startswith("{")))["columns"]==["id","titre"]
+    r=g[3]["result"];x=TXT(g[3]);assert "structuredContent" not in r and "of 200 items shown" in x and len(x)<900 and r["content"][1]["type"]=="image" and x.startswith("[200 items in this page: the server may have more. Only ") and json.loads(next(l for l in x.split("\n") if l.startswith("{")))["columns"]==["id","titre"]
     assert "not enabled" in g[4]["error"]["message"] and g[5]["result"]=={} and TXT(g[6])=='[{"id":0,"titre":"'+"é"*20+'"}]' and len(o)==2
 def test_no_options(srv): g,_=talk(flt(srv,"--max","0"),req(1,"tools/list"),req(2,"tools/call",name="t1",arguments={"n":500}));assert len(g[1]["result"]["tools"])==23 and "CUT" not in TXT(g[2]) and len(json.loads(TXT(g[2]).split("\n")[0])["rows"])==500
 def ask(p,m): p.stdin.write(json.dumps(m).encode()+b"\n");p.stdin.flush();return next(d for d in (json.loads(l) for l in p.stdout) if d.get("id")==m["id"])
@@ -61,7 +61,7 @@ def test_computed_survives_cut(): r=one(json.dumps(D),50);assert "CUT" in r and 
 def test_one_text_per_item(): r=A().slim({"content":[{"type":"text","text":json.dumps(d)} for d in D]})["content"];assert len(r)==1 and "lowest 2026-02-08" in r[0]["text"] and '"columns":["id","date","n","ok","t"]' in r[0]["text"]
 def test_clean(): assert json.loads(one(json.dumps({"a":None,"b":"","c":[],"d":{"e":None},"f":0,"g":False,"h":"x","i":"A"*900,"j":"data:image/png;base64,"+"iVBO"*200,"k":"mot "*300})))=={"f":0,"g":False,"h":"x","i":"[binary data, 900 characters, not shown]","j":"[binary data, 822 characters, not shown]","k":"mot "*300}
 def test_long_text_shortened(): x=one(json.dumps([{"id":i,"body":"mot "*2000} for i in range(9)]),4000);assert "9 of 9 items shown, long texts shortened" in x and "...(+7840)" in x and len(x)<4500
-def test_huge_record(): x=one(json.dumps([{"id":i,"l":list(range(3000))} for i in range(3)]),500);assert len(x)<900 and "0 of 3 items" in x
+def test_huge_record(): x=one(json.dumps([{"id":i,"l":list(range(3000))} for i in range(3)]),500);assert len(x)<900 and "1 of 3 items" in x
 def test_log_cut_and_searched():
     a=A(400);t="\n".join(f"ligne {i} "+("ÉCHEC capteur" if i==777 else "ok") for i in range(1000));x=a.slim({"content":[{"type":"text","text":t}]})["content"][0]["text"];assert "CUT" in x and len(x)<700
     assert a.search({"ref":"r1","query":"echec CAPTEUR"})=="[1 of 1000 lines match, 1 to 1 shown]\n778: ligne 777 ÉCHEC capteur"
@@ -174,7 +174,7 @@ def test_passages_keep_the_useful_table():
 def test_without_question_the_beginning(): x=one(PAGE,1000);assert x.startswith("# Titre\n\nIntro") and "parts about" not in x
 def test_list_then_a_note():
     d={"results":[{"title":f"P{i}","content":PAGE[i*300:]} for i in range(10)]};x=A(4000).slim({"content":[{"type":"text","text":json.dumps(d)},{"type":"text","text":"Note du serveur. "*50}]},{"query":"délais Consumption"})["content"]
-    assert len(x)==1 and "items shown" in x[0]["text"] and "| Consumption | 5 | 10 |" in x[0]["text"] and "INCOMPLETE" not in x[0]["text"] and x[0]["text"].endswith("Note du serveur. "*17+"Note du ser") and len(x[0]["text"])<5200
+    assert len(x)==1 and "items shown" in x[0]["text"] and "| Consumption | 5 | 10 |" in x[0]["text"] and "INCOMPLETE" not in x[0]["text"] and "Note du serveur. "*17+"Note du ser" in x[0]["text"] and "300 of 850 characters of this remark" in x[0]["text"] and len(x[0]["text"])<5400
 def test_passages_random():
     import random;R=random.Random(3)
     for _ in range(300):
@@ -245,3 +245,40 @@ def test_hundred_answers_from_the_terminal(tmp_path,seed):
     sys.path.insert(0,str(SIMULATED.parent));import donnees
     d=donnees.tickets(seed);a=M.OnDisk(4000,tmp_path);x=a.slim({"content":[{"type":"text","text":json.dumps(d["items"],ensure_ascii=False)}]},{})["content"][0]["text"];ref=re.search(r"fouiller (r\d+)",x)
     assert d["phrase"] in (M.OnDisk(4000,tmp_path).search({"ref":ref[1],"query":d["code"]}) if ref else x)
+
+# ---------------------------------------------------------------- rien ne se perd en silence
+ODD=str(Path(__file__).resolve().parent/"serveur_bizarre.py")
+def odd(tmp,*a): project(tmp,b={"command":sys.executable,"args":[ODD]});return run(tmp,"appel","b",*a)
+@pytest.mark.parametrize("tool,words",[("structure",'"nombre":3'),("ressource","Le texte utile"),("lien","https://exemple/a.pdf"),("image","cannot be shown"),("vide","Empty answer")])
+def test_every_kind_of_answer_says_something(tmp_path,tool,words): o=odd(tmp_path,tool);assert o.returncode==0 and words in o.stdout
+def test_a_record_too_long_is_searched(tmp_path):
+    o=odd(tmp_path,"gros").stdout;assert '"etat":"ouvert"' in o and "Only 1 shown" in o and len(o)<4600
+    for o in(run(tmp_path,"fouiller","B47").stdout,odd(tmp_path,"gros","find=B47").stdout): assert "B47 en panne" in o and len(o)<4600
+def test_a_long_error_keeps_its_cause(tmp_path): o=odd(tmp_path,"erreur");assert o.returncode==1 and "cle absente" in o.stdout and "[CUT" in o.stdout and len(o.stdout)<4600
+def test_a_long_remark_is_kept(tmp_path): o=odd(tmp_path,"note").stdout;assert "of this remark shown" in o and "FIN UTILE" in run(tmp_path,"fouiller","UTILE").stdout
+def test_the_server_says_it_is_complete(tmp_path): assert "MAYBE INCOMPLETE" not in odd(tmp_path,"complet","limit=300").stdout
+def test_dates_with_time_zones(tmp_path): assert "cree: lowest 2026-01-05T10:00:00+02:00" in odd(tmp_path,"dates").stdout and "highest 2026-01-07 " in odd(tmp_path,"dates").stdout
+def test_find_a_number(tmp_path): assert "[1 of 300 items match" in odd(tmp_path,"complet","find=299").stdout
+@pytest.mark.parametrize("words,given",[(["ids=1,2"],{"ids":[1,2]}),(["etat=Ouvert"],{"etat":"ouvert"}),(["filtre.a=1","filtre.b.c=x"],{"filtre":{"a":1,"b":{"c":"x"}}}),(['filtre={"a":1}'],{"filtre":{"a":1}})])
+def test_values_sent(tmp_path,words,given): assert json.loads(odd(tmp_path,"echo",*words).stdout)==given
+@pytest.mark.parametrize("words,said",[(["etat=ouvrt"],"valeurs possibles : ouvert, ferme"),(["filtre={a:1}"],"objet.champ=valeur")])
+def test_values_refused(tmp_path,words,said): o=odd(tmp_path,"echo",*words);assert o.returncode==1 and said in o.stdout
+def test_unknown_tool_named(tmp_path): project(tmp_path);o=run(tmp_path,"brancher","tickets","--outils","lister_tickets,zut");assert o.returncode==1 and "Outils inconnus sur tickets : zut" in o.stdout and not (tmp_path/".github/copilot-instructions.md").exists()
+def test_line_ends_kept(tmp_path): project(tmp_path);f=tmp_path/".github/copilot-instructions.md";f.parent.mkdir(exist_ok=True);f.write_bytes(b"# A\r\n\r\nb\r\n");run(tmp_path,"brancher","wiki","--outils","lire_page");b=f.read_bytes();assert b.count(b"\n")==b.count(b"\r\n")>5;run(tmp_path,"brancher","wiki","--enlever");assert f.read_bytes()==b"# A\r\n\r\nb\r\n"
+def test_measure_unknown_server(tmp_path): project(tmp_path);o=run(tmp_path,"mesurer","--serveur","zut");assert o.returncode==1 and "absent" in o.stdout
+def test_bad_settings_file(tmp_path): project(tmp_path);(tmp_path/".vscode/mcp.json").write_text("{oups");o=run(tmp_path,"appel","wiki");assert o.returncode==1 and "JSON valide" in o.stderr and "Traceback" not in o.stderr
+def test_filter_without_program(tmp_path): o=run(tmp_path,"filtre","--","programme-absent");assert "introuvable" in o.stderr and "Traceback" not in o.stderr
+def test_from_a_sub_folder(tmp_path):
+    import shutil;project(tmp_path);(tmp_path/".github/eco").mkdir(parents=True);t=tmp_path/".github/eco/mcp_econome.py";shutil.copy(M.__file__,t);(tmp_path/"src/api").mkdir(parents=True)
+    o=subprocess.run([sys.executable,str(t),"appel","wiki"],cwd=tmp_path/"src/api",capture_output=True,text=True,encoding="utf-8");assert o.returncode==0 and "lire_page" in o.stdout
+def test_old_answers_are_deleted(tmp_path): a=M.OnDisk(500,tmp_path);a.keep("vieux");os.utime(a.place/"r1.json",(1,1));assert "r1" not in M.OnDisk(500,tmp_path).saved and not (a.place/"r1.json").exists()
+def test_remote_list_in_pages(tmp_path):
+    import http.server,threading;sys.path.insert(0,str(Path(ODD).parent));import serveur_bizarre as B
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            m=json.loads(self.rfile.read(int(self.headers["Content-Length"])));b=json.dumps({"jsonrpc":"2.0","id":m["id"],"result":B.answer(m)}).encode() if "id" in m else b"";self.send_response(200);self.send_header("Content-Type","application/json");self.send_header("Content-Length",str(len(b)));self.end_headers();self.wfile.write(b)
+        def do_GET(self): self.send_response(405);self.end_headers()
+        do_DELETE=do_GET
+        def log_message(self,*a): pass
+    h=http.server.ThreadingHTTPServer(("127.0.0.1",0),H);threading.Thread(target=h.serve_forever,daemon=True).start();project(tmp_path,loin={"url":f"http://127.0.0.1:{h.server_port}/"})
+    assert f"{len(B.TOOLS)} outils" in run(tmp_path,"mesurer","--serveur","loin").stdout.replace("   "," ") and "Le texte utile" in run(tmp_path,"appel","loin","ressource").stdout;h.shutdown()

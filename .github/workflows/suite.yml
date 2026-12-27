@@ -1,0 +1,32 @@
+name: Etude, conversations longues
+on:
+  push:
+    branches: [etude-suite]
+    paths: ["simulation/etude.py", ".github/workflows/suite.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: etude-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  essais:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    env:
+      FOIS: ${{ contains(github.event.head_commit.message, 'essai rapide') && '1' || '10' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install -g @github/copilot
+      - run: python -X utf8 simulation/etude.py --bras peu court terminal --suite 10 --fois $env:FOIS --debut $(601 + 10 * ${{ matrix.part }}) --sortie resultats.json
+      - run: python -X utf8 -c "import base64,zlib;d=base64.b64encode(zlib.compress(open('resultats.json','rb').read(),9)).decode();print('\n'.join('DONNEES '+d[i:i+4000] for i in range(0,len(d),4000)))"

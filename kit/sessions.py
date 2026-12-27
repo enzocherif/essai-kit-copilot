@@ -117,6 +117,7 @@ def main(argv=None):
                 print(f"    {c['heure']:%H:%M:%S} {c['credits']:.3f} credit, {c['lus']} lus dont {c['cache']} en cache, {c['ecrits']} ecrits, {c['modele']}{' (sous-agent)' if c['sous_agent'] else ''}")
     print(f"\n{len(rows)} conversations, {sum(r['credits'] for r in rows):.3f} credits, dont {sum(r['dont_sous_agents'] for r in rows):.3f} pour les sous-agents.")
     if args.csv:
+        Path(args.csv).resolve().parent.mkdir(parents=True, exist_ok=True)
         with open(args.csv, "w", newline="", encoding="utf-8-sig") as file:
             writer = csv.writer(file, delimiter=";")
             writer.writerow(COLUMNS)

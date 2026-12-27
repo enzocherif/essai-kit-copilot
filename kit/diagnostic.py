@@ -160,6 +160,8 @@ def main(argv=None):
     sessions = [read(f) for f in Path(args.dossier).glob("*/events.jsonl")]
     every = [c for s in sessions for c in s["calls"]]
     sessions = [s for s in sessions if s["calls"] and s["calls"][-1]["when"] >= since and (not args.projet or s["project"].lower() == args.projet.lower())]
+    for s in sessions:  # an old conversation taken up again: only its recent calls count
+        s["calls"] = [c for c in s["calls"] if c["when"] >= since]
     calls = [c for s in sessions for c in s["calls"]]
     total = sum(c["cost"] for c in calls)
     if not total:

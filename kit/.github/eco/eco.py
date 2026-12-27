@@ -317,8 +317,10 @@ def run_tests(root, config, state, files):
         known[0], known[2], known[3] = now[0], now[2], now[3]  # filled in after the session started
     commands, uncovered = chosen_tests(known, files)
     problems, kind = [], "tests_not_run"
-    if uncovered and not state.get("told_uncovered"):
-        state["told_uncovered"] = True
+    told = set(state.get("told_uncovered") or []) if isinstance(state.get("told_uncovered"), list) else set()
+    uncovered = [f for f in uncovered if f not in told]
+    if uncovered:
+        state["told_uncovered"] = sorted(told | set(uncovered))
         problems.append(f"No working test covers {', '.join(uncovered[:5])}. Check it another way if you can, and say in your report that "
                         "no automatic test ran for it.")
     if not commands:

@@ -1,3 +1,4 @@
+<!-- eco -->
 # Working rules
 
 - Reply in the user's language, result first, a few lines. Show only changed code.
@@ -9,6 +10,7 @@
 - Check your work once, at the end, in one command: relevant tests, then `git status --short`.
 - Count, sort, and compare long lists with a command, never by eye.
 - If a wrong guess would mean redoing the work, ask one question first.
+<!-- fin eco -->
 
 # Project map
 
