@@ -106,6 +106,14 @@ def simulate(p, x, setting=None, strong=1, review=None, top="fort"):
     return {"mois": sum(totals) / len(totals), "bas": totals[len(totals) // 10], "haut": totals[len(totals) * 9 // 10], "vide": sum(e is not None for e in ends) / len(ends), "jour": sorted(e or x.jours + 1 for e in ends)[len(ends) // 2]}
 
 
+def levers():
+    """La facture d'un developpeur C#, en dollars par mois, avec un seul changement a la fois."""
+    p, x = PROFILES[0], options([])
+    dollars = lambda *how: simulate(p, x, *how)["mois"] / 100
+    today, light = ("equilibre", 1.5), ("lite", 1)
+    return p.name, [("Aujourd'hui, relectures comprises", dollars(None, 1, today)), ("Boîte à outils seule", dollars("boite", 1, today)), ("Modèle fort deux fois moins", dollars(None, 0.5, today)), ("Relectures en « Lite », une par demande", dollars(None, 1, light)), ("Les trois ensemble", dollars("boite", 0.5, light))]
+
+
 def sure(good, number_):
     """Limite basse a 95 % du taux de reussite (Wilson) : 100 sur 100 ne prouve pas 100 %, mais au moins 96 %."""
     z, share = 1.96, good / number_

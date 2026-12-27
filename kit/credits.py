@@ -111,7 +111,7 @@ def main():
     if len(uses) > 1:
         table("Par fonction de Copilot (colonne sku)", uses, total)
     if reviews:
-        print(f"\nRelectures de pull requests par Copilot : {reviews / total:.0%} du total. Voir COUTS.md pour les regler.")
+        print(f"\nRelectures de pull requests par Copilot : {reviews / total:.0%} du total. Voir FACTURE.md pour les regler.")
     table("Jours les plus chers", days, total, 5)
     tokens = [sum(r[i] for r in rows) for i in (4, 5, 6)]
     if any(tokens):

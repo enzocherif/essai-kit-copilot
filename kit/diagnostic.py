@@ -7,7 +7,7 @@
 
 Les montants viennent des prix que Copilot enregistre pour chaque appel. Les « economies possibles » sont des estimations, et elles se
 recoupent : ne pas les additionner. VS Code (chat Copilot) et Copilot CLI seulement : ni les relectures de pull requests, ni l'agent
-dans le cloud, qui n'ecrivent rien ici (voir COUTS.md).
+dans le cloud, qui n'ecrivent rien ici (voir FACTURE.md).
 """
 import argparse
 import datetime

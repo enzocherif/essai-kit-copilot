@@ -2,7 +2,7 @@
 
 ## Comment ça marche
 
-Un serveur MCP est un programme qui propose des outils (lire un ticket, chercher une page…). On paie à trois endroits.
+Un serveur MCP est un programme qui donne à Copilot l'accès à un autre outil : tickets, wiki, pipelines… On le paie à trois endroits.
 
 1. **Le catalogue.** VS Code envoie au modèle la description de tous les outils. À chaque appel, même si aucun ne sert.
 2. **Les réponses.** Une réponse entre dans la conversation et y reste : elle est renvoyée à tous les appels suivants.
@@ -12,7 +12,7 @@ Un serveur MCP est un programme qui propose des outils (lire un ticket, chercher
 
 Le modèle sait déjà écrire des commandes. On lui donne donc **une commande** au lieu de dizaines d'outils. Rien au catalogue, et la réponse passe par un **filtre** qui n'en garde que l'utile.
 
-Dans nos 500 cas avec serveur, c'est 53 % moins cher que les outils MCP bruts, et 27 % moins cher que notre ancienne méthode, le sous-agent ([l'étude](https://github.com/enzocherif/essai-kit-copilot/blob/main/ETUDE.md)).
+Dans notre étude, une demande qui passe par un serveur coûte environ **deux fois moins** ainsi ([détails](https://github.com/enzocherif/essai-kit-copilot/blob/main/ETUDE.md)).
 
 ## Le faire (dans un projet où la boîte à outils est installée)
 
@@ -55,7 +55,7 @@ Le serveur GitHub sait limiter ses outils lui-même, avec l'en-tête `"X-MCP-Too
 
 ## Ce que fait le filtre
 
-- Il enlève les champs vides et les répétitions, puis coupe à 4 000 caractères. Rien n'est perdu : le reste est gardé sur le PC, dans le dossier temporaire.
+- Il enlève les champs vides et les répétitions, puis coupe à 4 000 caractères. Rien n'est perdu : le reste est gardé sur le PC, dans le dossier temporaire, sept jours au plus.
 - Quand la demande contient des mots cherchés, il garde les passages qui en parlent. Dans un journal de CI, il montre d'abord les lignes d'erreur.
 - **Il calcule** le nombre, le minimum et le maximum de chaque liste : un petit modèle trie mal à l'œil.
 - **Il prévient** (`[MAYBE INCOMPLETE`) quand la réponse ressemble à une page parmi d'autres.
