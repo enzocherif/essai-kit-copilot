@@ -1,6 +1,6 @@
 """Calcule les statistiques des essais reels et redessine les graphiques. A relancer apres chaque ligne ajoutee a essais.csv.
 
-  python mesures/statistiques.py            ecrit STATISTIQUES.md, les images, et les chiffres du README
+  python mesures/statistiques.py            ecrit STATISTIQUES.md et son image
   python mesures/statistiques.py --verifier  echoue si un fichier n'est pas a jour (utilise par les tests)
 """
 import csv, re, sys
@@ -100,32 +100,6 @@ def chart_compare(stats, theme):
     return svg(800, bottom + 26, theme, "Crédits par demande, avec et sans la boîte à outils", body)
 
 
-def chart_progress(rows, theme):
-    x0, scale, top = 250, 440, 74
-    lines = [("Copilot normal", costs(rows, "complexe", "normal"), theme["normal"]), ("Eco, versions 6 à 8.2", costs(rows, "complexe", "boite-avant"), theme["rest"]), ("Eco, version 8.3", costs(rows, "complexe", "boite"), theme["tool"])]
-    body = [text(24, 34, "La même demande complexe, version après version", theme, 18, weight=600), text(24, 56, "Moyenne en crédits. Chaque point est un essai réel.", theme, 13, True)]
-    bottom = top + 42 * len(lines)
-    body += axis(x0, scale, top - 4, bottom - 6, theme, 1)
-    for i, (label, values, color) in enumerate(lines):
-        y = top + 42 * i
-        body += [text(x0 - 14, y + 16, label, theme, 14, weight=500, anchor="end"), bar(x0, y, mean(values) * scale, 22, color), *[dot(x0 + v * scale, y + 11, theme) for v in values],
-                 text(x0 + max(values) * scale + 12, y + 16, number(mean(values)), theme, 13, weight=600)]
-    return svg(800, bottom + 28, theme, "Crédits de la demande complexe selon la version", body)
-
-
-SHARES = {"tools": 0.49, "conversations": 7}  # kit/diagnostic.py sur les 7 conversations « normal » encore disponibles
-
-
-def chart_share(theme):
-    share, width = SHARES["tools"], 752
-    cut = width * share
-    return svg(800, 132, theme, "Part des crédits qui paie la liste d'outils", [
-        text(24, 34, "Où partent les crédits de Copilot normal", theme, 18, weight=600),
-        f'<rect x="24" y="54" width="{cut - 1:.0f}" height="28" rx="4" fill="{theme["normal"]}"/>', f'<rect x="{24 + cut + 1:.0f}" y="54" width="{width - cut - 1:.0f}" height="28" rx="4" fill="{theme["rest"]}"/>',
-        text(24, 108, f"{round(100 * share)} %", theme, 14, weight=600), text(66, 108, "liste d'outils renvoyée à chaque appel", theme, 14, True),
-        text(26 + cut, 108, f"{round(100 * (1 - share))} %", theme, 14, weight=600), text(68 + cut, 108, "votre demande, le code lu, les réponses", theme, 14, True)])
-
-
 def table(stats):
     out = ["| Demande | Copilot normal | Boîte à outils | Écart moyen | Pire cas |", "|---|---|---|---|---|"]
     for demand, s in stats.items():
@@ -144,11 +118,16 @@ def page(rows, stats):
     for r in rows:
         done = f"{r['controles_reussis']}/{r['controles']}" if r["controles"] else ""
         every.append(f"| {r['date']} | {NAMES[r['demande']]} | {label[r['reglage']]} | {r['version']} | {number(r['credits'], 3)} | {done} | {r['juste']} | {r['remarque']} |")
-    return f"""# Statistiques des essais réels
+    return f"""# Essais dans VS Code, avec de vrais crédits
 
 Page écrite par `statistiques.py` à partir de `essais.csv`. Ne pas la modifier à la main.
 
-**{len(rows)} conversations dans le vrai VS Code**, {number(sum(r['credits'] for r in rows))} crédits au total. 1 crédit = 0,01 $.
+**{len(rows)} conversations dans le vrai VS Code**, {number(sum(r['credits'] for r in rows))} crédits au total. 1 crédit = 0,01 $. Versions 6.1 à 8.3 de la boîte à outils : la version 10 n'a pas encore été essayée ainsi.
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="images/comparaison-sombre.svg">
+<img alt="Crédits par demande, avec et sans la boîte à outils" src="images/comparaison-clair.svg" width="100%">
+</picture>
 
 ## Le résumé
 
@@ -159,8 +138,8 @@ Page écrite par `statistiques.py` à partir de `essais.csv`. Ne pas la modifier
 
 ## La qualité
 
-- Version actuelle, code : **{sum(int(r['controles_reussis']) for r in now)} contrôles réussis sur {sum(int(r['controles']) for r in now)}**. Le seul raté date de la version 6.1.
-- Version actuelle, MCP : **{sum(r['juste'] == 'oui' for r in mcp)} réponses justes sur {len(mcp)}**.
+- Dernière version essayée, code : **{sum(int(r['controles_reussis']) for r in now)} contrôles réussis sur {sum(int(r['controles']) for r in now)}**. Le seul raté date de la version 6.1.
+- Dernière version essayée, MCP : **{sum(r['juste'] == 'oui' for r in mcp)} réponses justes sur {len(mcp)}**.
 - Anciennes versions, MCP : {len(before)} réponses fausses, qui ont servi à corriger le filtre.
 
 ## Ce que ces chiffres ne prouvent pas
@@ -176,20 +155,12 @@ Page écrite par `statistiques.py` à partir de `essais.csv`. Ne pas la modifier
 """
 
 
-def readme_part(stats, rows):
-    return "\n" + table(stats) + "\n"
-
-
 def outputs():
     rows = load()
     stats = summary(rows)
     files = {HERE / "STATISTIQUES.md": page(rows, stats)}
     for name, theme in THEMES.items():
         files[HERE / f"images/comparaison-{name}.svg"] = chart_compare(stats, theme)
-        files[HERE / f"images/progres-{name}.svg"] = chart_progress(rows, theme)
-        files[HERE / f"images/part-outils-{name}.svg"] = chart_share(theme)
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    files[ROOT / "README.md"] = re.sub(r"(<!-- chiffres -->).*?(<!-- fin -->)", lambda m: m[1] + readme_part(stats, rows) + m[2], readme, flags=re.S)
     return files
 
 

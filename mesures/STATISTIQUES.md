@@ -1,8 +1,13 @@
-# Statistiques des essais réels
+# Essais dans VS Code, avec de vrais crédits
 
 Page écrite par `statistiques.py` à partir de `essais.csv`. Ne pas la modifier à la main.
 
-**26 conversations dans le vrai VS Code**, 12,53 crédits au total. 1 crédit = 0,01 $.
+**26 conversations dans le vrai VS Code**, 12,53 crédits au total. 1 crédit = 0,01 $. Versions 6.1 à 8.3 de la boîte à outils : la version 10 n'a pas encore été essayée ainsi.
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="images/comparaison-sombre.svg">
+<img alt="Crédits par demande, avec et sans la boîte à outils" src="images/comparaison-clair.svg" width="100%">
+</picture>
 
 ## Le résumé
 
@@ -19,8 +24,8 @@ Page écrite par `statistiques.py` à partir de `essais.csv`. Ne pas la modifier
 
 ## La qualité
 
-- Version actuelle, code : **23 contrôles réussis sur 24**. Le seul raté date de la version 6.1.
-- Version actuelle, MCP : **6 réponses justes sur 6**.
+- Dernière version essayée, code : **23 contrôles réussis sur 24**. Le seul raté date de la version 6.1.
+- Dernière version essayée, MCP : **6 réponses justes sur 6**.
 - Anciennes versions, MCP : 2 réponses fausses, qui ont servi à corriger le filtre.
 
 ## Ce que ces chiffres ne prouvent pas

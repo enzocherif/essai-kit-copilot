@@ -340,3 +340,22 @@ Les mêmes 2 000 cas, rejoués avec huit réglages qui ne diffèrent que d'un é
 - **Avec un vrai petit modèle**, la première version de la commande échouait souvent. Il écrivait `--query x`, inventait un filtre, ou cherchait dans la mauvaise réponse. Elle comprend maintenant tout cela, et le nombre total est écrit en premier. Sur 97 cas identiques avec Qwen3.5-4B : 75 réponses justes contre 64 pour Copilot léger, moitié moins cher. Le wiki reste un point faible (14 contre 17).
 
 Tout est dans [l'étude](https://github.com/enzocherif/essai-kit-copilot/blob/main/ETUDE.md).
+
+## Défauts trouvés par les essais
+
+| Trouvé en | Défaut | Correction |
+|---|---|---|
+| v5 | Des contrôles ajoutaient jusqu'à 3,3 s par action | retirés |
+| v6 | Journal des changements oublié | consigne dans l'agent |
+| v7 | Mauvais ticket « le plus ancien » : dates comparées de tête | le filtre calcule minimum, maximum et nombre |
+| v7.1 | Réponse coupée impossible à fouiller | outil de recherche dans la réponse gardée |
+| v8 | « Ce ticket n'existe pas » après lecture de 50 tickets sur 120 | alerte quand une page est pleine |
+| v8 | Un vrai serveur ajoute une note après sa liste : filtre perdu | note traitée à part |
+| v8 | La coupe gardait le début, pas le passage utile | choix des passages selon la question |
+| v8.2 | Une compétence inutile chargée à chaque tâche Python, vérification en plusieurs fois | deux consignes : de 0,68 à 0,47 crédit |
+| v8.3, par la simulation | Conseil « une conversation par tâche » : 12 % plus cher pour de petites demandes à la suite | conseil corrigé, alerte à 50 000 tokens au lieu de 80 000 |
+| v8.4, par les 100 variantes | Journal de CI : la recherche rendait dix fois « 0 Error(s) » et cachait la cause | le filtre montre les lignes d'erreur, et regroupe les lignes semblables |
+| v8.4, par les 100 variantes | Contrôle final jamais lancé quand seuls des YAML, JSON ou documents changent | lancé dès que le dossier modifié a un test |
+| v9, par l'étude | Le sous-agent MCP coûtait plus qu'il n'économisait, même sans serveur : +12 % sur du code | retiré, les serveurs s'appellent depuis le terminal |
+| v10, par des relecteurs extérieurs | Certaines réponses de serveur affichées vides, ou coupées sans le dire ; notices trop longues | corrigé, un test par cas |
+| Copilot | Modèle demandé remplacé par un autre sans avertissement | vérifier le nom affiché sous la réponse |

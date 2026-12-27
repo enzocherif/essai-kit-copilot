@@ -66,8 +66,9 @@ def main():
     bar(f"Sans : {len(data['items'])} tickets a lire", raw, raw)
     bar("Avec : le ticket cherche", mcp_econome.tokens(answer), raw)
     print("\n  La reponse recue par le modele :\n")
-    print("\n".join("    " + line[:150] for line in answer.split("\n")[:3]))
     found = data["phrase"] in answer and str(data["ticket"]) in answer
+    print(f"    {answer.splitlines()[0]}")
+    print(f"    ticket {data['ticket']} : « {data['phrase'][:90]} »" if found else f"    {answer[:300]}")
 
     say("3. L'agent dit « j'ai fini », mais il a casse un test")
     (folder / "prix.py").write_text("def remise(x):\n    return x * 0.9\n", encoding="utf-8")

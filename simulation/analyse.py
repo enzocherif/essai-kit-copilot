@@ -148,7 +148,7 @@ def picture_calls(theme):
     body = [text(24, 34, "Ce que Copilot envoie au modèle, appel après appel", theme, 18, weight=600),
             text(24, 56, "Largeur : nombre de tokens. Foncé : payé plein tarif. Clair : relu du cache, 12 fois moins cher.", theme, 12.5, True)]
     scale, x0 = 620 / 40000, 150
-    sizes = [("normal", "Copilot, 95 outils", 30000, 3500), ("tool", "Boîte à outils", 3100, 5900)]
+    sizes = [("normal", "Copilot, tout branché (95 outils)", 30000, 3500), ("tool", "Boîte à outils", 3100, 5900)]
     y = 84
     for key, name, tools, rest in sizes:
         body.append(text(24, y + 6, name, theme, 14, weight=600))
@@ -171,7 +171,7 @@ def picture_calls(theme):
             grown += more
             y += 26
         y += 22
-    for x, color, label in ((24, theme["normal"], "liste des outils (normal)"), (208, theme["tool"], "liste des outils (boîte)"), (384, theme["soft"], "consignes"), (482, theme["ink"], "votre demande, le code lu, les réponses")):
+    for x, color, label in ((24, theme["normal"], "liste des outils (sans)"), (208, theme["tool"], "liste des outils (avec)"), (384, theme["soft"], "consignes"), (482, theme["ink"], "votre demande, le code lu, les réponses")):
         body += [f'<rect x="{x}" y="{y - 6}" width="12" height="12" rx="3" fill="{color}"/>', text(x + 18, y + 5, label, theme, 12.5, True)]
     return svg(800, y + 22, theme, "À chaque appel, Copilot renvoie la liste des outils, les consignes et toute la conversation", body)
 
