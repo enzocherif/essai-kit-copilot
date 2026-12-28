@@ -65,7 +65,7 @@ Pour en créer un : copier un fichier de `.github/agents`, garder moins de 15 li
 
 | Pièce | Effet |
 |---|---|
-| Liste d'outils courte | 11 outils envoyés au modèle dans nos essais, au lieu de 19 (sans serveur) à 185 (tout branché) |
+| Liste d'outils courte | 11 outils envoyés au modèle dans nos essais, au lieu de 25 à 168 dans VS Code |
 | Serveurs MCP au terminal | Aucun outil MCP dans la liste, et des réponses raccourcies sans rien perdre |
 | Règles et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
 | Relecture sans IA | Un programme trouve les liens cassés, mots en double et restes de brouillon d'un document Markdown. Le modèle ne relit que le reste |

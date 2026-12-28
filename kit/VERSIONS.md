@@ -36,4 +36,4 @@ Relecture par trois testeurs extérieurs au projet, puis correction de ce qu'ils
 
 ## 8 et avant
 
-- Filtre MCP, contrôle final, agents par domaine, diagnostic. Le détail, échecs compris, est dans le [journal](https://github.com/enzocherif/essai-kit-copilot/blob/main/historique/JOURNAL.md).
+- Filtre MCP, contrôle final, agents par domaine, diagnostic.

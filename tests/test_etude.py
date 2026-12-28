@@ -1,96 +1,262 @@
-import random, sys
+"""L'etude : les demandes, le banc, l'analyse et les pages. Sans Copilot et sans credit."""
+import json, math, random, re, sys
+from collections import Counter
 from pathlib import Path
+from urllib.parse import unquote
+from xml.dom import minidom
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "simulation"), str(ROOT / "mesures")]
-import analyse as A
+sys.path[:0] = [str(ROOT / "etude"), str(ROOT / "kit")]
+import analyse as A, banc, projet, serveur
+from demandes import TASKS
 
-CASES = A.load("etude.json")
-
-
-def talk(rng, catalogue, calls=None):
-    n = calls or rng.randint(1, 30)
-    return {"catalogue": catalogue, "consignes": 0, "appels": [[0, catalogue + rng.randint(500, 5000), rng.randint(20, 900)]] + [[0, rng.randint(50, 9000), rng.randint(20, 900)] for _ in range(n - 1)]}
+PLAN = json.loads((ROOT / "etude/plan.json").read_text(encoding="utf-8"))
+FIRST = ROOT / "etude/premieres-mesures"
 
 
-@pytest.mark.parametrize("seed", range(100))
-def test_removing_a_useless_tool_always_saves(seed):
-    """Consequence A : cent conversations au hasard, l'ecart est exactement F x (plein tarif + (n - 1) x cache)."""
-    rng = random.Random(seed)
-    big, extra = talk(rng, 30000), rng.randint(1, 25000)
-    small = {**big, "catalogue": 30000 - extra, "appels": [[0, big["appels"][0][1] - extra, big["appels"][0][2]], *big["appels"][1:]]}
-    for prices, (new, cached, _) in A.PRICES.items():
-        saved = A.cost(big, prices) - A.cost(small, prices)
-        assert saved > 0 and saved == pytest.approx(extra * (new + (len(big["appels"]) - 1) * cached) / 1e6)
+# ---------------------------------------------------------------- les demandes
+@pytest.mark.parametrize("name", TASKS)
+def test_a_hundred_different_variants(name, tmp_path):
+    seen = set()
+    for seed in range(1, 101):
+        a, b = TASKS[name](seed, tmp_path), TASKS[name](seed, tmp_path)
+        assert a.files == b.files and a.question == b.question
+        seen.add((a.question, str(a.files), str(a.truth()), str(a.seed)))
+    assert len(seen) > 90
 
 
-@pytest.mark.parametrize("seed", range(100))
-def test_an_early_answer_costs_more(seed):
-    """Consequence B : le meme texte, recu plus tot, coute plus cher."""
-    base = talk(random.Random(seed), 5000, 12)
-    price = lambda k: A.cost({**base, "appels": [[w, f + (8000 if i == k else 0), o] for i, (w, f, o) in enumerate(base["appels"])]})
-    prices = [price(k) for k in range(12)]
-    assert prices == sorted(prices, reverse=True)
+@pytest.mark.parametrize("name", [n for n in TASKS if not hasattr(TASKS[n], "tested")])
+def test_marking_of_answers(name, tmp_path):
+    for seed in range(1, 31):
+        t = TASKS[name](seed, tmp_path)
+        right = [x.split("|")[0] for x in t.truth()]
+        head = f"{t.label.capitalize()} : " if t.label else "Voici : "
+        assert not t.defauts(head + ", ".join(f"**{x}**" for x in right) + "."), (seed, right)
+        assert t.defauts("Je ne sais pas.") and t.defauts("")
 
 
-def test_nothing_saves_more_than_the_part_it_touches():
-    """Consequence C, sur les 2 000 vraies formes de conversation."""
-    part = A.shares(CASES, "terminal")
-    for cut in (0.3, 0.6, 1.0):
-        both = [(A.cost(x["terminal"]), A.changed(x["terminal"], read=1 - cut)) for x in CASES.values()]
-        assert 0 < A.gain(both) <= cut * part["lu"] + 1e-6
+def place(task, folder):
+    for files in filter(None, (task.files, task.later)):
+        for name, text in files.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_bytes(text.encode("utf-8"))
 
 
-def test_change_nothing_changes_nothing():
-    for x in list(CASES.values())[::50]:
-        for row in x.values():
-            assert A.changed(row) == pytest.approx(A.cost(row)) and A.cost(row) == pytest.approx(row["credits"], abs=0.03)
+@pytest.mark.parametrize("name", [n for n in TASKS if hasattr(TASKS[n], "tested")])
+def test_doing_nothing_is_wrong(name, tmp_path):
+    t = TASKS[name](3, tmp_path)
+    place(t, tmp_path)
+    assert t.defauts("C'est fait.")
 
 
-def test_subagent_breakeven():
-    raw, slim = (A.breakeven(6000, 2, size, 150, 0) for size in (20000, 1000))
-    assert round(raw) == 5 and round(slim) == 106
-    new, cached, _ = A.PRICES["rapide"]
-    keep = lambda a, n: a * (new + cached * n)
-    away = lambda a, n: 6000 * (new + 2 * cached) + a * (new + cached) + 150 * (new + cached * n)
-    for a, n in ((20000, raw), (1000, slim)):
-        assert keep(a, n) == pytest.approx(away(a, n)) and keep(a, n + 5) > away(a, n + 5) and keep(a, n - 2) < away(a, n - 2)
+TABLE = """import re, unittest
+from pathlib import Path
+from arrondi import arrondi
+class T(unittest.TestCase):
+    def test_spec(self):
+        for a, b in re.findall(r"\\| (\\d+) \\| (\\d+) \\|", (Path(__file__).parent / "SPEC.md").read_text(encoding="utf-8")):
+            self.assertEqual(arrondi(int(a)), int(b))
+"""
 
 
-def test_same_cases_everywhere():
-    assert len(CASES) == 2000 and sum(len(x) for x in CASES.values()) == 14000 - 100 * len(A.CODE)
-    for (name, seed), x in CASES.items():
-        assert 601 <= seed <= 700 and set(A.ARMS) - set(x) == (set() if name in A.MCP else {"filtre"})
+def test_tests_that_read_the_table_are_accepted(tmp_path):
+    """Vu avec un vrai modele : des tests qui lisent le tableau de la specification sont bons."""
+    t = TASKS["AjoutTests"](3, tmp_path)
+    place(t, tmp_path)
+    (tmp_path / "metier/test_arrondi.py").write_text(TABLE, encoding="utf-8")
+    assert not t.defauts("Fait.")
+    (tmp_path / "metier/test_arrondi.py").write_text(TABLE.replace(")):\n", "))[1:]:\n"), encoding="utf-8")
+    assert "cas non verifie" in t.defauts("Fait.")[0]
 
 
-def test_interval_resamples_kinds_of_requests():
-    """Cent variantes d'une meme demande se ressemblent : la fourchette doit etre plus large que si l'on tirait au sort des cas."""
-    low, high = A.spread(CASES, "peu", "terminal")
-    assert low < A.gain(A.pairs(CASES, "peu", "terminal")) < high and high - low > 0.05
+def test_servers():
+    for name, size in (("tickets", 46), ("wiki", 22), ("pipelines", 22)):
+        assert len(serveur.SERVERS[name]("7")[0]) == size
 
 
-def test_real_model_pairs():
-    both = A.real_pairs()
-    assert both and all(a["demande"] == b["demande"] and a["graine"] == b["graine"] and not any(A.CUT in x["defauts"] for x in (a, b)) for a, b in both)
-    assert len({(a["demande"], a["graine"]) for a, _ in both}) == len(both) <= len(A.real_pairs(cut=True)) <= 300
-    assert all(601 <= a["graine"] <= 615 for a, _ in both)
+# ---------------------------------------------------------------- le banc et son plan
+def options(machine):
+    words = machine["args"].split()
+    pick = lambda flag: [w for w in " ".join(words).split(flag + " ")[1].split(" --")[0].split()] if flag in words else []
+    return pick("--modele")[0], pick("--bras"), [int(x) for x in pick("--graines")], "--longues" in words, float(pick("--max-credits")[0])
+
+
+def test_the_plan_is_the_protocol():
+    single, long = Counter(), Counter()
+    for m in PLAN:
+        model, arms, seeds, talks, _ = options(m)
+        assert set(arms) <= set(banc.ARMS) and (m["serie"] == "longues") == talks
+        for arm in arms:
+            if talks:
+                long[model, arm] += len(seeds)
+            else:
+                single[model, arm] += sum(banc.useful(arm, n) for n in TASKS) * len(seeds)
+    assert (single["claude-haiku-5.5", "avec"], single["gpt-6-luna", "avec"], single["claude-sonnet-5.5", "avec"]) == (120, 80, 60)
+    assert (single["claude-haiku-5.5", "moins-liste"], single["claude-haiku-5.5", "moins-controle"], single["claude-haiku-5.5", "moins-filtre"]) == (120, 60, 30)
+    assert long["claude-haiku-5.5", "avec"] == 5 and long["claude-sonnet-5.5", "avec"] == 1
+    seeds = [(options(m)[0], s) for m in PLAN for s in options(m)[2]]
+    assert len(seeds) == len(set(seeds)) and min(s for _, s in seeds) > 1000
 
 
 def test_long_conversations():
-    runs = A.load_suite()
-    assert len(runs) >= 50 and all(len(r["credits"]) == 10 and r["credits"] == sorted(r["credits"]) for x in runs.values() for r in x.values())
+    for seed in range(2001, 2101):
+        turns = banc.plan(seed)
+        asked = [turns[t[1]] for t in turns if isinstance(t, tuple)]
+        assert len(turns) == 28 and len(asked) == 4 and turns == banc.plan(seed)
+        assert all(n in banc.MEMORY and turns.count(n) == 1 for n in asked)
 
 
-def test_figures_quoted_in_the_text():
-    """Un pourcentage ecrit dans une page doit etre celui que l'on recalcule."""
-    save = lambda names=None: round(100 * A.gain(A.pairs(CASES, "peu", "terminal", names)))
-    readme, page, mcp = ((ROOT / n).read_text(encoding="utf-8") for n in ("README.md", "ETUDE.md", "kit/MCP.md"))
-    assert f"−{save()} %" in readme and f"{save()} % de moins" in page and "**deux fois moins**" in mcp and 48 <= save(A.MCP) <= 60
-    r2, billed, found, each = A.fit()
-    assert (round(billed, 2), round(found, 2), round(each, 2)) == (11.38, 11.41, 0.22) and "11,41" in page and "11,38" in page
+# ---------------------------------------------------------------- l'analyse
+def rows(gain, spoiled=0, seeds=5, model="claude-haiku-5.5"):
+    dice, out = random.Random(1), []
+    for name in TASKS:
+        kind = dice.uniform(.3, 1)
+        for seed in range(seeds):
+            for arm in ("sans", "avec"):
+                price = kind * dice.uniform(.8, 1.2) * (1 - gain if arm == "avec" else 1)
+                bad = arm == "avec" and spoiled > 0
+                spoiled -= bad
+                out.append({"serie": "seules", "modele": model, "graine": seed, "demande": name, "bras": arm, "tentative": 1, "place": 1 + (arm == "avec"), "tour": 1, "rappel": False, "panne": "", "defauts": ["x"] if bad else [], "credits": price, "appels": [[1000, 500, 10, price]]})
+    return out
 
 
-def test_page_and_pictures_up_to_date():
-    for path, content in A.outputs().items():
-        assert path.read_text(encoding="utf-8") == content, path.name
+def analysed(data, tmp_path):
+    file = tmp_path / "r.jsonl"
+    file.write_text("\n".join(map(json.dumps, data)), encoding="utf-8")
+    return A.load([file])
+
+
+def test_a_known_gain_is_found_and_no_gain_is_not_invented(tmp_path):
+    cases, _ = analysed(rows(.3), tmp_path)
+    mean, low, high = A.interval(A.pairs(cases, "claude-haiku-5.5", "sans", "avec"))
+    assert -33 < mean < -27 and low < mean < high < 0
+    cases, _ = analysed(rows(0), tmp_path)
+    _, low, high = A.interval(A.pairs(cases, "claude-haiku-5.5", "sans", "avec"))
+    assert low < 0 < high and "non prouvé" in A.report(cases, [])
+
+
+def test_spoiled_answers(tmp_path):
+    assert round(100 * A.at_most(0, 260), 1) == 1.4 and round(100 * A.at_most(6, 260), 1) == 5.0 and A.at_most(3, 3) == 1
+    cases, _ = analysed([r for i, m in enumerate(A.NAMES) for r in rows(.3, spoiled=0 if i else 14, seeds=6, model=m)], tmp_path)
+    assert A.quality(cases, "sans", "avec")[3] == 14 and "Critère non rempli" in A.report(cases, [])
+
+
+def test_a_breakdown_is_replaced_by_its_second_try(tmp_path):
+    data = rows(.3, seeds=1)
+    data[0]["panne"] = "copilot : code 1"
+    cases, lost = analysed(data, tmp_path)
+    assert len(lost) == 1 and sum(map(len, A.pairs(cases, "claude-haiku-5.5", "sans", "avec").values())) == 19
+    cases, lost = analysed(data + [{**data[0], "panne": "", "tentative": 2}], tmp_path)
+    assert len(lost) == 1 and sum(map(len, A.pairs(cases, "claude-haiku-5.5", "sans", "avec").values())) == 20
+
+
+# ---------------------------------------------------------------- les pages
+def test_figures_of_the_first_measures():
+    """Les pourcentages des pages sont recalcules depuis les donnees brutes."""
+    pages = (ROOT / "README.md").read_text(encoding="utf-8"), (ROOT / "ETUDE.md").read_text(encoding="utf-8")
+
+    def gain(data, a, b, keep):
+        both = {}
+        for r in data:
+            if keep(r):
+                both.setdefault((r["demande"], r["graine"], r["modele"] if "sorte" in r else ""), {})[r["bras"]] = r["credits"]
+        both = [x for x in both.values() if a in x and b in x]
+        return len(both), round(100 * (sum(x[b] for x in both) / sum(x[a] for x in both) - 1))
+    data = json.loads((FIRST / "vscode.json").read_text(encoding="utf-8"))
+    code = lambda r: not TASKS[r["demande"]].server and r["demande"] != "RelireDocument"
+    for keep, n, percent in ((code, 138, -24), (lambda r: TASKS[r["demande"]].server, 50, -66), (lambda r: 1, 198, -47)):
+        assert gain(data, "sans", "avec", keep) == (n, percent) and all(f"{abs(percent)} %" in p for p in pages)
+
+
+def test_links_and_images():
+    pages = [p for p in ROOT.rglob("*.md") if ".github" not in p.parts and "projets" not in p.parts]
+    everything = ""
+    for page in pages:
+        text = page.read_text(encoding="utf-8")
+        everything += text
+        for link in re.findall(r"\]\(([^)#\s]+)[^)]*\)|(?:src|srcset)=\"([^\"]+)\"", text):
+            link = unquote(link[0] or link[1])
+            assert link.startswith("http") or (page.parent / link).exists(), (page.name, link)
+    for image in (ROOT / "etude/images").glob("*.svg"):
+        minidom.parse(str(image))
+        assert image.name in everything
+
+
+# ---------------------------------------------------------------- ce qu'un relecteur exterieur a trouve
+def test_listing_everything_is_not_an_answer(tmp_path):
+    for seed in range(1, 31):
+        t = TASKS["RelireDocument"](seed, tmp_path)
+        good = ", ".join(map(str, t.faults))
+        assert not t.defauts(f"Il y a {len(t.faults)} defauts, ligne 12.\n\n**Sections : {good}**")
+        assert t.defauts(f"Sections : {good}, 999") and t.defauts(f"Sections {good}") and t.defauts("Sections : " + good.rsplit(", ", 1)[0])
+        assert not t.defauts(f"Sections à corriger : {good}") and not t.defauts("Sections :\n" + "\n".join(f"- {x} (ligne 45)" for x in t.faults))
+        t = TASKS["Journal"](seed, tmp_path)
+        other = next(x for x in ("radio", "portes") if x != t.top)
+        assert not t.defauts(f"Réponse : {t.top}, {t.best}") and t.defauts(f"{t.top} {t.best}\nReponse : {other}, {t.best}") and t.defauts(f"Reponse : {t.top}, {other}, {t.best}")
+        t = TASKS["RevueCode"](seed, tmp_path)
+        assert t.defauts(f"Calcul{t.bad} : rien a signaler") and not t.defauts(f"`Calcul{t.bad}` divise par zéro.") and not t.defauts(f"Ligne {t.bad + 5} : `v / 0`") and not t.defauts(f"Calcul{t.bad} : division par 0")
+
+
+def test_a_cause_may_be_told_in_french(tmp_path):
+    for seed in range(1, 60):
+        t = TASKS["CauseEchec"](seed, tmp_path)
+        name = re.search(r"@interne/(\w+)", t.cause)
+        assert not name or not t.defauts(f"Le module `@interne/{name[1]}` est introuvable.")
+
+
+def test_a_slow_program_is_stopped_with_its_children(tmp_path):
+    """Sous Windows, `copilot` est un .cmd : arreter le .cmd ne suffit pas."""
+    import os, time
+    child = tmp_path / "enfant.py"
+    child.write_text(f"import time\nfor i in range(60):\n    open(r'{tmp_path / 'vivant'}', 'w').write(str(i))\n    time.sleep(.2)\n", encoding="utf-8")
+    if os.name == "nt":
+        start = tmp_path / "lance.cmd"
+        start.write_text(f'@"{sys.executable}" "{child}"\n', encoding="utf-8")
+        args = [start]
+    else:
+        args = ["sh", "-c", f'"{sys.executable}" "{child}"; true']
+    begin = time.time()
+    code, _, _ = projet.bounded(args, 3)
+    assert code is None and time.time() - begin < 30
+    before = (tmp_path / "vivant").read_text()
+    time.sleep(1)
+    assert (tmp_path / "vivant").read_text() == before
+    assert projet.bounded([sys.executable, "-c", "print('ok')"], 30)[:2] in ((0, "ok\n"), (0, "ok\r\n"))
+
+
+def test_too_few_cases_prove_nothing(tmp_path):
+    cases, _ = analysed(rows(.3, seeds=1), tmp_path)
+    assert "pas assez de cas" in A.report(cases, []) and "| prouvé |" not in A.report(cases, [])
+    assert A.report({}, [])
+    data = rows(.3, seeds=1)
+    data[0]["reponse"] = "a\u2028b"
+    assert len(analysed(data + data, tmp_path)[0]) == 40
+
+
+def test_caps_fit_in_a_month():
+    assert sum(options(m)[4] for m in PLAN) <= 1550  # le compte s'arrete de lui-meme a 1 500
+
+
+class Fake:
+    """Un faux bras, pour verifier l'arret au plafond et la reprise apres une panne."""
+    calls = 0
+
+    def __init__(self, *_):
+        pass
+
+    def one(self, turns, seed, about):
+        Fake.calls += 1
+        if Fake.calls == 1:
+            raise RuntimeError("essai")
+        for i, _ in enumerate(turns):
+            yield {**about, "graine": seed, "bras": "sans", "modele": "m", "tour": i + 1, "demande": "X", "rappel": False, "defauts": [], "credits": 5, "appels": [], "outils": 0, "secondes": 1, "panne": "", "reponse": "a\u2028b"}
+
+
+def test_the_cap_stops_a_long_conversation(tmp_path, monkeypatch):
+    Fake.calls = 0
+    monkeypatch.setattr(banc, "Side", Fake), monkeypatch.setattr(banc, "PAUSE", 0), monkeypatch.setattr(banc.shutil, "which", lambda _: "copilot")
+    monkeypatch.setattr(sys, "argv", ["banc.py", "--modele", "m", "--bras", "sans", "--longues", "--graines", "1", "--max-credits", "20", "--sortie", str(tmp_path / "r")])
+    banc.main()
+    lines = [json.loads(x) for x in (tmp_path / "r").read_text(encoding="utf-8").split("\n") if x]
+    assert [x["credits"] for x in lines] == [0, 5, 5, 5, 5] and lines[0]["panne"] and lines[1]["tentative"] == 2

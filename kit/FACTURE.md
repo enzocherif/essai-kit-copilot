@@ -115,6 +115,4 @@ Sans rien installer : dans **Configure Tools**, décocher ce qui ne sert pas (na
 - **Au-delà**, l'administrateur peut fixer un budget par personne. Une fois vide, Copilot s'arrête jusqu'au 1er du mois suivant. Les suggestions pendant la frappe restent gratuites.
 - **Un gain qui reste sous le forfait ne fait pas baisser la facture.** Il laisse de la place pour utiliser un modèle fort plus souvent.
 
-Exemple chiffré avec 12 800 crédits par personne, pour quinze métiers : [simulation](https://github.com/enzocherif/essai-kit-copilot/blob/main/simulation/METIERS.md).
-
 <sub>Sources, lues le 22 décembre 2026 : docs.github.com, pages « Agentic code review », « Optimizing your AI usage » et « Models and pricing ».</sub>

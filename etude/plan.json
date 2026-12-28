@@ -1,0 +1,19 @@
+[
+{"nom": "haiku-1001", "serie": "seules", "args": "--modele claude-haiku-5.5 --bras sans avec sans-bas avec-bas moins-liste moins-regles moins-controle moins-filtre --graines 1001 --max-credits 60"},
+{"nom": "haiku-1002", "serie": "seules", "args": "--modele claude-haiku-5.5 --bras sans avec sans-bas avec-bas moins-liste moins-regles moins-controle moins-filtre --graines 1002 --max-credits 60"},
+{"nom": "haiku-1003", "serie": "seules", "args": "--modele claude-haiku-5.5 --bras sans avec sans-bas avec-bas moins-liste moins-regles moins-controle moins-filtre --graines 1003 --max-credits 60"},
+{"nom": "haiku-1004", "serie": "seules", "args": "--modele claude-haiku-5.5 --bras sans avec sans-bas avec-bas moins-liste moins-regles moins-controle moins-filtre --graines 1004 --max-credits 60"},
+{"nom": "haiku-1005", "serie": "seules", "args": "--modele claude-haiku-5.5 --bras sans avec sans-bas avec-bas moins-liste moins-regles moins-controle moins-filtre --graines 1005 --max-credits 60"},
+{"nom": "haiku-1006", "serie": "seules", "args": "--modele claude-haiku-5.5 --bras sans avec sans-bas avec-bas moins-liste moins-regles moins-controle moins-filtre --graines 1006 --max-credits 60"},
+{"nom": "luna-1101", "serie": "seules", "args": "--modele gpt-6-luna --bras sans avec --graines 1101 1102 --max-credits 34"},
+{"nom": "luna-1103", "serie": "seules", "args": "--modele gpt-6-luna --bras sans avec --graines 1103 1104 --max-credits 34"},
+{"nom": "sonnet-1201", "serie": "seules", "args": "--modele claude-sonnet-5.5 --bras sans avec --graines 1201 --max-credits 215"},
+{"nom": "sonnet-1202", "serie": "seules", "args": "--modele claude-sonnet-5.5 --bras sans avec --graines 1202 --max-credits 215"},
+{"nom": "sonnet-1203", "serie": "seules", "args": "--modele claude-sonnet-5.5 --bras sans avec --graines 1203 --max-credits 215"},
+{"nom": "longue-haiku-2001", "serie": "longues", "args": "--modele claude-haiku-5.5 --longues --bras sans sans-fenetre avec avec-resume --graines 2001 --max-credits 80"},
+{"nom": "longue-haiku-2002", "serie": "longues", "args": "--modele claude-haiku-5.5 --longues --bras sans sans-fenetre avec avec-resume --graines 2002 --max-credits 80"},
+{"nom": "longue-haiku-2003", "serie": "longues", "args": "--modele claude-haiku-5.5 --longues --bras sans sans-fenetre avec avec-resume --graines 2003 --max-credits 80"},
+{"nom": "longue-haiku-2004", "serie": "longues", "args": "--modele claude-haiku-5.5 --longues --bras sans-fenetre avec avec-resume --graines 2004 --max-credits 32"},
+{"nom": "longue-haiku-2005", "serie": "longues", "args": "--modele claude-haiku-5.5 --longues --bras sans-fenetre avec avec-resume --graines 2005 --max-credits 32"},
+{"nom": "longue-sonnet-2101", "serie": "longues", "args": "--modele claude-sonnet-5.5 --longues --bras sans avec --graines 2101 --max-credits 160"}
+]

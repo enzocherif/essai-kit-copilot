@@ -12,7 +12,7 @@ Un serveur MCP est un programme qui donne à Copilot l'accès à un autre outil 
 
 Le modèle sait déjà écrire des commandes. On lui donne donc **une commande** au lieu de dizaines d'outils. Rien au catalogue, et la réponse passe par un **filtre** qui n'en garde que l'utile.
 
-Dans notre étude, une demande qui passe par un serveur coûte environ **deux fois moins** ainsi ([détails](https://github.com/enzocherif/essai-kit-copilot/blob/main/ETUDE.md)).
+Dans nos mesures, une demande qui passe par un serveur coûte environ **deux fois moins** ainsi ([détails](https://github.com/enzocherif/essai-kit-copilot/blob/main/ETUDE.md)).
 
 ## Le faire (dans un projet où la boîte à outils est installée)
 

@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
-sys.path[:0] = [str(ROOT / "simulation"), str(ROOT / "kit/.github/eco")]
+sys.path[:0] = [str(ROOT / "etude"), str(ROOT / "kit/.github/eco")]
 import donnees  # noqa: E402
 import mcp_econome  # noqa: E402
 
@@ -38,7 +38,7 @@ def servers(folder):
     names = ("tickets", "wiki", "pipelines")
     file = folder / ".vscode/mcp.json"
     file.parent.mkdir(parents=True)
-    file.write_text(json.dumps({"servers": {n: {"command": sys.executable, "args": [str(ROOT / "simulation/serveur.py"), n, SEED]} for n in names}}), encoding="utf-8")
+    file.write_text(json.dumps({"servers": {n: {"command": sys.executable, "args": [str(ROOT / "etude/serveur.py"), n, SEED]} for n in names}}), encoding="utf-8")
     shutil.copytree(ROOT / "kit/.github", folder / ".github", ignore=shutil.ignore_patterns("__pycache__"))
 
 
