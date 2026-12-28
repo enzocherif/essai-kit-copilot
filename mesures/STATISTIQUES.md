@@ -2,7 +2,7 @@
 
 Page écrite par `statistiques.py` à partir de `essais.csv`. Ne pas la modifier à la main.
 
-**26 conversations dans le vrai VS Code**, 12,53 crédits au total. 1 crédit = 0,01 $. Versions 6.1 à 8.3 de la boîte à outils : la version 10 n'a pas encore été essayée ainsi.
+**26 conversations dans le vrai VS Code**, 12,53 crédits au total. 1 crédit = 0,01 $. Versions 6.1 à 8.3 de la boîte à outils : les essais de la version 11, bien plus nombreux, sont dans [l'étude](../ETUDE.md#1-le-résultat).
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="images/comparaison-sombre.svg">

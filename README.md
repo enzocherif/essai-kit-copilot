@@ -1,7 +1,7 @@
 <h1 align="center">Boîte à outils Copilot économe</h1>
 
-<p align="center"><b>Environ un tiers de crédits en moins pour chaque demande dans le chat de GitHub Copilot.</b><br>
-Mesuré en simulation. Vous changez une seule chose : l'agent choisi dans la liste du chat de VS Code.</p>
+<p align="center"><b>Des demandes moins chères dans le chat de GitHub Copilot : −23 % sur du code, −67 % avec des tickets, un wiki ou un pipeline.</b><br>
+Mesuré dans le vrai VS Code, sur 118 demandes posées deux fois. Vous changez une seule chose : l'agent choisi dans la liste du chat de VS Code.</p>
 
 <p align="center">
 <a href="https://github.com/enzocherif/essai-kit-copilot/actions/workflows/essai.yml"><img alt="Tests Windows" src="https://github.com/enzocherif/essai-kit-copilot/actions/workflows/essai.yml/badge.svg"></a>
@@ -12,23 +12,22 @@ Mesuré en simulation. Vous changez une seule chose : l'agent choisi dans la lis
 <p align="center"><a href="#essayer">Essayer</a> · <a href="#installer">Installer</a> · <a href="kit/LISEZMOI.md">Notice</a> · <a href="ETUDE.md">L'étude</a></p>
 
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-avant-apres-sombre.svg">
-<img alt="La même demande, avec Copilot bien réglé puis avec la boîte à outils" src="mesures/images/etude-avant-apres-clair.svg" width="100%">
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-vscode-sombre.svg">
+<img alt="Réponses justes et crédits par demande dans VS Code, sans et avec la boîte à outils" src="mesures/images/etude-vscode-clair.svg" width="100%">
 </picture>
 
-## En trois chiffres
+## Les résultats
 
 | | | Comment on le sait |
 |---|---|---|
-| **−33 %** | de crédits par demande, face à un Copilot déjà bien réglé | 2 000 cas, dans le vrai moteur de Copilot, avec un faux modèle |
-| **× 1,5** | demandes pour le même budget (× 2,2 avec tickets, wiki ou pipelines) | les mêmes cas |
-| **137 contre 119** | réponses justes sur 186, avec un vrai modèle, petit et gratuit : la qualité ne baisse pas, le prix baisse de 37 % | 186 cas jamais vus, dans le même Copilot |
+| **−23 %** | de crédits sur du code et des fichiers | 82 demandes dans le vrai VS Code, posées sans puis avec la boîte à outils |
+| **−67 %** | quand Copilot lit des tickets, un wiki ou un pipeline | 30 demandes, même essai |
+| **116 contre 111** | réponses justes sur 118, avec puis sans : pas de perte visible | les réponses sont contrôlées par un programme |
 
 - **Crédit** : l'unité de facturation de Copilot, 0,01 $.
-- **Faux modèle** : un programme qui joue le rôle de l'IA et refait toujours les mêmes gestes. Il mesure le prix, pas l'intelligence.
-- **Ces essais** utilisent Copilot en ligne de commande, pas VS Code.
-
-**Pas encore prouvé** : le gain avec Haiku ou Sonnet dans VS Code. Nos 26 essais dans VS Code vont dans le bon sens, mais avec d'autres modèles rapides et d'anciennes versions. [Ce qui est prouvé, et ce qui ne l'est pas](ETUDE.md#3-ce-qui-est-prouvé-et-ce-qui-ne-lest-pas).
+- **En moyenne, −48 %** sur nos vingt types de demandes. Cette moyenne est tirée vers le haut par les serveurs, et par la relecture de documents qu'un petit programme fait maintenant sans IA (−93 %). Une demande isolée peut s'en écarter, et parfois coûter plus cher.
+- **Face à un Copilot déjà bien réglé**, avec très peu d'outils : −32 %, sur 2 000 cas simulés.
+- **Pas encore prouvé** : le même gain avec Haiku ou Sonnet. L'essai utilise l'offre gratuite, où Copilot choisit lui-même un modèle rapide (MAI Code 2 Flash ou GPT-6 Luna). [Ce qui est prouvé, et ce qui ne l'est pas](ETUDE.md#3-ce-qui-est-prouvé-et-ce-qui-ne-lest-pas).
 
 ## Le problème
 
@@ -45,7 +44,7 @@ Un modèle d'IA n'a pas de mémoire. Pour changer une ligne, Copilot fait enviro
 
 ```mermaid
 flowchart LR
-    V([Votre demande]) --> E["<b>Agent Eco</b><br>11 outils au lieu de 19 à 185"]
+    V([Votre demande]) --> E["<b>Agent Eco</b><br>une dizaine d'outils<br>au lieu de 19 à 185"]
     E <-->|une commande| F["<b>Filtre</b><br>ne garde que l'utile"]
     F <--> M[("Tickets, wiki,<br>pipelines")]
     E -->|j'ai fini| T["<b>Vos tests</b><br>réussis : réponse"]
@@ -57,7 +56,15 @@ flowchart LR
 | **Liste d'outils courte** | Renvoyer des dizaines d'outils qui ne servent pas |
 | **Serveurs au terminal** | Charger le catalogue de chaque serveur MCP (un programme qui relie Copilot à vos tickets, votre wiki…) |
 | **Filtre** | Faire lire 200 tickets au modèle pour en trouver un |
+| **Relecture sans IA** | Faire relire un document entier par le modèle pour trouver un lien cassé |
 | **Contrôle final** | Découvrir plus tard que les tests ne passent plus |
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-avant-apres-sombre.svg">
+<img alt="La même demande, avec Copilot bien réglé puis avec la boîte à outils" src="mesures/images/etude-avant-apres-clair.svg" width="100%">
+</picture>
+
+<sub>Moyenne de 2 000 cas simulés, face à un Copilot déjà bien réglé.</sub>
 
 ## Essayer
 
@@ -137,7 +144,7 @@ Où cliquer, avec un message prêt pour l'administrateur : [réduire la facture]
 | [Notice](kit/LISEZMOI.md) | Utiliser, régler, dépanner |
 | [Réduire la facture](kit/FACTURE.md) | Tout ce qui coûte, du plus rentable au moins rentable |
 | [Serveurs MCP](kit/MCP.md) | Brancher tickets, wiki, pipelines |
-| **[L'étude](ETUDE.md)** | Pourquoi ça marche, du plus simple au plus technique |
+| **[L'étude](ETUDE.md)** | Les essais, et pourquoi ça marche, du plus simple au plus technique |
 | [Quinze métiers](simulation/METIERS.md) | Un mois simulé pour chacun, avec 12 800 crédits par personne |
 | [Plan de test](PLAN-DE-TEST.md) | Refaire les essais, ou les lancer sur vos tâches |
 
@@ -145,7 +152,7 @@ Où cliquer, avec un message prêt pour l'administrateur : [réduire la facture]
 <summary>Annexes : fiches des essais, statistiques, historique</summary>
 
 - [Les vingt tests](simulation/FICHES.md), chacun lancé sur cent cas
-- [Essais dans VS Code](mesures/STATISTIQUES.md), avec de vrais crédits, versions 6 à 8
+- [Anciens essais dans VS Code](mesures/STATISTIQUES.md), versions 6 à 8
 - [Fidélité du simulateur](simulation/SIMULATION.md)
 - [Dépôts comparés](historique/DEPOTS.md)
 - [Versions](kit/VERSIONS.md) et [journal complet](historique/JOURNAL.md), échecs compris

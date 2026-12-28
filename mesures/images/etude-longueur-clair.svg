@@ -21,17 +21,17 @@
 <text x="497.778" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">9</text>
 <text x="550" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#666666">10</text>
 <text x="315" y="372" font-size="12.5" font-weight="400" text-anchor="middle" fill="#666666">demandes dans la même conversation</text>
-<polyline points="80.0,130.8 132.2,163.5 184.4,181.1 236.7,192.7 288.9,202.3 341.1,208.4 393.3,213.8 445.6,219.1 497.8,222.9 550.0,227.4" fill="none" stroke="#257de0" stroke-width="2.5"/>
-<circle cx="80.0" cy="130.8" r="4.5" fill="#257de0"/>
-<circle cx="132.2" cy="163.5" r="4.5" fill="#257de0"/>
-<circle cx="184.4" cy="181.1" r="4.5" fill="#257de0"/>
-<circle cx="236.7" cy="192.7" r="4.5" fill="#257de0"/>
-<circle cx="288.9" cy="202.3" r="4.5" fill="#257de0"/>
-<circle cx="341.1" cy="208.4" r="4.5" fill="#257de0"/>
-<circle cx="393.3" cy="213.8" r="4.5" fill="#257de0"/>
-<circle cx="445.6" cy="219.1" r="4.5" fill="#257de0"/>
-<circle cx="497.8" cy="222.9" r="4.5" fill="#257de0"/>
-<circle cx="550.0" cy="227.4" r="4.5" fill="#257de0"/>
-<text x="90" y="124.76" font-size="15" font-weight="600" text-anchor="start" fill="#191919">−52 %</text>
-<text x="562" y="231.35" font-size="15" font-weight="600" text-anchor="start" fill="#191919">−27 %</text>
+<polyline points="80.0,132.3 132.2,164.7 184.4,182.0 236.7,193.6 288.9,203.2 341.1,209.2 393.3,214.7 445.6,219.9 497.8,223.7 550.0,228.1" fill="none" stroke="#257de0" stroke-width="2.5"/>
+<circle cx="80.0" cy="132.3" r="4.5" fill="#257de0"/>
+<circle cx="132.2" cy="164.7" r="4.5" fill="#257de0"/>
+<circle cx="184.4" cy="182.0" r="4.5" fill="#257de0"/>
+<circle cx="236.7" cy="193.6" r="4.5" fill="#257de0"/>
+<circle cx="288.9" cy="203.2" r="4.5" fill="#257de0"/>
+<circle cx="341.1" cy="209.2" r="4.5" fill="#257de0"/>
+<circle cx="393.3" cy="214.7" r="4.5" fill="#257de0"/>
+<circle cx="445.6" cy="219.9" r="4.5" fill="#257de0"/>
+<circle cx="497.8" cy="223.7" r="4.5" fill="#257de0"/>
+<circle cx="550.0" cy="228.1" r="4.5" fill="#257de0"/>
+<text x="90" y="126.294" font-size="15" font-weight="600" text-anchor="start" fill="#191919">−52 %</text>
+<text x="562" y="232.13" font-size="15" font-weight="600" text-anchor="start" fill="#191919">−27 %</text>
 </svg>

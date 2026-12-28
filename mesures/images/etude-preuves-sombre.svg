@@ -27,13 +27,13 @@
 <text x="330" y="273" font-size="13" font-weight="400" text-anchor="start" fill="#efefef">Un vrai modèle s'en sert,</text>
 <text x="330" y="292" font-size="13" font-weight="400" text-anchor="start" fill="#efefef">et le prix baisse</text>
 <text x="566" y="273" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Que ce soit pareil avec</text>
-<text x="566" y="292" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Haiku ou Sonnet</text>
+<text x="566" y="292" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">un modèle plus fort</text>
 <rect x="24" y="320" width="752" height="64" rx="10" fill="#0d1117" stroke="#3a3f47" stroke-width="1.5"/>
 <rect x="24" y="320" width="6" height="64" rx="3" fill="#338ced"/>
-<text x="46" y="347" font-size="14.5" font-weight="600" text-anchor="start" fill="#efefef">Vrai modèle, dans VS Code</text>
-<text x="46" y="367" font-size="12.5" font-weight="400" text-anchor="start" fill="#a3a3a3">26 conversations, versions 6 à 8</text>
-<text x="330" y="347" font-size="13" font-weight="400" text-anchor="start" fill="#efefef">Tout marche ensemble,</text>
-<text x="330" y="366" font-size="13" font-weight="400" text-anchor="start" fill="#efefef">les crédits baissent</text>
-<text x="566" y="347" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Un pourcentage : trop</text>
-<text x="566" y="366" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">peu d'essais, pas la v10</text>
+<text x="46" y="347" font-size="14.5" font-weight="600" text-anchor="start" fill="#efefef">Vrais modèles, vrai VS Code</text>
+<text x="46" y="367" font-size="12.5" font-weight="400" text-anchor="start" fill="#a3a3a3">118 cas, avec un vrai compte</text>
+<text x="330" y="347" font-size="13" font-weight="400" text-anchor="start" fill="#efefef">Les crédits facturés</text>
+<text x="330" y="366" font-size="13" font-weight="400" text-anchor="start" fill="#efefef">baissent, sans perte visible</text>
+<text x="566" y="347" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Que ce soit pareil avec</text>
+<text x="566" y="366" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Sonnet, ou chez vous</text>
 </svg>

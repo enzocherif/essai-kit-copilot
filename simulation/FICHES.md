@@ -12,24 +12,24 @@ Ce sont cent essais **différents** : la graine change les fichiers, les donnée
 |---|---|---|---|---|---|---|---|
 | T01 | Règle métier en C# | 86 / 100 | **100 / 100** | 96 % | 0,45 à 0,78 | 0,34 | -24 % à -56 % |
 | T02 | Corriger un outil Python | 93 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,33 | -26 % à -58 % |
-| T03 | Modifier une page web | 95 / 100 | **100 / 100** | 96 % | 0,47 à 0,81 | 0,35 | -26 % à -57 % |
+| T03 | Modifier une page web | 95 / 100 | **100 / 100** | 96 % | 0,47 à 0,81 | 0,35 | -25 % à -57 % |
 | T04 | Corriger du C embarqué | 91 / 100 | **100 / 100** | 96 % | 0,45 à 0,78 | 0,34 | -25 % à -57 % |
 | T05 | Changer un déploiement | 88 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,34 | -25 % à -57 % |
-| T06 | Changer l'infrastructure Azure | 87 / 100 | **100 / 100** | 96 % | 0,46 à 0,80 | 0,34 | -25 % à -57 % |
-| T07 | Changer un paramètre sur plusieurs sites | 80 / 100 | **100 / 100** | 96 % | 0,48 à 0,82 | 0,37 | -23 % à -55 % |
+| T06 | Changer l'infrastructure Azure | 87 / 100 | **100 / 100** | 96 % | 0,46 à 0,80 | 0,35 | -25 % à -57 % |
+| T07 | Changer un paramètre sur plusieurs sites | 80 / 100 | **100 / 100** | 96 % | 0,48 à 0,82 | 0,37 | -22 % à -55 % |
 | T08 | Écrire des tests depuis une spécification | 87 / 100 | **100 / 100** | 96 % | 0,39 à 0,68 | 0,30 | -24 % à -56 % |
-| T09 | Mettre à jour un document | 92 / 100 | **100 / 100** | 96 % | 0,38 à 0,69 | 0,27 | -28 % à -61 % |
-| T10 | Comparer deux configurations | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,19 | -34 % à -66 % |
-| T11 | Compter dans un gros journal | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,19 | -34 % à -66 % |
-| T12 | Traçabilité des exigences | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,19 | -34 % à -66 % |
-| T13 | Relire un document | 100 / 100 | **100 / 100** | 96 % | 0,58 à 0,88 | 0,47 | -19 % à -47 % |
-| T14 | Relire un changement | 100 / 100 | **100 / 100** | 96 % | 0,32 à 0,59 | 0,22 | -31 % à -63 % |
-| T15 | Question d'architecture | 100 / 100 | **100 / 100** | 96 % | 0,65 à 1,01 | 0,51 | -20 % à -49 % |
+| T09 | Mettre à jour un document | 92 / 100 | **100 / 100** | 96 % | 0,38 à 0,69 | 0,28 | -28 % à -60 % |
+| T10 | Comparer deux configurations | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,19 | -33 % à -66 % |
+| T11 | Compter dans un gros journal | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,19 | -33 % à -66 % |
+| T12 | Traçabilité des exigences | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,19 | -33 % à -65 % |
+| T13 | Relire un document | 100 / 100 | **100 / 100** | 96 % | 0,58 à 0,88 | 0,47 | -19 % à -46 % |
+| T14 | Relire un changement | 100 / 100 | **100 / 100** | 96 % | 0,32 à 0,59 | 0,22 | -30 % à -62 % |
+| T15 | Question d'architecture | 100 / 100 | **100 / 100** | 96 % | 0,65 à 1,01 | 0,52 | -20 % à -49 % |
 | T16 | Trouver un ticket par un mot | 99 / 100 | **100 / 100** | 96 % | 0,46 à 0,73 | 0,20 | -57 % à -73 % |
-| T17 | Compter des tickets | 95 / 100 | **100 / 100** | 96 % | 0,40 à 0,65 | 0,16 | -61 % à -76 % |
-| T18 | Lire une valeur dans un wiki | 100 / 100 | **100 / 100** | 96 % | 0,42 à 0,70 | 0,19 | -56 % à -73 % |
+| T17 | Compter des tickets | 95 / 100 | **100 / 100** | 96 % | 0,40 à 0,65 | 0,16 | -60 % à -76 % |
+| T18 | Lire une valeur dans un wiki | 100 / 100 | **100 / 100** | 96 % | 0,42 à 0,70 | 0,19 | -55 % à -73 % |
 | T19 | Trouver pourquoi la CI a échoué | 100 / 100 | **100 / 100** | 96 % | 0,37 à 0,66 | 0,16 | -56 % à -75 % |
-| T20 | Réparer la CI | 93 / 100 | **100 / 100** | 96 % | 0,51 à 0,84 | 0,29 | -43 % à -66 % |
+| T20 | Réparer la CI | 93 / 100 | **100 / 100** | 96 % | 0,51 à 0,84 | 0,29 | -43 % à -65 % |
 | | **Total** | **1886 / 2000** | **2000 / 2000** | **99,8 %** | | | |
 
 - **Taux prouvé** : limite basse à 95 % (méthode de Wilson), pour la boîte à outils.

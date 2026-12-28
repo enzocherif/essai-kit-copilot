@@ -1,4 +1,4 @@
-# Notice, version 10
+# Notice, version 11
 
 **But : le même travail avec Copilot, pour moins de crédits.** Vous choisissez un agent dans la liste du chat, le reste est automatique.
 
@@ -20,7 +20,7 @@ python diagnostic.py --jours 30
 python installer.py CHEMIN_DU_PROJET
 ```
 
-Vers la fin, vous devez lire « Installe : version 10.0 ».
+Vers la fin, vous devez lire « Installe : version 11.0 ».
 
 **Si vous lisez aussi « Tests automatiques : DESACTIVES »**, vos tests n'ont pas été trouvés. Mettre leur commande dans `test_command`, dans `.github/eco/config.json` du projet. Sans elle, rien n'est contrôlé à la fin.
 
@@ -37,6 +37,7 @@ Vers la fin, vous devez lire « Installe : version 10.0 ».
 | Presque tout | agent **Eco**, modèle **Haiku** |
 | Architecture, plusieurs langages, erreur qui résiste | agent **Expert** (Sonnet, sinon Opus) |
 | Gros journal, CSV, Excel | agent **Donnees** : un script lit le fichier, pas le modèle |
+| Relire un document Markdown | **Eco**. Ou, sans aucun crédit : `python .github/eco/relire.py FICHIER.md` |
 | Faire relire un gros changement | un **nouveau chat**, agent **Verifier**, avec la demande d'origine |
 | Serveur MCP (tickets, wiki, pipelines) | **Eco**, après l'avoir [branché en une commande](MCP.md) |
 | Demande qui revient souvent | `/automatiser` : elle devient un script, sans crédits |
@@ -67,6 +68,7 @@ Pour en créer un : copier un fichier de `.github/agents`, garder moins de 15 li
 | Liste d'outils courte | 11 outils envoyés au modèle dans nos essais, au lieu de 19 (sans serveur) à 185 (tout branché) |
 | Serveurs MCP au terminal | Aucun outil MCP dans la liste, et des réponses raccourcies sans rien perdre |
 | Règles et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
+| Relecture sans IA | Un programme trouve les liens cassés, mots en double et restes de brouillon d'un document Markdown. Le modèle ne relit que le reste |
 | Contrôle final | Lance vos tests une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. S'ils passent, aucun crédit |
 | Alerte de longueur | Une fois, à 50 000 tokens : la conversation devient chère |
 

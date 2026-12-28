@@ -2,6 +2,7 @@
 
   python serveur.py tickets           toujours les memes donnees (moteur.py)
   python serveur.py tickets 17        donnees tirees au sort, numero 17 (metiers.py)
+  python serveur.py tickets @graine.txt   le numero est lu dans ce fichier a chaque question (nuit.py)
 """
 import json, sys
 from pathlib import Path
@@ -97,7 +98,9 @@ def drawn(name, seed):
 
 if __name__ == "__main__":
     name = sys.argv[1]
-    tools, call = drawn(name, sys.argv[2]) if len(sys.argv) > 2 else {"tickets": tickets, "wiki": wiki, "pipelines": pipelines, "vscode": vscode}[name]()
+    seed = sys.argv[2] if len(sys.argv) > 2 else ""
+    seen = Path(seed[1:]).read_text(encoding="utf-8").strip() if seed.startswith("@") else seed  # @fichier : relu a chaque question, pour un serveur que VS Code garde ouvert
+    tools, call = drawn(name, seen) if seed else {"tickets": tickets, "wiki": wiki, "pipelines": pipelines, "vscode": vscode}[name]()
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stdin.reconfigure(encoding="utf-8")
     for line in sys.stdin:
@@ -105,6 +108,8 @@ if __name__ == "__main__":
         p = m.get("params") or {}
         if m.get("id") is None:
             continue
+        if seed.startswith("@") and seen != (now := Path(seed[1:]).read_text(encoding="utf-8").strip()):
+            seen, (tools, call) = now, drawn(name, now)
         if m["method"] == "initialize":
             r = {"protocolVersion": p.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}}, "serverInfo": {"name": name, "version": "1"}}
         elif m["method"] == "tools/list":

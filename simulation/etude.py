@@ -240,6 +240,8 @@ def main():
                     except Exception as exc:  # un essai casse est un echec, pas la fin de la serie
                         row = {"demande": name, "graine": seed, "bras": a, "appels": [], "outils": [0, 0], "defauts": [f"banc : {type(exc).__name__} {exc}"[:200]]}
                     results.append(row)
+                    if p.vrai and p.sortie:  # une machine peut s'arreter avant la fin
+                        Path(p.sortie).write_text(json.dumps(results, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
                     if p.vrai or row["defauts"]:
                         print(f"{seed} {name:<16}{a:<13}{'rate  ' if row['defauts'] else 'reussi'} {row.get('duree', '')} s {row['appels'][:12]} {row['defauts'][:2]} {row.get('notes', '')}", flush=True)
     except TimeoutError:

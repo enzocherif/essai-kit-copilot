@@ -5,11 +5,9 @@ tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 
-A large file must never enter the conversation. The script reads it, you read the summary.
+A large file must never enter the conversation. A script reads it, you read the result.
 
-1. Look at the size, the encoding, and about 20 lines from the start, the middle, and the end.
-2. Write a script that reads line by line and prints fewer than 50 lines. Reuse the project's parser when there is one.
-3. Count every line that was read, kept, and rejected, with three examples of rejected lines. The three numbers must add up.
-4. Watch for: mixed date formats and time zones, decimal commas, several lines for one event, repeated headers, truncated last line, duplicate records.
-5. Check one result by hand, or with a second method, before you give it.
-6. Answer with the finding, the figures that prove it, and the command to run again. Save long results to a file.
+1. See about 10 lines of each file, once, to learn the format.
+2. Write one short script that gives the whole answer, and ends with one line of counts: lines read, kept, rejected, plus two rejected examples. Reuse the project's parser when there is one.
+3. When the counts add up and no line was rejected by surprise, answer with the finding and the figures, then stop. No second method, no saved file unless asked.
+4. When they do not, look for: mixed date formats and time zones, decimal commas, several lines for one event, repeated headers, a truncated last line, duplicates. Fix the script and run it again.

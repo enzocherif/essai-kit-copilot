@@ -44,7 +44,7 @@ Trois règles pour ne pas se tromper soi-même :
 
 - **Des cas neufs.** Les variantes 1 à 500 ont servi à la mise au point et aux versions précédentes. Les résultats viennent de 601 à 700.
 - **Les mêmes cas des deux côtés**, et la bonne réponse est tirée au sort avant l'essai.
-- **Une pièce reste seulement si la retirer coûte plus cher, ou fait plus d'erreurs.** C'est ainsi que le sous-agent est sorti de la boîte à outils.
+- **Une pièce reste seulement si la retirer coûte plus cher, ou fait plus d'erreurs.** C'est ainsi que le sous-agent est sorti de la boîte à outils. Une exception assumée : les règles générales, qu'un faux modèle ne lit pas et ne peut donc pas juger.
 
 Le but et le critère de chaque test : [les vingt fiches](simulation/FICHES.md). Les résultats : [l'étude](ETUDE.md).
 
@@ -66,7 +66,15 @@ Le but et le critère de chaque test : [les vingt fiches](simulation/FICHES.md).
 
 **Avec un modèle gratuit, sur votre PC ou un serveur de tests.** C'est ce que fait la [partie 5 de l'étude](ETUDE.md#5-la-qualité).
 
-**Avec votre compte Copilot**, en une commande (Copilot CLI installé et connecté) :
+**Dans votre VS Code, avec votre compte** (Windows). C'est ce que fait la [partie 1 de l'étude](ETUDE.md#1-le-résultat). Un programme pose les demandes à votre place, contrôle les réponses et relève les crédits :
+
+1. Créer `essais/ordres.json` : `{"limite": 20, "fin": "18:00", "series": [{"modele": "auto", "de": 801, "a": 802, "bras": ["sans", "avec"]}]}`. Avec une licence payante, remplacer `auto` par `haiku` ou `sonnet`. `limite` est en crédits : une fois dépassée, plus aucun essai n'est lancé.
+2. Lancer `python essais/nuit.py` et rester devant l'écran au début : VS Code demande d'approuver chaque projet et chaque serveur. Cinq petits essais de vérification passent d'abord (environ 2 crédits).
+3. Lancer `python essais/bilan.py` : crédits et réponses justes, demande par demande. Un fichier nommé `STOP` dans le dossier `essais` arrête tout.
+
+Pour laisser tourner sans rien confirmer, il faut autoriser VS Code à tout exécuter (`"chat.tools.global.autoApprove": true`). **À remettre à `false` juste après** : ce réglage vaut pour tous vos projets.
+
+**Avec votre compte Copilot, sans VS Code**, en une commande (Copilot CLI installé et connecté) :
 
 ```
 python simulation/essais_metiers.py RegleDotnet OutilPython ParametreSites RelireDocument CauseEchec --fois 100 --reel NOM_DU_MODELE --max-credits 400 --sortie vrais.json
