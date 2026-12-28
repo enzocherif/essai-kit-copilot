@@ -26,11 +26,12 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE / ".github" / "eco"))
 from eco import execute  # noqa: E402
-VERSION = "11.0"
+VERSION = "12.0"
 MANIFEST = Path(".github/eco/manifest.json")
 RULES = Path(".github/copilot-instructions.md")
 BLOCK = re.compile(r"<!-- eco -->\n.*?<!-- fin eco -->\n", re.S)
 CONFIG = Path(".github/eco/config.json")
+WINDOW = Path.home() / ".copilot" / "settings.json"  # contextTier : la fenetre au tarif normal. Haiku coute 5 fois plus au-dela de 100 000 tokens
 
 
 def content(path):
@@ -248,6 +249,26 @@ def full_check(project):
     return good
 
 
+def user_settings():
+    """Vos reglages Copilot, ou None s'ils ne se lisent pas (commentaires)."""
+    try:
+        value = json.loads(WINDOW.read_text(encoding="utf-8-sig")) if WINDOW.exists() else {}
+        return value if isinstance(value, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def window_setting(before, again):
+    """(ce que l'on note, le fichier a ecrire ou None). Une valeur que vous avez choisie, ou retiree, reste comme elle est."""
+    settings = user_settings()
+    if settings is None:
+        print(f"a completer a la main  {WINDOW} : ajouter \"contextTier\": \"default\"")
+        return before or "", None
+    if "contextTier" in settings or (before == "ajoute" and not again):
+        return before or "", None
+    return "ajoute", (json.dumps({**settings, "contextTier": "default"}, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+
+
 def remove(project, dry):
     """Take the kit away. What the user changed is kept, and named."""
     known, kept, gone = read_json(project / MANIFEST, {}), [], []
@@ -256,7 +277,7 @@ def remove(project, dry):
     home = Path.home() / ".agents" / "model-routers" / "eco.model-router.yaml"
     for key, value in known.items():
         path = home if key == "router" else project / key
-        if not isinstance(value, str) or key in ("version", RULES.as_posix()) or not path.is_file():
+        if not isinstance(value, str) or key in ("version", "fenetre", RULES.as_posix()) or not path.is_file():
             continue
         (gone if sha(content(path)) == value else kept).append(path)
     gone += [p for p in (project / MANIFEST, project / CONFIG, *(project / ".github").rglob("*.eco-new")) if p.is_file()]
@@ -264,6 +285,11 @@ def remove(project, dry):
         print(f"retire       {path}")
         if not dry:
             path.unlink()
+    if known.get("fenetre") == "ajoute" and (settings := user_settings()) and settings.get("contextTier") == "default":
+        print(f"allege        {WINDOW}")
+        settings.pop("contextTier")
+        if not dry:
+            WINDOW.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8") if settings else WINDOW.unlink()
     file = project / RULES
     if file.is_file():
         raw = file.read_bytes().decode("utf-8-sig")
@@ -356,6 +382,10 @@ def main():
             manifest[key] = known.get(key, "")
             compare.append(aside)
             writes.append((aside, data, "A COMPARER"))
+    window, text = window_setting(known.get("fenetre"), "--remettre" in options)
+    manifest["fenetre"] = window
+    if text:
+        writes.append((WINDOW, text, "complete" if WINDOW.exists() else "ajoute"))
     merged = {**read_json(HERE / CONFIG, {}), **config}
     note = "deja configuree"
     again = merged.get("tests_to_fix") or []
@@ -395,7 +425,7 @@ def main():
         print("Fichiers a fusionner a la main : " + ", ".join(p.name for p in compare))
     if refused:
         print("Laisses de cote, car vous les aviez supprimes : " + ", ".join(refused) + ". Pour les remettre : --remettre.")
-    for key in sorted(set(known) - set(manifest) - {"vu", "version"}):  # files of an older version of the kit
+    for key in sorted(set(known) - set(manifest) - {"vu", "version", "fenetre"}):  # files of an older version of the kit
         left = project / key
         if left.is_file() and known[key] == sha(content(left)):
             left.unlink()

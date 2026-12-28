@@ -89,7 +89,7 @@ def test_install(P):
     p,h=P;(p/".github").mkdir();(p/".github/copilot-instructions.md").write_text("mine")
     assert "Simulation" in inst(p,h,"--dry-run").stdout and not (p/".github/eco").exists()
     o=inst(p,h);assert o.returncode==0,o.stderr
-    t=(p/".github/copilot-instructions.md").read_text();assert t.startswith("mine\n\n<!-- eco -->\n# Working rules") and t.count("# Project map")==1 and "version 11.0" in o.stdout
+    t=(p/".github/copilot-instructions.md").read_text();assert t.startswith("mine\n\n<!-- eco -->\n# Working rules") and t.count("# Project map")==1 and "version 12.0" in o.stdout
     assert "pytest" in json.loads((p/".github/eco/config.json").read_text())["test_command"] and (h/".agents/model-routers/eco.model-router.yaml").exists()
     s={f:f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f)};assert inst(p,h).returncode==0;assert all(f.read_bytes()==b for f,b in s.items())
 def test_upgrade(P):
@@ -131,6 +131,7 @@ def test_binary_and_deleted(R1): (R1.r/"a.bin").write_bytes(bytes(range(256))*50
 def test_diff_prefix(R1): git(R1.r,"config","diff.noprefix","true");R1.w("m.py","<<<<<<< a\n");assert "m.py still" in R1.stop()
 def log(R1,size): f=R1.r.parent/"t é.jsonl";f.write_text('{"a":1}\n{"data":{"toolTelemetry":{"metrics":{"context_current_tokens":5}}}}\n{"metrics":{"context_current_tokens": %d}}\n'%size);return R1.ev("stop",transcriptPath=str(f)).get("reason","")
 def test_long_chat_once(R1): assert log(R1,49999)=="";assert "91,000 tokens" in log(R1,91234);assert log(R1,95000)==""
+def test_long_chat_twice_at_most(R1): assert "60,000" in log(R1,60000);assert log(R1,80000)=="";assert "92,000" in log(R1,92000);assert log(R1,150000)==""
 def test_long_chat_off(R1): R1.cfg(long_chat_tokens=0);assert log(R1,900000)==""
 @pytest.mark.parametrize("v",[None,"x",[1]])
 def test_long_chat_bad(R1,v): R1.cfg(long_chat_tokens=v);assert log(R1,900000)==""
@@ -140,8 +141,19 @@ def test_only_two_hooks(): h=json.loads((K/"hooks/eco.json").read_text())["hooks
 @pytest.mark.parametrize("raw",[b"not json",b"",b"[]",b'{"cwd":null}'])
 def test_input(raw):
     for c in("stop","start"): run(S,c,None,raw=raw)
-def test_small_text(): assert sum(len((K/f).read_text()) for f in("copilot-instructions.md",))<1800
+def test_small_text(): assert sum(len((K/f).read_text()) for f in("copilot-instructions.md",))<2000
 RULES=".github/copilot-instructions.md"
+def window(h,text=None):
+    f=h/".copilot/settings.json"
+    if text is not None: f.parent.mkdir(exist_ok=True);f.write_text(text)
+    return f
+def test_window_setting_joins_yours_and_leaves(P):
+    p,h=P;f=window(h,'{"model": "auto"}');inst(p,h);assert json.loads(f.read_text())=={"model":"auto","contextTier":"default"}
+    inst(p,h);assert json.loads(f.read_text())["model"]=="auto";inst(p,h,"--desinstaller");assert json.loads(f.read_text())=={"model":"auto"}
+@pytest.mark.parametrize("mine",['{"contextTier": "long_context"}','{ // note\n "model": "auto" }'])
+def test_window_setting_respects_yours(P,mine): p,h=P;f=window(h,mine);inst(p,h);assert f.read_text()==mine;inst(p,h,"--desinstaller");assert f.read_text()==mine
+def test_window_setting_you_removed_stays_removed(P): p,h=P;inst(p,h);f=window(h);assert "default" in f.read_text();f.write_text("{}");inst(p,h);assert f.read_text()=="{}";inst(p,h,"--remettre");assert "default" in f.read_text();inst(p,h,"--desinstaller");assert not f.exists()
+def test_window_dry_run(P): p,h=P;inst(p,h,"--dry-run");assert not window(h).exists()
 def test_uninstall_leaves_nothing_of_ours(P):
     p,h=P;(p/".github").mkdir();(p/RULES).write_bytes(b"# A moi\r\n\r\nUne regle.\r\n");before={str(f.relative_to(p)):f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f)}
     inst(p,h);assert inst(p,h,"--desinstaller","--dry-run").returncode==0 and (p/".github/eco/eco.py").exists()
@@ -158,7 +170,7 @@ def test_what_you_deleted_stays_deleted(P):
 def test_config_typed_wrong(P,c): p,h=P;(p/".github/eco").mkdir(parents=True);(p/".github/eco/config.json").write_text(c);o=inst(p,h);assert o.returncode!=0 and "doit ressembler" in o.stderr and "Traceback" not in o.stderr and not (p/".github/hooks").exists()
 def test_repaired_tests_are_taken(P):
     p,h=P;(p/".github/eco").mkdir(parents=True);f=p/".github/eco/config.json";f.write_text(json.dumps({"tests":[{"paths":["b"],"command":"git --version"}],"tests_to_fix":[{"paths":["a"],"command":"git --version"},{"paths":["c"],"command":"exit 1"}]}));inst(p,h);d=json.loads(f.read_text());assert [g["paths"] for g in d["tests"]]==[["b"],["a"]] and [g["paths"] for g in d["tests_to_fix"]]==[["c"]]
-def test_version_and_bad_option(P): p,h=P;assert "11.0" in subprocess.run([sys.executable,str(I),"--version"],capture_output=True,text=True).stdout;assert inst(p,h,"--desinstalle").returncode!=0 and not (p/".github").exists()
+def test_version_and_bad_option(P): p,h=P;assert "12.0" in subprocess.run([sys.executable,str(I),"--version"],capture_output=True,text=True).stdout;assert inst(p,h,"--desinstalle").returncode!=0 and not (p/".github").exists()
 def test_check_says_what_to_do(P):
     p,h=P;assert "aucune" in inst(p,h,"--check").stdout;inst(p,h);o=inst(p,h,"--check").stdout;assert "/carte-projet" in o and "Tout est bon." in o and "reussi en" in o
     (p/"tests/test_a.py").write_text("def test_a():\n    assert 0\n");o=inst(p,h,"--check");assert o.returncode==1 and "echoue en" in o.stdout and "Il reste" in o.stdout

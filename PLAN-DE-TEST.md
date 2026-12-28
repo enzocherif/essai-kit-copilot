@@ -74,6 +74,14 @@ Le but et le critère de chaque test : [les vingt fiches](simulation/FICHES.md).
 
 Pour laisser tourner sans rien confirmer, il faut autoriser VS Code à tout exécuter (`"chat.tools.global.autoApprove": true`). **À remettre à `false` juste après** : ce réglage vaut pour tous vos projets.
 
+**De longues conversations, avec le modèle de votre choix** (Copilot en ligne de commande, connecté) :
+
+```
+python essais/conversations.py --modele claude-haiku-5.5 --fois 2 --max-credits 60
+```
+
+28 demandes à la suite, sans et avec la boîte à outils, dont quatre questions de mémoire. `--seules` lance des demandes isolées. Sans PC allumé : `reel.yml` fait la même chose sur les serveurs de GitHub, avec un jeton limité à « Copilot Requests ».
+
 **Avec votre compte Copilot, sans VS Code**, en une commande (Copilot CLI installé et connecté) :
 
 ```
@@ -82,7 +90,7 @@ python simulation/essais_metiers.py RegleDotnet OutilPython ParametreSites Relir
 
 - **Commencer petit** : `--fois 3 --max-credits 20`. La série s'arrête à la limite, avec autant d'essais des deux côtés.
 - **Prix estimé** : environ 80 crédits par test avec un modèle rapide, donc 400 pour ces cinq tests, soit 3 % de 12 800.
-- **Pas encore lancé avec un vrai compte.** Si aucun crédit n'est lu au premier essai, le script s'arrête.
+- Si aucun crédit n'est lu au premier essai, le script s'arrête.
 
 <details>
 <summary>Essais déjà faits dans VS Code, versions 6 à 8</summary>

@@ -5,6 +5,7 @@
 
 Chaque demande des metiers est posee deux fois : dans un projet sans la boite a outils (« sans »), et dans un projet avec (« avec »).
 ordres.json (relu a chaque essai) : {"limite": credits, "fin": "10:00", "series": [{"modele", "demandes", "de", "a", "bras"}]}
+En plus, facultatif : "conversations": [{"modele", "de", "a", "bras", "part"}], les longues conversations de conversations.py, une fois les series finies.
 """
 import ctypes, json, os, re, shutil, subprocess, sys, time, traceback
 from pathlib import Path
@@ -20,7 +21,7 @@ SESSIONS = Path.home() / ".copilot/session-state"
 MODELS = {"haiku": ("Haiku", ["claude-haiku-5.5", "Claude Haiku 5.5 (copilot)"]), "sonnet": ("Sonnet", ["claude-sonnet-5.5", "Claude Sonnet 5.5 (copilot)"]), "auto": ("Auto", [])}
 CODE = shutil.which("code") or str(Path.home() / "AppData/Local/Programs/Microsoft VS Code/bin/code.cmd")
 RESULTS, ORDERS = HERE / "resultats.jsonl", HERE / "ordres.json"
-VERSION = 5
+VERSION = 6
 
 
 def say(text):
@@ -187,6 +188,24 @@ def orders():
         return {"limite": 0, "fin": "", "series": []}
 
 
+def talks():
+    path = HERE / "conversations.jsonl"
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.exists() else []
+
+
+def next_talk(order, tried):
+    """La conversation suivante, pas encore finie (28 tours), essayee deux fois au plus."""
+    ended = {(r["modele"], r["graine"], r["bras"], r.get("part")) for r in talks() if r["tour"] == 28}
+    for c in order.get("conversations", []):
+        for seed in range(c["de"], c["a"] + 1):
+            sides = c.get("bras") or ["sans", "avec", "resume"]
+            for side in sides[seed % len(sides):] + sides[:seed % len(sides)]:
+                key = (c["modele"], seed, side, c.get("part", 0.4))
+                if key not in ended and tried.count(key) < 2:
+                    return key
+    return None
+
+
 def todo(order, done):
     """L'essai suivant : un « sans » et un « avec » pour chaque cas, dans un ordre qui alterne."""
     made = {(r["modele"], r["demande"], r["graine"], r["bras"]) for r in done if r["etat"] in ("fini", "trop long")}
@@ -237,7 +256,7 @@ def main():
         say(f"Verification finie : {len({r['demande'] for r in done})} sur 5. Modeles vus : {', '.join(sorted({r.get('vrai_modele', '') for r in done}))}")
         ready.write_text("oui", encoding="utf-8")
         say("Laissez cette fenetre et VS Code ouverts. Claude lit les resultats et prend la suite.")
-    failures, waiting, pause = 0, False, 0
+    failures, waiting, pause, tried = 0, False, 0, []
     while True:
         if (HERE / "STOP").exists():
             return say("Arret demande.")
@@ -247,8 +266,16 @@ def main():
         now = time.strftime("%H:%M")
         if order.get("fin") and order["fin"] <= now < "20:00":
             return say("Heure de fin atteinte.")
-        spent = sum(r["credits"] for r in done)
+        spent = sum(r["credits"] for r in done) + sum(r["credits"] for r in talks())
         job = todo(order, done) if spent < order["limite"] and failures < 6 else None
+        talk = next_talk(order, tried) if not job and spent < order["limite"] and shutil.which("copilot") else None
+        if talk:
+            waiting = False
+            tried.append(talk)
+            say(f"Conversation longue : {talk[0]}, {talk[1]}, {talk[2]}.")
+            with open(HERE / "journal.txt", "a", encoding="utf-8") as log:
+                subprocess.run([sys.executable, "-X", "utf8", str(HERE / "conversations.py"), "--modele", talk[0], "--debut", str(talk[1]), "--bras", talk[2], "--part", str(talk[3]), "--max-credits", str(order["limite"] - spent)], stdout=log, stderr=log)
+            continue
         if not job:
             if not waiting:
                 say(f"En attente. {len(done)} essais, {spent:.1f} credits sur {order['limite']}.")

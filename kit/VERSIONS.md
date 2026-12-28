@@ -1,5 +1,13 @@
 # Versions
 
+## 12.0 (28 décembre 2026)
+
+Corrigée d'après des essais avec Haiku et Sonnet, sur un vrai compte Copilot.
+
+- **Longues conversations avec Haiku** : au-delà de 100 000 tokens, Haiku coûte cinq fois plus cher. L'installateur règle Copilot en ligne de commande pour qu'il résume la conversation avant (`contextTier`, dans `.copilot/settings.json` de votre dossier personnel). Dans VS Code, le choix se fait dans la liste des modèles : 100K.
+- **Moins d'allers-retours** : les règles demandent de grouper les lectures, les modifications et les tests. Avec Haiku, sur du code, la version 11 ne faisait gagner que 3 %.
+- **Deuxième alerte de longueur**, à 90 000 tokens, juste avant que le prix de Haiku ne monte.
+
 ## 11.0 (28 décembre 2026)
 
 Corrigée d'après des essais dans le vrai VS Code, avec un vrai compte Copilot.

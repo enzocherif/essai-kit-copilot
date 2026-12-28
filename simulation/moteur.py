@@ -54,7 +54,7 @@ def company(folder, kit, old=False):
     if kit:
         (folder / ".github/eco").mkdir(parents=True)
         (folder / ".github/eco/config.json").write_text(json.dumps({"tests": [{"paths": ["boutique", "tests"], "command": "python -m unittest -q"}]}), encoding="utf-8")
-        done = run([PY, "-X", "utf8", str(ROOT / "kit/installer.py"), str(folder)])
+        done = run([PY, "-X", "utf8", str(ROOT / "kit/installer.py"), str(folder)], env={**os.environ, "HOME": str(folder.parent), "USERPROFILE": str(folder.parent)})  # vos propres reglages Copilot ne changent pas
         assert (folder / ".github/agents/eco.agent.md").exists(), done.stdout + done.stderr
         if old:
             for agent in (HERE / "v86").glob("*.agent.md"):
@@ -245,7 +245,7 @@ def bill(calls):
         q = c["request"]
         parts = [json.dumps(q.get("tools") or [], ensure_ascii=False)] + [json.dumps(m, ensure_ascii=False) for m in q["messages"]]
         key = tuple(parts[:2] + [content(m)[:200] for m in q["messages"] if m["role"] == "user"][:2])
-        before = seen.get(key, [])
+        before = seen.get(key) or next((v for k, v in reversed(seen.items()) if k[:2] == key[:2]), [])  # conversation resumee : les outils et les consignes restent dans le cache
         same = 0
         while same < min(len(before), len(parts)) and before[same] == parts[same]:
             same += 1

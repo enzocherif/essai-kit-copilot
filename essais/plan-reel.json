@@ -1,0 +1,22 @@
+[
+ {
+  "nom": "longue 931",
+  "args": "--modele claude-haiku-5.5 --bras avec resume --debut 931 --fois 1 --max-credits 32"
+ },
+ {
+  "nom": "longue 932",
+  "args": "--modele claude-haiku-5.5 --bras avec resume --debut 932 --fois 1 --max-credits 32"
+ },
+ {
+  "nom": "longue 933",
+  "args": "--modele claude-haiku-5.5 --bras avec resume --debut 933 --fois 1 --max-credits 32"
+ },
+ {
+  "nom": "longue 934",
+  "args": "--modele claude-haiku-5.5 --bras sans+fenetre avec resume --debut 934 --fois 1 --max-credits 32"
+ },
+ {
+  "nom": "longue 935",
+  "args": "--modele claude-haiku-5.5 --bras sans+fenetre avec resume --debut 935 --fois 1 --max-credits 32"
+ }
+]

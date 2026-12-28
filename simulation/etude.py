@@ -31,6 +31,21 @@ CHAIN = ["ChercherTicket", "OutilPython", "Journal", "ParametreSites", "CompterT
 ONLY_MCP = {"filtre", "sous"}  # sans serveur MCP, ces bras sont les memes que « court » ou « boite »
 
 
+def summing(play):
+    """Quand Copilot demande le resume de la conversation, en ecrire un. Sinon, suivre le scenario, sans compter ces resumes."""
+    asked = []
+
+    def answer(request, number):
+        if "summary of the conversation" in json.dumps(request["messages"][-1])[:3000]:
+            asked.append(number)
+            return {"text": "<overview>Resume de la conversation.</overview> " + "fait " * SUMMARY, "out": SUMMARY}
+        return play(request, number - len(asked))
+    return answer
+
+
+SUMMARY = 1500  # tokens ecrits par resume
+
+
 class Arm(Bench):
     def __init__(self, base, arm, endpoint=""):
         self.arm, self.endpoint, self.chained = arm, endpoint, False
@@ -100,12 +115,13 @@ class Arm(Bench):
 
     def chain(self, seed, length):
         """Des demandes differentes, a la suite dans la meme conversation. Le cout est celui de la conversation entiere."""
-        names = random.Random(seed).sample(CHAIN, length)
+        names = [n for part in range((length + 9) // 10) for n in random.Random(seed + 1000 * part).sample(CHAIN, min(10, length - 10 * part))]
         calls, marks, wrong = [], [], []
         for i, name in enumerate(names):
             row = self.one(name, seed, follow=i > 0)
             calls += self.last_calls
             marks.append(len(calls))
+            print(f"      {seed} {self.arm} {i + 1} {name} : {len(self.last_calls)} appels, {row.get('credits')}, {row['defauts'][:1]}", flush=True)
             wrong += [f"{name} : {d}" for d in row["defauts"]]
         done, _, rows = compact(calls)
         spent = [round(sum(r["credits"] for r in rows[:m]), 4) for m in marks]
@@ -128,7 +144,7 @@ class Arm(Bench):
             s["args"].append(str(task.seed))
         config = self.home / "mcp.json"
         config.write_text(json.dumps(servers), encoding="utf-8")
-        play = player(task)
+        play = summing(player(task))
         if self.arm in NOW:
             play = terminal(play)
         server = faux_modele.Server(play) if not self.endpoint else Relay(self.endpoint)
@@ -209,11 +225,14 @@ def main():
     parser.add_argument("--debut", type=int, default=201, help="premiere variante. L'etude utilise 201 a 300, jamais vues avant")
     parser.add_argument("--vrai", default="", metavar="URL", help="adresse d'un vrai modele, compatible OpenAI")
     parser.add_argument("--minutes", type=float, default=300, help="s'arreter apres ce temps")
+    parser.add_argument("--resume", default="", help="part de la fenetre du modele a partir de laquelle Copilot resume la conversation (0.2 = 20 %%)")
     parser.add_argument("--sortie", default="")
     parser.add_argument("--suite", type=int, default=0)
     parser.add_argument("-v", action="store_true")
     p = parser.parse_args()
     base, begin, results = Path(tempfile.mkdtemp()), time.time(), []
+    if p.resume:
+        os.environ["COPILOT_BACKGROUND_COMPACTION_THRESHOLD"] = p.resume
     arms = {}
     for a in p.bras:
         (base / a).mkdir()
@@ -223,6 +242,7 @@ def main():
             for a, arm in arms.items():
                 arm.chained = True
                 results.append(arm.chain(seed, p.suite))
+                results[-1]["resume"] = p.resume
                 print(seed, a, results[-1]["credits"], results[-1]["defauts"][:3], flush=True)
         if p.sortie:
             Path(p.sortie).write_text(json.dumps(results, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
