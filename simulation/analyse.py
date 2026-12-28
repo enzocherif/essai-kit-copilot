@@ -181,7 +181,7 @@ def picture_method(theme, counts):
     body = [text(24, 34, "L'expérience : le même cas, avec chaque réglage", theme, 18, weight=600)]
     body += box(24, 74, 150, 74, theme, ["Un cas tiré au sort", "fichiers, données", "la réponse est connue"]) + arrow(174, 111, 214, 111, theme)
     body += box(214, 60, 190, 102, theme, ["7 réglages", "de « tout branché »", "à « boîte à outils »,", "une pièce à la fois"], stroke=theme["tool"]) + arrow(404, 111, 444, 111, theme)
-    body += box(444, 74, 150, 74, theme, ["Le vrai Copilot", "ligne de commande,", "sous Windows"]) + arrow(594, 111, 634, 111, theme)
+    body += box(444, 74, 150, 74, theme, ["Le vrai Copilot", "ligne de commande,", "sans compte ni crédit"]) + arrow(594, 111, 634, 111, theme)
     body += box(634, 74, 142, 74, theme, ["Contrôle", "réponse juste ?", "combien de crédits ?"])
     body += arrow(500, 148, 500, 196, theme) + arrow(538, 196, 538, 148, theme)
     body += box(300, 196, 220, 60, theme, ["Faux modèle : le PRIX", f"{counts[0]} conversations"]) + box(536, 196, 240, 60, theme, ["Vrai petit modèle : la QUALITÉ", f"{counts[1]} conversations"], stroke=theme["normal"])
@@ -470,6 +470,14 @@ def tables(cases):
     out["sousagent"] = table(["Le seul changement", "Effet sur le prix", "Cas moins chers"], [[n, span(old, a, b, names), runs(wins(pairs(old, a, b, names)))] for n, a, b, names in (("Ajouter un sous-agent, sans filtre", "court", "sous", MCP), ("Ajouter un sous-agent au filtre", "filtre", "boite", MCP), ("Retirer l'outil « sous-agent », demandes de code", "boite", "direct", CODE))])
     if (HERE / "etude-vrai.json").exists():
         out["vrai"] = real_table()
+        rows = []
+        for n in TASKS:
+            both = real_pairs([n])
+            if both:
+                good = [sum(not p[k]["defauts"] for p in both) for k in (0, 1)]
+                paid = [statistics.mean(real_cost(p[k]) for p in both) for k in (0, 1)]
+                rows.append([TASKS[n].title, len(both), f"{good[0]} → {good[1]}", f"{number(paid[0])} → {number(paid[1])}", percent(1 - paid[1] / paid[0])])
+        out["vraidetail"] = table(["Demande", "Cas", "Réponses justes", "Crédits par demande", "Écart"], rows)
     out["idees"] = table(["Idée", "Ce que l'on suppose", "Sur Copilot bien réglé", "Sur la boîte à outils"], [[n, s, percent(a, 1), percent(b, 1)] for n, s, a, b in ideas(cases)])
     return out
 

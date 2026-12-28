@@ -132,12 +132,52 @@ Une économie avec une réponse fausse n'en est pas une. Nous avons donc fait to
 <!-- vrai -->
 | Demandes | Cas | Réponses justes | Crédits par demande | Écart | Crédits par réponse juste |
 |---|---|---|---|---|---|
-| Code et fichiers | 49 | 40 → 43 | 0,42 → 0,28 | -35 % | 0,52 → **0,32** |
-| Serveur MCP | 40 | 31 → 35 | 0,49 → 0,15 | -69 % | 0,63 → **0,17** |
-| **Tout** | 89 | 71 → 78 | 0,45 → 0,22 | -51 % | 0,57 → **0,25** |
+| Code et fichiers | 128 | 79 → 91 | 0,50 → 0,36 | -28 % | 0,81 → **0,50** |
+| Serveur MCP | 58 | 40 → 46 | 0,48 → 0,20 | -59 % | 0,69 → **0,25** |
+| **Tout** | 186 | 119 → 137 | 0,49 → 0,31 | -37 % | 0,77 → **0,42** |
 <!-- fin -->
 
-@@QUALITE@@
+**Le prix baisse : −37 %.** C'est vrai pour chacun des vingt types de demandes.
+
+**La qualité ne baisse pas : 137 réponses justes contre 119, sur 186 cas.** L'écart est de +10 points, et la vraie valeur se trouve sans doute entre +1 et +18.
+
+**Ne pas en conclure que la boîte à outils rend tous les modèles meilleurs.** Un petit modèle se perd facilement dans une longue liste d'outils. Un modèle plus fort s'y perd moins : il a donc moins à y gagner. Ce que l'on retient, c'est l'absence de perte.
+
+**Un point faible : l'infrastructure Azure, aucune réponse juste sur treize, contre trois sans la boîte à outils.** Avec trois serveurs branchés, ce petit modèle est allé chercher dans les tickets et le wiki au lieu d'ouvrir les fichiers du projet. À retenir : ne brancher que les serveurs utiles au projet.
+
+**Non comptés** : 30 cas où la limite de 30 minutes a coupé l'un des deux essais (26 fois sans la boîte à outils, 4 fois avec). Un essai s'arrête aussi après vingt allers-retours : on juge alors le travail tel qu'il est.
+
+<details>
+<summary>Le détail, demande par demande</summary>
+
+<!-- vraidetail -->
+| Demande | Cas | Réponses justes | Crédits par demande | Écart |
+|---|---|---|---|---|
+| Règle métier en C# | 6 | 3 → 4 | 0,61 → 0,46 | -24 % |
+| Corriger un outil Python | 5 | 1 → 2 | 0,63 → 0,42 | -32 % |
+| Modifier une page web | 10 | 7 → 10 | 0,47 → 0,34 | -28 % |
+| Corriger du C embarqué | 7 | 4 → 5 | 0,54 → 0,35 | -35 % |
+| Changer un déploiement | 2 | 0 → 2 | 0,62 → 0,32 | -49 % |
+| Changer l'infrastructure Azure | 13 | 3 → 0 | 0,61 → 0,54 | -12 % |
+| Changer un paramètre sur plusieurs sites | 5 | 2 → 5 | 0,59 → 0,34 | -42 % |
+| Écrire des tests depuis une spécification | 6 | 5 → 6 | 0,48 → 0,41 | -16 % |
+| Mettre à jour un document | 15 | 12 → 15 | 0,39 → 0,26 | -34 % |
+| Comparer deux configurations | 9 | 8 → 7 | 0,47 → 0,36 | -22 % |
+| Compter dans un gros journal | 15 | 15 → 12 | 0,29 → 0,24 | -16 % |
+| Traçabilité des exigences | 5 | 5 → 5 | 0,48 → 0,32 | -34 % |
+| Relire un document | 11 | 0 → 0 | 0,62 → 0,46 | -26 % |
+| Relire un changement | 15 | 10 → 14 | 0,45 → 0,22 | -51 % |
+| Question d'architecture | 4 | 4 → 4 | 0,72 → 0,65 | -10 % |
+| Trouver un ticket par un mot | 10 | 8 → 8 | 0,44 → 0,16 | -62 % |
+| Compter des tickets | 15 | 11 → 12 | 0,57 → 0,14 | -76 % |
+| Lire une valeur dans un wiki | 14 | 9 → 11 | 0,39 → 0,25 | -35 % |
+| Trouver pourquoi la CI a échoué | 15 | 12 → 15 | 0,43 → 0,16 | -64 % |
+| Réparer la CI | 4 | 0 → 0 | 0,74 → 0,45 | -39 % |
+<!-- fin -->
+
+Trop peu de cas par ligne pour conclure sur une seule demande.
+
+</details>
 
 ## 6. Quand le gain baisse
 
@@ -220,7 +260,7 @@ Nous l'avons appliquée aux tokens que Copilot a relevés dans 25 vraies convers
 - **Les mêmes cas pour chaque réglage** : on compare cas par cas.
 - **Des cas neufs** : 1 à 500 ont servi à la mise au point et aux versions précédentes, 601 à 700 à ces résultats. Rien n'a été modifié dans la boîte à outils après.
 - **Des intervalles prudents.** Cent variantes d'une même demande se ressemblent. On tire donc au sort des *types* de demandes, pas des cas : la fourchette est plus large, et plus honnête.
-- **Avec le vrai modèle**, un essai coupé par la limite de temps (30 minutes) est retiré des deux côtés. Sinon, on mesurerait la lenteur de la machine.
+- **Avec le vrai modèle**, un essai coupé par la limite de temps (30 minutes) est retiré des deux côtés. Sinon, on mesurerait la lenteur de la machine. Ces essais tournent sous Linux, les autres sous Windows. Les demandes lentes ont moins de cas.
 
 ### Refaire l'étude
 

@@ -19,6 +19,7 @@ Dans notre étude, une demande qui passe par un serveur coûte environ **deux fo
 1. **Voir ce que pèsent vos serveurs** : `python .github/eco/mcp_econome.py mesurer`. Il lit `.vscode/mcp.json`. Ajouter `--serveur NOM` pour le détail.
 2. **Choisir 2 à 5 outils** : `python .github/eco/mcp_econome.py appel NOM` les liste.
 3. **Brancher** : `python .github/eco/mcp_econome.py brancher NOM --outils outil1,outil2`. Cela ajoute quelques lignes aux consignes du projet, que tous les agents lisent. Pour retirer : `--enlever`.
+   Ne brancher que les serveurs utiles à ce projet : dans nos essais, un petit modèle est parfois allé chercher dans les tickets ce qui était dans les fichiers.
 4. **Demander normalement** : « quel ticket parle du module B47 ? ». L'agent lance la commande tout seul.
 
 Pour essayer à la main :

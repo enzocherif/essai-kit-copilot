@@ -22,7 +22,7 @@ Mesuré en simulation. Vous changez une seule chose : l'agent choisi dans la lis
 |---|---|---|
 | **−33 %** | de crédits par demande, face à un Copilot déjà bien réglé | 2 000 cas, dans le vrai moteur de Copilot, avec un faux modèle |
 | **× 1,5** | demandes pour le même budget (× 2,2 avec tickets, wiki ou pipelines) | les mêmes cas |
-| **@@Q1@@** | @@Q2@@ | @@Q3@@ |
+| **137 contre 119** | réponses justes sur 186, avec un vrai modèle, petit et gratuit : la qualité ne baisse pas, le prix baisse de 37 % | 186 cas jamais vus, dans le même Copilot |
 
 - **Crédit** : l'unité de facturation de Copilot, 0,01 $.
 - **Faux modèle** : un programme qui joue le rôle de l'IA et refait toujours les mêmes gestes. Il mesure le prix, pas l'intelligence.

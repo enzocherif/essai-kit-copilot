@@ -17,7 +17,7 @@
 <rect x="444" y="74" width="150" height="74" rx="8" fill="#0d1117" stroke="#3a3f47" stroke-width="1.5"/>
 <text x="519" y="98.5" font-size="13" font-weight="600" text-anchor="middle" fill="#efefef">Le vrai Copilot</text>
 <text x="519" y="115.5" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">ligne de commande,</text>
-<text x="519" y="132.5" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">sous Windows</text>
+<text x="519" y="132.5" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">sans compte ni crédit</text>
 <line x1="594" y1="111" x2="634" y2="111" stroke="#a3a3a3" stroke-width="1.6"/>
 <path d="M634 111L626.8 114.5L626.8 107.5z" fill="#a3a3a3"/>
 <rect x="634" y="74" width="142" height="74" rx="8" fill="#0d1117" stroke="#3a3f47" stroke-width="1.5"/>
@@ -33,7 +33,7 @@
 <text x="410" y="239" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">12 500 conversations</text>
 <rect x="536" y="196" width="240" height="60" rx="8" fill="#0d1117" stroke="#e76624" stroke-width="1.5"/>
 <text x="656" y="222" font-size="13" font-weight="600" text-anchor="middle" fill="#efefef">Vrai petit modèle : la QUALITÉ</text>
-<text x="656" y="239" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">178 conversations</text>
+<text x="656" y="239" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">372 conversations</text>
 <text x="24" y="216" font-size="12.5" font-weight="400" text-anchor="start" fill="#a3a3a3">Faux modèle : mêmes gestes partout.</text>
 <text x="24" y="234" font-size="12.5" font-weight="400" text-anchor="start" fill="#a3a3a3">On mesure le prix, sans le hasard.</text>
 <text x="24" y="252" font-size="12.5" font-weight="400" text-anchor="start" fill="#a3a3a3">Vrai modèle : la qualité tient-elle ?</text>
