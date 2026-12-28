@@ -262,7 +262,7 @@ def chart_length(theme):
     """L'economie quand la conversation s'allonge : mesuree, dix demandes a la suite."""
     x0, y0, wide, high, runs = 80, 330, 470, 230, load_suite()
     last = len(next(iter(runs.values()))["peu"]["credits"])
-    body = [text(24, 34, "Plus la conversation est longue, plus le gain baisse", theme, 18, weight=600), text(24, 56, f"Économie depuis le début de la conversation, face à Copilot bien réglé. Mesuré sur {len(runs)} suites de demandes.", theme, 13, True)]
+    body = [text(24, 34, "Plus la conversation est longue, plus le gain baisse", theme, 18, weight=600), text(24, 56, f"Économie depuis le début, face à Copilot avec les trois serveurs branchés. Mesuré sur {len(runs)} conversations.", theme, 13, True)]
     X, Y = lambda n: x0 + (n - 1) / (last - 1) * wide, lambda g: y0 - g / 0.6 * high
     for g in (0, 0.2, 0.4, 0.6):
         body += [f'<line x1="{x0}" x2="{x0 + wide}" y1="{Y(g):.0f}" y2="{Y(g):.0f}" stroke="{theme["grid"]}"/>', text(x0 - 10, Y(g) + 4, f"{round(100 * g)} %", theme, 12, True, anchor="end")]

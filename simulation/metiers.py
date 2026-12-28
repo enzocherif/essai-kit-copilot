@@ -326,7 +326,7 @@ Ce sont cent essais **différents** : la graine change les fichiers, les donnée
 | | **Total** | **{good['normal'][0]} / {good['normal'][1]}** | **{good['boite'][0]} / {good['boite'][1]}** | **{number(100 * sure(*good['boite']), 1)} %** | | | |
 
 - **Taux prouvé** : limite basse à 95 % (méthode de Wilson), pour la boîte à outils.
-- **Crédits** : moyenne des cent essais, modèle rapide. Sans : de « bien réglé » à « tout branché », 95 outils.
+- **Crédits** : moyenne des cent essais, modèle rapide. Sans : de « bien réglé » à « 95 outils », le réglage de nos premiers essais dans VS Code.
 - **Seuil** : un test passe à partir de 95 réussites sur 100, et s'il coûte moins que Copilot bien réglé.
 
 ## Les erreurs du modèle

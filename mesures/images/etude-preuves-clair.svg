@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400" role="img" aria-label="Les niveaux de preuve" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<rect width="800" height="400" rx="10" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#191919">Ce qui est prouvé, et par quoi</text>
+<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Du plus contrôlé, en haut, au plus proche de votre travail, en bas.</text>
+<text x="330" y="86" font-size="12.5" font-weight="600" text-anchor="start" fill="#666666">Ce que cela prouve</text>
+<text x="566" y="86" font-size="12.5" font-weight="600" text-anchor="start" fill="#666666">Ce que cela ne prouve pas</text>
+<rect x="24" y="98" width="752" height="64" rx="10" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<rect x="24" y="98" width="6" height="64" rx="3" fill="#257de0"/>
+<text x="46" y="125" font-size="14.5" font-weight="600" text-anchor="start" fill="#191919">Vraies factures</text>
+<text x="46" y="145" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">25 conversations dans VS Code</text>
+<text x="330" y="125" font-size="13" font-weight="400" text-anchor="start" fill="#191919">Le calcul du prix</text>
+<text x="330" y="144" font-size="13" font-weight="400" text-anchor="start" fill="#191919">est juste, au total</text>
+<text x="566" y="125" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Que la boîte à outils</text>
+<text x="566" y="144" font-size="13" font-weight="400" text-anchor="start" fill="#666666">coûte moins</text>
+<rect x="24" y="172" width="752" height="64" rx="10" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<rect x="24" y="172" width="6" height="64" rx="3" fill="#257de0"/>
+<text x="46" y="199" font-size="14.5" font-weight="600" text-anchor="start" fill="#191919">Faux modèle, vrai Copilot</text>
+<text x="46" y="219" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">2 000 cas, 7 réglages</text>
+<text x="330" y="199" font-size="13" font-weight="400" text-anchor="start" fill="#191919">Le prix de chaque pièce,</text>
+<text x="330" y="218" font-size="13" font-weight="400" text-anchor="start" fill="#191919">à gestes égaux</text>
+<text x="566" y="199" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Qu'un vrai modèle fait</text>
+<text x="566" y="218" font-size="13" font-weight="400" text-anchor="start" fill="#666666">ces gestes-là</text>
+<rect x="24" y="246" width="752" height="64" rx="10" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<rect x="24" y="246" width="6" height="64" rx="3" fill="#257de0"/>
+<text x="46" y="273" font-size="14.5" font-weight="600" text-anchor="start" fill="#191919">Vrai petit modèle, vrai Copilot</text>
+<text x="46" y="293" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">89 cas jamais vus</text>
+<text x="330" y="273" font-size="13" font-weight="400" text-anchor="start" fill="#191919">Un vrai modèle s'en sert,</text>
+<text x="330" y="292" font-size="13" font-weight="400" text-anchor="start" fill="#191919">et le prix baisse</text>
+<text x="566" y="273" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Que ce soit pareil avec</text>
+<text x="566" y="292" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Haiku ou Sonnet</text>
+<rect x="24" y="320" width="752" height="64" rx="10" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
+<rect x="24" y="320" width="6" height="64" rx="3" fill="#257de0"/>
+<text x="46" y="347" font-size="14.5" font-weight="600" text-anchor="start" fill="#191919">Vrai modèle, dans VS Code</text>
+<text x="46" y="367" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">26 conversations, versions 6 à 8</text>
+<text x="330" y="347" font-size="13" font-weight="400" text-anchor="start" fill="#191919">Tout marche ensemble,</text>
+<text x="330" y="366" font-size="13" font-weight="400" text-anchor="start" fill="#191919">les crédits baissent</text>
+<text x="566" y="347" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Un pourcentage : trop</text>
+<text x="566" y="366" font-size="13" font-weight="400" text-anchor="start" fill="#666666">peu d'essais, pas la v10</text>
+</svg>

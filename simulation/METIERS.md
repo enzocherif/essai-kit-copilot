@@ -26,8 +26,8 @@ Avec 12 800 crédits pour 21 jours, si tout va au même modèle. Aujourd'hui �
 
 | Modèle | Demandes courtes | Longues (×5) |
 |---|---|---|
-| Haiku 5.5, GPT-6 Luna | 760 → **1 600** | 230 → **350** |
-| Sonnet 5.5 | 44 → **87** | 16 → **23** |
+| Haiku 5.5, GPT-6 Luna | 770 → **1 600** | 240 → **360** |
+| Sonnet 5.5 | 44 → **88** | 16 → **24** |
 | Opus 5.5 | 22 → **44** | 8 → **12** |
 | Fable 5.2 | 12 → **23** | 5 → **7** |
 
@@ -37,21 +37,21 @@ Avec 12 800 crédits pour 21 jours, si tout va au même modèle. Aujourd'hui �
 
 | Métier | Aujourd'hui (part du plafond) | Boîte à outils | Écart | Et modèle fort 2 fois moins | Écart |
 |---|---|---|---|---|---|
-| **Développeur C# / .NET** : logiciel de supervision | 2 300 (18 %) | 1 500 | -35 % | 850 | -62 % |
-| **Développeur Python** : outils internes, Flask | 1 600 (12 %) | 970 | -38 % | 590 | -62 % |
-| **Développeur web** : écrans et tableaux de bord | 1 200 (9 %) | 690 | -41 % | 430 | -63 % |
-| **Développeur embarqué** : C, sur calculateur | 1 400 (11 %) | 860 | -38 % | 490 | -64 % |
-| **Architecte logiciel** : choix techniques, relecture | 4 000 (31 %) | 2 900 | -29 % | 1 500 | -62 % |
-| **Ingénieur DevOps** : déploiements, scripts | 1 100 (8 %) | 560 | -47 % | 340 | -68 % |
-| **Ingénieur CI** : chaînes de construction | 850 (7 %) | 360 | -57 % | 220 | -74 % |
-| **Ingénieur cloud Azure** : Bicep, réseaux, droits | 1 000 (8 %) | 540 | -48 % | 320 | -69 % |
-| **Ingénieur configuration** : paramètres et versions par site | 640 (5 %) | 340 | -46 % | 220 | -65 % |
-| **Ingénieur test** : essais et validation | 580 (5 %) | 290 | -51 % | 180 | -70 % |
-| **Ingénieur exigences** : traçabilité, spécifications | 490 (4 %) | 270 | -45 % | 160 | -67 % |
-| **Relecteur de documents** : manuels et spécifications | 710 (6 %) | 480 | -33 % | 290 | -59 % |
-| **Analyste de données** : journaux d'exploitation | 640 (5 %) | 320 | -50 % | 190 | -70 % |
+| **Développeur C# / .NET** : logiciel de supervision | 2 200 (17 %) | 1 400 | -35 % | 810 | -63 % |
+| **Développeur Python** : outils internes, Flask | 1 500 (12 %) | 950 | -38 % | 580 | -63 % |
+| **Développeur web** : écrans et tableaux de bord | 1 200 (9 %) | 700 | -40 % | 430 | -63 % |
+| **Développeur embarqué** : C, sur calculateur | 1 400 (11 %) | 840 | -38 % | 480 | -65 % |
+| **Architecte logiciel** : choix techniques, relecture | 3 900 (30 %) | 2 700 | -30 % | 1 500 | -62 % |
+| **Ingénieur DevOps** : déploiements, scripts | 1 100 (8 %) | 580 | -46 % | 350 | -67 % |
+| **Ingénieur CI** : chaînes de construction | 840 (7 %) | 360 | -57 % | 220 | -74 % |
+| **Ingénieur cloud Azure** : Bicep, réseaux, droits | 1 100 (8 %) | 560 | -47 % | 330 | -69 % |
+| **Ingénieur configuration** : paramètres et versions par site | 620 (5 %) | 350 | -44 % | 230 | -64 % |
+| **Ingénieur test** : essais et validation | 580 (5 %) | 280 | -51 % | 170 | -70 % |
+| **Ingénieur exigences** : traçabilité, spécifications | 480 (4 %) | 260 | -46 % | 160 | -67 % |
+| **Relecteur de documents** : manuels et spécifications | 690 (5 %) | 460 | -33 % | 280 | -59 % |
+| **Analyste de données** : journaux d'exploitation | 640 (5 %) | 320 | -50 % | 190 | -71 % |
 | **Support logiciel** : incidents du terrain | 420 (3 %) | 150 | -64 % | 100 | -76 % |
-| **Chef de projet technique** : suivi, synthèses | 170 (1 %) | 60 | -66 % | 40 | -76 % |
+| **Chef de projet technique** : suivi, synthèses | 160 (1 %) | 60 | -65 % | 40 | -76 % |
 
 **Personne n'approche son plafond.** Le gain ici, c'est de l'argent pour l'entreprise, ou de la place pour utiliser un modèle fort plus souvent.
 
@@ -66,21 +66,21 @@ Deux fois plus de demandes, deux fois plus longues, et le modèle fort (Sonnet) 
 
 | Métier | Aujourd'hui | Boîte à outils | Et modèle fort 2 fois moins |
 |---|---|---|---|
-| Développeur C# / .NET | **13 400** (arrêt vers le jour 20) | 9 600 | 5 200 |
-| Développeur Python | 8 800 | 6 100 | 3 400 |
+| Développeur C# / .NET | **12 800** (arrêt vers le jour 21) | 9 200 | 5 000 |
+| Développeur Python | 8 600 | 6 000 | 3 300 |
 | Développeur web | 6 400 | 4 300 | 2 500 |
-| Développeur embarqué | 8 100 | 5 700 | 3 200 |
-| Architecte logiciel | **17 200** (arrêt vers le jour 16) | **13 700** (arrêt vers le jour 20) | 7 400 |
-| Ingénieur DevOps | 5 700 | 3 400 | 1 900 |
+| Développeur embarqué | 8 000 | 5 600 | 3 100 |
+| Architecte logiciel | **16 200** (arrêt vers le jour 17) | **12 800** (arrêt vers le jour 21) | 6 900 |
+| Ingénieur DevOps | 5 800 | 3 600 | 2 000 |
 | Ingénieur CI | 4 100 | 2 100 | 1 200 |
-| Ingénieur cloud Azure | 5 700 | 3 500 | 1 900 |
-| Ingénieur configuration | 3 100 | 2 000 | 1 200 |
-| Ingénieur test | 2 700 | 1 600 | 880 |
-| Ingénieur exigences | 2 600 | 1 700 | 960 |
+| Ingénieur cloud Azure | 5 800 | 3 700 | 2 000 |
+| Ingénieur configuration | 3 000 | 2 000 | 1 200 |
+| Ingénieur test | 2 600 | 1 500 | 850 |
+| Ingénieur exigences | 2 600 | 1 700 | 930 |
 | Relecteur de documents | 4 200 | 3 200 | 1 800 |
-| Analyste de données | 3 100 | 1 700 | 970 |
-| Support logiciel | 1 500 | 620 | 380 |
-| Chef de projet technique | 610 | 230 | 140 |
+| Analyste de données | 3 000 | 1 700 | 970 |
+| Support logiciel | 1 500 | 610 | 380 |
+| Chef de projet technique | 600 | 220 | 140 |
 
 Métiers bloqués avant la fin du mois : **2 aujourd'hui, 1 avec la boîte à outils, 0 avec le modèle fort deux fois moins souvent.**
 
@@ -90,13 +90,13 @@ Seuls les métiers qui risquent de dépasser sont montrés.
 
 | Métier | Aujourd'hui | Boîte à outils | Et Opus 2 fois moins |
 |---|---|---|---|
-| Développeur C# / .NET | **26 500** (arrêt vers le jour 11) | **18 900** (arrêt vers le jour 15) | 9 800 |
-| Développeur Python | **17 000** (arrêt vers le jour 16) | 11 800 (15 mois sur 100 dépassent) | 6 200 |
-| Développeur web | 12 200 (45 mois sur 100 dépassent) | 8 300 | 4 400 |
-| Développeur embarqué | **16 100** (arrêt vers le jour 17) | 11 400 (12 mois sur 100 dépassent) | 6 100 |
-| Architecte logiciel | **34 400** (arrêt vers le jour 8) | **27 500** (arrêt vers le jour 10) | **14 200** (arrêt vers le jour 20) |
-| Ingénieur DevOps | 11 000 (20 mois sur 100 dépassent) | 6 600 | 3 500 |
-| Ingénieur cloud Azure | 11 100 (22 mois sur 100 dépassent) | 6 800 | 3 600 |
+| Développeur C# / .NET | **25 200** (arrêt vers le jour 11) | **18 100** (arrêt vers le jour 16) | 9 400 |
+| Développeur Python | **16 700** (arrêt vers le jour 16) | 11 600 (12 mois sur 100 dépassent) | 6 100 |
+| Développeur web | 12 200 (49 mois sur 100 dépassent) | 8 300 | 4 500 |
+| Développeur embarqué | **15 900** (arrêt vers le jour 17) | 11 200 (7 mois sur 100 dépassent) | 5 900 |
+| Architecte logiciel | **32 300** (arrêt vers le jour 9) | **25 600** (arrêt vers le jour 11) | **13 300** (arrêt vers le jour 21) |
+| Ingénieur DevOps | 11 200 (20 mois sur 100 dépassent) | 6 900 | 3 700 |
+| Ingénieur cloud Azure | 11 400 (27 mois sur 100 dépassent) | 7 200 | 3 800 |
 
 Métiers bloqués : **4 aujourd'hui, 2 avec la boîte à outils, 1 avec Opus deux fois moins souvent.**
 
@@ -111,39 +111,41 @@ Usage courant, quand la personne paie :
 
 | Métier | Pull requests par semaine | Sans relecture | Relecture par défaut, 1,5 passage | Boîte à outils, *Lite*, 1 passage |
 |---|---|---|---|---|
-| Développeur C# / .NET | 4 | 2 300 | 5 900 (46 %) | 1 800 (14 %) |
-| Développeur Python | 4 | 1 600 | 5 200 (41 %) | 1 400 (11 %) |
+| Développeur C# / .NET | 4 | 2 200 | 5 800 (46 %) | 1 800 (14 %) |
+| Développeur Python | 4 | 1 500 | 5 200 (41 %) | 1 400 (11 %) |
 | Développeur web | 4 | 1 200 | 4 900 (38 %) | 1 100 (9 %) |
 | Développeur embarqué | 2 | 1 400 | 3 200 (25 %) | 1 000 (8 %) |
-| Architecte logiciel | 1 | 4 000 | 4 900 (38 %) | 3 000 (23 %) |
-| Ingénieur DevOps | 4 | 1 100 | 4 800 (38 %) | 970 (8 %) |
-| Ingénieur CI | 5 | 850 | 5 400 (42 %) | 880 (7 %) |
-| Ingénieur cloud Azure | 3 | 1 000 | 3 900 (30 %) | 880 (7 %) |
-| Ingénieur configuration | 3 | 640 | 3 400 (27 %) | 650 (5 %) |
-| Ingénieur test | 3 | 580 | 3 300 (26 %) | 600 (5 %) |
+| Architecte logiciel | 1 | 3 900 | 4 700 (37 %) | 2 900 (22 %) |
+| Ingénieur DevOps | 4 | 1 100 | 4 800 (38 %) | 990 (8 %) |
+| Ingénieur CI | 5 | 840 | 5 400 (42 %) | 880 (7 %) |
+| Ingénieur cloud Azure | 3 | 1 100 | 3 900 (30 %) | 900 (7 %) |
+| Ingénieur configuration | 3 | 620 | 3 400 (27 %) | 650 (5 %) |
+| Ingénieur test | 3 | 580 | 3 300 (26 %) | 590 (5 %) |
 | Analyste de données | 1 | 640 | 1 500 (12 %) | 410 (3 %) |
 
 ## L'économie dépend du poste
 
 Usage courant, boîte à outils seule, comparée à trois façons dont Copilot est réglé aujourd'hui.
 
+**Pourquoi moins que dans [l'étude](../ETUDE.md) ?** L'étude mesure des demandes courtes. Ici, une demande est supposée une à quatre fois plus longue, pour se rapprocher d'une vraie journée. Le gain porte surtout sur le début de chaque demande : plus elle est longue, plus il se dilue.
+
 | Métier | Peu d'outils | 95 outils | 3 serveurs MCP |
 |---|---|---|---|
-| Développeur C# / .NET | -17 % | -41 % | -42 % |
+| Développeur C# / .NET | -16 % | -41 % | -42 % |
 | Développeur Python | -18 % | -44 % | -46 % |
-| Développeur web | -21 % | -45 % | -46 % |
-| Développeur embarqué | -16 % | -42 % | -44 % |
-| Architecte logiciel | -14 % | -32 % | -34 % |
-| Ingénieur DevOps | -28 % | -54 % | -54 % |
-| Ingénieur CI | -39 % | -61 % | -59 % |
-| Ingénieur cloud Azure | -26 % | -52 % | -53 % |
-| Ingénieur configuration | -23 % | -51 % | -52 % |
+| Développeur web | -20 % | -45 % | -46 % |
+| Développeur embarqué | -16 % | -43 % | -44 % |
+| Architecte logiciel | -14 % | -33 % | -35 % |
+| Ingénieur DevOps | -27 % | -53 % | -53 % |
+| Ingénieur CI | -40 % | -61 % | -59 % |
+| Ingénieur cloud Azure | -25 % | -51 % | -52 % |
+| Ingénieur configuration | -21 % | -50 % | -51 % |
 | Ingénieur test | -30 % | -57 % | -57 % |
-| Ingénieur exigences | -24 % | -49 % | -50 % |
-| Relecteur de documents | -15 % | -37 % | -39 % |
+| Ingénieur exigences | -24 % | -50 % | -50 % |
+| Relecteur de documents | -15 % | -38 % | -39 % |
 | Analyste de données | -28 % | -57 % | -58 % |
-| Support logiciel | -49 % | -69 % | -66 % |
-| Chef de projet technique | -55 % | -72 % | -68 % |
+| Support logiciel | -50 % | -69 % | -67 % |
+| Chef de projet technique | -54 % | -72 % | -68 % |
 
 ## Ce que fait chaque métier
 

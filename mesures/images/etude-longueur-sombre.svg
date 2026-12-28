@@ -1,41 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 388" width="800" height="388" role="img" aria-label="Économie selon la longueur de la demande" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 388" width="800" height="388" role="img" aria-label="Économie selon la longueur de la conversation" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
 <rect width="800" height="388" rx="10" fill="#0d1117"/>
-<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#efefef">Plus la demande est longue, plus le gain baisse</text>
-<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Économie de la v9, en %. Au-delà de l'essai mesuré (×1), c'est l'équation qui prolonge.</text>
-<line x1="80" x2="560" y1="330" y2="330" stroke="#2b2f36"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#efefef">Plus la conversation est longue, plus le gain baisse</text>
+<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Économie depuis le début, face à Copilot avec les trois serveurs branchés. Mesuré sur 60 conversations.</text>
+<line x1="80" x2="550" y1="330" y2="330" stroke="#2b2f36"/>
 <text x="70" y="334" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">0 %</text>
-<line x1="80" x2="560" y1="272" y2="272" stroke="#2b2f36"/>
-<text x="70" y="276.5" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">25 %</text>
-<line x1="80" x2="560" y1="215" y2="215" stroke="#2b2f36"/>
-<text x="70" y="219" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">50 %</text>
-<line x1="80" x2="560" y1="158" y2="158" stroke="#2b2f36"/>
-<text x="70" y="161.5" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">75 %</text>
-<line x1="80" x2="560" y1="100" y2="100" stroke="#2b2f36"/>
-<text x="70" y="104" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">100 %</text>
-<text x="80" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">×1</text>
-<text x="191.062" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">×2</text>
-<text x="256.028" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">×3</text>
-<text x="337.877" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">×5</text>
-<text x="413.185" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">×8</text>
-<text x="478.151" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">×12</text>
-<text x="560" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">×20</text>
-<text x="320" y="372" font-size="12.5" font-weight="400" text-anchor="middle" fill="#a3a3a3">longueur de la demande</text>
-<polyline points="80.0,161.9 191.1,172.0 256.0,179.8 337.9,191.6 413.2,204.4 478.2,216.9 560.0,234.7" fill="none" stroke="#a3a3a3" stroke-width="2.5"/>
-<circle cx="80.0" cy="161.9" r="4" fill="#a3a3a3"/>
-<circle cx="191.1" cy="172.0" r="4" fill="#a3a3a3"/>
-<circle cx="256.0" cy="179.8" r="4" fill="#a3a3a3"/>
-<circle cx="337.9" cy="191.6" r="4" fill="#a3a3a3"/>
-<circle cx="413.2" cy="204.4" r="4" fill="#a3a3a3"/>
-<circle cx="478.2" cy="216.9" r="4" fill="#a3a3a3"/>
-<circle cx="560.0" cy="234.7" r="4" fill="#a3a3a3"/>
-<text x="572" y="238.658" font-size="13" font-weight="400" text-anchor="start" fill="#efefef">face à Copilot chargé</text>
-<polyline points="80.0,252.3 191.1,264.1 256.0,272.0 337.9,282.2 413.2,291.4 478.2,298.9 560.0,307.6" fill="none" stroke="#e76624" stroke-width="2.5"/>
-<circle cx="80.0" cy="252.3" r="4" fill="#e76624"/>
-<circle cx="191.1" cy="264.1" r="4" fill="#e76624"/>
-<circle cx="256.0" cy="272.0" r="4" fill="#e76624"/>
-<circle cx="337.9" cy="282.2" r="4" fill="#e76624"/>
-<circle cx="413.2" cy="291.4" r="4" fill="#e76624"/>
-<circle cx="478.2" cy="298.9" r="4" fill="#e76624"/>
-<circle cx="560.0" cy="307.6" r="4" fill="#e76624"/>
-<text x="572" y="311.58" font-size="13" font-weight="400" text-anchor="start" fill="#efefef">face à Copilot léger</text>
+<line x1="80" x2="550" y1="253" y2="253" stroke="#2b2f36"/>
+<text x="70" y="257.333" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">20 %</text>
+<line x1="80" x2="550" y1="177" y2="177" stroke="#2b2f36"/>
+<text x="70" y="180.667" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">40 %</text>
+<line x1="80" x2="550" y1="100" y2="100" stroke="#2b2f36"/>
+<text x="70" y="104" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">60 %</text>
+<text x="80" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">1</text>
+<text x="132.222" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">2</text>
+<text x="184.444" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">3</text>
+<text x="236.667" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">4</text>
+<text x="288.889" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">5</text>
+<text x="341.111" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">6</text>
+<text x="393.333" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">7</text>
+<text x="445.556" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">8</text>
+<text x="497.778" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">9</text>
+<text x="550" y="350" font-size="12" font-weight="400" text-anchor="middle" fill="#a3a3a3">10</text>
+<text x="315" y="372" font-size="12.5" font-weight="400" text-anchor="middle" fill="#a3a3a3">demandes dans la même conversation</text>
+<polyline points="80.0,130.8 132.2,163.5 184.4,181.1 236.7,192.7 288.9,202.3 341.1,208.4 393.3,213.8 445.6,219.1 497.8,222.9 550.0,227.4" fill="none" stroke="#338ced" stroke-width="2.5"/>
+<circle cx="80.0" cy="130.8" r="4.5" fill="#338ced"/>
+<circle cx="132.2" cy="163.5" r="4.5" fill="#338ced"/>
+<circle cx="184.4" cy="181.1" r="4.5" fill="#338ced"/>
+<circle cx="236.7" cy="192.7" r="4.5" fill="#338ced"/>
+<circle cx="288.9" cy="202.3" r="4.5" fill="#338ced"/>
+<circle cx="341.1" cy="208.4" r="4.5" fill="#338ced"/>
+<circle cx="393.3" cy="213.8" r="4.5" fill="#338ced"/>
+<circle cx="445.6" cy="219.1" r="4.5" fill="#338ced"/>
+<circle cx="497.8" cy="222.9" r="4.5" fill="#338ced"/>
+<circle cx="550.0" cy="227.4" r="4.5" fill="#338ced"/>
+<text x="90" y="124.76" font-size="15" font-weight="600" text-anchor="start" fill="#efefef">−52 %</text>
+<text x="562" y="231.35" font-size="15" font-weight="600" text-anchor="start" fill="#efefef">−27 %</text>
 </svg>

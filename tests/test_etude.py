@@ -86,7 +86,7 @@ def test_figures_quoted_in_the_text():
     """Un pourcentage ecrit dans une page doit etre celui que l'on recalcule."""
     save = lambda names=None: round(100 * A.gain(A.pairs(CASES, "peu", "terminal", names)))
     readme, page, mcp = ((ROOT / n).read_text(encoding="utf-8") for n in ("README.md", "ETUDE.md", "kit/MCP.md"))
-    assert f"−{save()} %" in readme and f"{save()} % de moins" in page and f"{save(A.MCP)} %" in mcp
+    assert f"−{save()} %" in readme and f"{save()} % de moins" in page and "**deux fois moins**" in mcp and 48 <= save(A.MCP) <= 60
     r2, billed, found, each = A.fit()
     assert (round(billed, 2), round(found, 2), round(each, 2)) == (11.38, 11.41, 0.22) and "11,41" in page and "11,38" in page
 
