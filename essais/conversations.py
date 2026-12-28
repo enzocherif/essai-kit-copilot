@@ -52,6 +52,11 @@ class Talk(Bench):
             page.write_text(re.sub(r"<!-- eco -->.*?<!-- fin eco -->\n", lambda m: (HERE / f"variantes/{rules}.md").read_text(encoding="utf-8"), page.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
             self.git("commit", "-qam", rules)
             self.start = self.git("rev-parse", "HEAD").stdout.strip()
+        if os.environ.get("CI"):  # sur une machine jetable : dossier approuve, comme dans VS Code. Sinon les reglages du depot sont ignores
+            home = SESSIONS.parent
+            home.mkdir(parents=True, exist_ok=True)
+            known = json.loads((home / "config.json").read_text(encoding="utf-8")) if (home / "config.json").exists() else {}
+            (home / "config.json").write_text(json.dumps({**known, "trustedFolders": [*known.get("trustedFolders", []), str(self.folder)]}), encoding="utf-8")
         if self.kit:  # les trois serveurs, appeles depuis le terminal
             moteur.registry(self.folder, 0)
 
