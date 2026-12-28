@@ -89,7 +89,7 @@ def test_install(P):
     p,h=P;(p/".github").mkdir();(p/".github/copilot-instructions.md").write_text("mine")
     assert "Simulation" in inst(p,h,"--dry-run").stdout and not (p/".github/eco").exists()
     o=inst(p,h);assert o.returncode==0,o.stderr
-    assert (p/".github/copilot-instructions.md").read_text()=="mine" and (p/".github/copilot-instructions.md.eco-new").exists()
+    t=(p/".github/copilot-instructions.md").read_text();assert t.startswith("mine\n\n<!-- eco -->\n# Working rules") and t.count("# Project map")==1 and "version 10.0" in o.stdout
     assert "pytest" in json.loads((p/".github/eco/config.json").read_text())["test_command"] and (h/".agents/model-routers/eco.model-router.yaml").exists()
     s={f:f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f)};assert inst(p,h).returncode==0;assert all(f.read_bytes()==b for f,b in s.items())
 def test_upgrade(P):
@@ -141,6 +141,28 @@ def test_only_two_hooks(): h=json.loads((K/"hooks/eco.json").read_text())["hooks
 def test_input(raw):
     for c in("stop","start"): run(S,c,None,raw=raw)
 def test_small_text(): assert sum(len((K/f).read_text()) for f in("copilot-instructions.md",))<1300
+RULES=".github/copilot-instructions.md"
+def test_uninstall_leaves_nothing_of_ours(P):
+    p,h=P;(p/".github").mkdir();(p/RULES).write_bytes(b"# A moi\r\n\r\nUne regle.\r\n");before={str(f.relative_to(p)):f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f)}
+    inst(p,h);assert inst(p,h,"--desinstaller","--dry-run").returncode==0 and (p/".github/eco/eco.py").exists()
+    o=inst(p,h,"--desinstaller");assert o.returncode==0,o.stderr
+    after={str(f.relative_to(p)):f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f) and "__pycache__" not in str(f) and ".pytest_cache" not in str(f)};assert after==before and not list(h.rglob("*.yaml"));assert inst(p,h,"--desinstaller").returncode!=0
+def test_uninstall_keeps_what_you_changed(P): p,h=P;inst(p,h);a=p/".github/agents/expert.agent.md";a.write_text("a moi");o=inst(p,h,"--desinstaller").stdout;assert a.read_text()=="a moi" and "GARDE" in o and not (p/".github/hooks").exists()
+def test_update_keeps_map_and_servers(P):
+    p,h=P;inst(p,h);f=p/RULES;t=f.read_text().replace("Not written yet. Run `/carte-projet` once to create it.","MA CARTE")+"\n<!-- serveurs -->\nX\n<!-- fin serveurs -->\n";f.write_text(t.replace("Load a skill only","Old rule. Load a skill only"));o=inst(p,h);assert o.returncode==0 and f.read_text()==t and "complete" in o.stdout and not list(p.rglob("*.eco-new"))
+def test_update_from_version_9(P):
+    p,h=P;inst(p,h);f=p/RULES;new=f.read_text();old=new.replace("<!-- eco -->\n","").replace("<!-- fin eco -->\n","").replace("Not written yet.","MA CARTE.");f.write_text(old);inst(p,h);t=f.read_text();assert t.count("# Working rules")==1 and "MA CARTE." in t and t==new.replace("Not written yet.","MA CARTE.")
+def test_what_you_deleted_stays_deleted(P):
+    p,h=P;inst(p,h);a=p/".github/agents/web.agent.md";k=p/".github/hooks/eco.json";a.unlink();k.unlink();o=inst(p,h).stdout;assert not a.exists() and not k.exists() and "aviez supprimes" in o;inst(p,h);assert not a.exists();inst(p,h,"--remettre");assert a.exists() and k.exists()
+@pytest.mark.parametrize("c",['{"tests":[{"command":"y"}]}','{"tests":"dotnet test"}','{"tests_to_fix":[1]}'])
+def test_config_typed_wrong(P,c): p,h=P;(p/".github/eco").mkdir(parents=True);(p/".github/eco/config.json").write_text(c);o=inst(p,h);assert o.returncode!=0 and "doit ressembler" in o.stderr and "Traceback" not in o.stderr and not (p/".github/hooks").exists()
+def test_repaired_tests_are_taken(P):
+    p,h=P;(p/".github/eco").mkdir(parents=True);f=p/".github/eco/config.json";f.write_text(json.dumps({"tests":[{"paths":["b"],"command":"git --version"}],"tests_to_fix":[{"paths":["a"],"command":"git --version"},{"paths":["c"],"command":"exit 1"}]}));inst(p,h);d=json.loads(f.read_text());assert [g["paths"] for g in d["tests"]]==[["b"],["a"]] and [g["paths"] for g in d["tests_to_fix"]]==[["c"]]
+def test_version_and_bad_option(P): p,h=P;assert "10.0" in subprocess.run([sys.executable,str(I),"--version"],capture_output=True,text=True).stdout;assert inst(p,h,"--desinstalle").returncode!=0 and not (p/".github").exists()
+def test_check_says_what_to_do(P):
+    p,h=P;assert "aucune" in inst(p,h,"--check").stdout;inst(p,h);o=inst(p,h,"--check").stdout;assert "/carte-projet" in o and "Tout est bon." in o and "reussi en" in o
+    (p/"tests/test_a.py").write_text("def test_a():\n    assert 0\n");o=inst(p,h,"--check");assert o.returncode==1 and "echoue en" in o.stdout and "Il reste" in o.stdout
+def test_two_uncovered_files_are_both_reported(tmp_path): x=mono(tmp_path);x.w("other/z.cs","//1\n");a=x.stop();x.w("other/y.cs","//1\n");b=x.stop();assert "z.cs" in a and "y.cs" in b and "z.cs" not in b and x.stop()==""
 def test_old_version_cleaned(P):
     p,h=P;inst(p,h);m=p/".github/eco/manifest.json";d=json.loads(m.read_text());import hashlib
     for n,keep in(("agents/old.agent.md",0),("instructions/azure.instructions.md",1)):

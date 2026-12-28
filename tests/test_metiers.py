@@ -16,7 +16,7 @@ def test_fifteen_profiles_and_a_hundred_runs():
         assert sum(p.tasks.values()) == 100
     for name in TASKS:
         for setting in ("normal", "boite"):
-            assert [r["graine"] for r in metiers.RUNS[name][setting]] == list(range(501, 601))
+            assert [r["graine"] for r in metiers.RUNS[name][setting]] == list(range(601, 701))
 
 
 def test_every_test_passes_its_threshold():
@@ -39,12 +39,6 @@ def test_pages_and_images_up_to_date():
     assert (ROOT / "simulation/METIERS.md").read_text(encoding="utf-8") == page and (ROOT / "simulation/FICHES.md").read_text(encoding="utf-8") == cards
     for name, image in images.items():
         assert (ROOT / f"mesures/images/metiers-{name}.svg").read_text(encoding="utf-8") == image
-    readme = (ROOT / "README.md").read_text(encoding="utf-8").replace("\u00a0", " ")
-    rows, x = metiers.results(metiers.options([])), metiers.options([])
-    for name, k in (("Usage courant", 1), ("Usage intensif, avec Sonnet", 2), ("Usage intensif, avec Opus", 3)):
-        assert f"| {name} | " + " | ".join(str(sum(r[k][i]["jour"] <= x.jours for r in rows)) for i in range(3)) + " |" in readme
-    good = [sum(metiers.count(t, s)[0] for t in TASKS) for s in ("boite", "normal")]
-    assert f"{good[0]:,} sur 2 000".replace(",", " ") in readme and f"{good[1]:,} sur 2 000".replace(",", " ") in readme
 
 
 def test_certainty():

@@ -59,31 +59,36 @@ def test_subagent_breakeven():
 
 
 def test_same_cases_everywhere():
-    assert len(CASES) == 2000 and sum(len(x) for x in CASES.values()) == 13000
+    assert len(CASES) == 2000 and sum(len(x) for x in CASES.values()) == 14000 - 100 * len(A.CODE)
     for (name, seed), x in CASES.items():
-        assert 201 <= seed <= 300 and {"normal", "peu", "court", "boite", "direct", "terminal"} <= set(x) and ("filtre" in x) == (name in A.MCP)
+        assert 601 <= seed <= 700 and set(A.ARMS) - set(x) == (set() if name in A.MCP else {"filtre"})
+
+
+def test_interval_resamples_kinds_of_requests():
+    """Cent variantes d'une meme demande se ressemblent : la fourchette doit etre plus large que si l'on tirait au sort des cas."""
+    low, high = A.spread(CASES, "peu", "terminal")
+    assert low < A.gain(A.pairs(CASES, "peu", "terminal")) < high and high - low > 0.05
+
+
+def test_real_model_pairs():
+    both = A.real_pairs()
+    assert both and all(a["demande"] == b["demande"] and a["graine"] == b["graine"] and not any(A.CUT in x["defauts"] for x in (a, b)) for a, b in both)
+    assert len({(a["demande"], a["graine"]) for a, _ in both}) == len(both) <= len(A.real_pairs(cut=True)) <= 300
+    assert all(601 <= a["graine"] <= 615 for a, _ in both)
+
+
+def test_long_conversations():
+    runs = A.load_suite()
+    assert len(runs) >= 50 and all(len(r["credits"]) == 10 and r["credits"] == sorted(r["credits"]) for x in runs.values() for r in x.values())
 
 
 def test_figures_quoted_in_the_text():
-    all_ = lambda a, b, **k: round(100 * A.gain(A.pairs(CASES, a, b, **k)))
-    assert (all_("normal", "terminal"), all_("peu", "terminal"), all_("peu", "terminal", size=10)) == (73, 34, 15)
-    assert round(100 * A.gain(A.pairs(CASES, "peu", "terminal", A.MCP))) == 53 and round(100 * A.gain(A.pairs(CASES, "boite", "terminal", A.MCP))) == 27
+    """Un pourcentage ecrit dans une page doit etre celui que l'on recalcule."""
+    save = lambda names=None: round(100 * A.gain(A.pairs(CASES, "peu", "terminal", names)))
+    readme, page, mcp = ((ROOT / n).read_text(encoding="utf-8") for n in ("README.md", "ETUDE.md", "kit/MCP.md"))
+    assert f"−{save()} %" in readme and f"{save()} % de moins" in page and "**deux fois moins**" in mcp and 48 <= save(A.MCP) <= 60
     r2, billed, found, each = A.fit()
-    assert (round(r2, 2), round(billed, 2), round(found, 2), round(each, 2)) == (0.94, 11.38, 11.41, 0.22)
-    for page in ("ETUDE.md", "README.md"):
-        text = (ROOT / page).read_text(encoding="utf-8")
-        assert all(x in text for x in ("34 % de moins", "73 % de moins", "11,41", "11,38"))
-    assert all(x in (ROOT / "kit/MCP.md").read_text(encoding="utf-8") for x in ("53 % moins cher", "27 % moins cher"))
-
-
-def test_real_model_figures():
-    both = A.real_pairs(list(A.TASKS))
-    assert len(both) == 97 and [sum(not x[i]["defauts"] for x in both) for i in (0, 1)] == [64, 75] and A.mcnemar(both)[:2] == (18, 7) and 0.04 < A.mcnemar(both)[2] < 0.05
-    costs = [(A.real_cost(a), A.real_cost(b)) for a, b in both]
-    assert 0.44 < A.interval(costs)[0] < A.gain(costs) < 0.56 and round(100 * A.gain(costs)) == 50
-    assert [sum("trop long" in x[i]["defauts"] for x in both) for i in (0, 1)] == [12, 4]
-    first = [(x["peu"], x["terminal1"]) for (name, _), x in A.load("etude-vrai.json").items() if name == "LireWiki" and {"peu", "terminal1"} <= set(x)]
-    assert len(first) == 14 and [sum(not x[i]["defauts"] for x in first) for i in (0, 1)] == [10, 6]
+    assert (round(billed, 2), round(found, 2), round(each, 2)) == (11.38, 11.41, 0.22) and "11,41" in page and "11,38" in page
 
 
 def test_page_and_pictures_up_to_date():

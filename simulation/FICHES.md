@@ -6,35 +6,35 @@ Page écrite par `metiers.py --ecrire`. Ne pas la modifier à la main.
 
 Ce sont cent essais **différents** : la graine change les fichiers, les données, l'ordre des gestes et les erreurs du modèle. Les deux réglages reçoivent les mêmes cent variantes.
 
-**Pas de triche** : les variantes 1 à 100 ont servi à mettre au point. Les chiffres ci-dessous viennent des variantes 501 à 600, jamais vues avant.
+**Pas de triche** : les variantes 1 à 500 ont servi à la mise au point et aux versions précédentes. Les chiffres ci-dessous viennent des variantes 601 à 700, jamais vues avant.
 
-| N° | Test | Copilot normal | Boîte à outils | Taux prouvé | Crédits, normal | Crédits, boîte | Écart |
+| N° | Test | Copilot bien réglé | Boîte à outils | Taux prouvé | Crédits, sans | Crédits, avec | Écart |
 |---|---|---|---|---|---|---|---|
-| T01 | Règle métier en C# | 92 / 100 | **100 / 100** | 96 % | 0,46 à 0,80 | 0,34 | -25 % à -57 % |
-| T02 | Corriger un outil Python | 94 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,33 | -26 % à -58 % |
-| T03 | Modifier une page web | 94 / 100 | **100 / 100** | 96 % | 0,47 à 0,81 | 0,35 | -26 % à -57 % |
-| T04 | Corriger du C embarqué | 90 / 100 | **100 / 100** | 96 % | 0,45 à 0,78 | 0,33 | -25 % à -57 % |
-| T05 | Changer un déploiement | 95 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,33 | -27 % à -58 % |
-| T06 | Changer l'infrastructure Azure | 88 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,34 | -26 % à -57 % |
-| T07 | Changer un paramètre sur plusieurs sites | 95 / 100 | **100 / 100** | 96 % | 0,50 à 0,85 | 0,37 | -25 % à -57 % |
-| T08 | Écrire des tests depuis une spécification | 90 / 100 | **100 / 100** | 96 % | 0,40 à 0,69 | 0,31 | -24 % à -56 % |
-| T09 | Mettre à jour un document | 91 / 100 | **100 / 100** | 96 % | 0,38 à 0,69 | 0,27 | -29 % à -61 % |
-| T10 | Comparer deux configurations | 100 / 100 | **100 / 100** | 96 % | 0,28 à 0,55 | 0,19 | -34 % à -66 % |
-| T11 | Compter dans un gros journal | 100 / 100 | **100 / 100** | 96 % | 0,28 à 0,55 | 0,19 | -34 % à -66 % |
+| T01 | Règle métier en C# | 86 / 100 | **100 / 100** | 96 % | 0,45 à 0,78 | 0,34 | -24 % à -56 % |
+| T02 | Corriger un outil Python | 93 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,33 | -26 % à -58 % |
+| T03 | Modifier une page web | 95 / 100 | **100 / 100** | 96 % | 0,47 à 0,81 | 0,35 | -26 % à -57 % |
+| T04 | Corriger du C embarqué | 91 / 100 | **100 / 100** | 96 % | 0,45 à 0,78 | 0,34 | -25 % à -57 % |
+| T05 | Changer un déploiement | 88 / 100 | **100 / 100** | 96 % | 0,45 à 0,79 | 0,34 | -25 % à -57 % |
+| T06 | Changer l'infrastructure Azure | 87 / 100 | **100 / 100** | 96 % | 0,46 à 0,80 | 0,34 | -25 % à -57 % |
+| T07 | Changer un paramètre sur plusieurs sites | 80 / 100 | **100 / 100** | 96 % | 0,48 à 0,82 | 0,37 | -23 % à -55 % |
+| T08 | Écrire des tests depuis une spécification | 87 / 100 | **100 / 100** | 96 % | 0,39 à 0,68 | 0,30 | -24 % à -56 % |
+| T09 | Mettre à jour un document | 92 / 100 | **100 / 100** | 96 % | 0,38 à 0,69 | 0,27 | -28 % à -61 % |
+| T10 | Comparer deux configurations | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,19 | -34 % à -66 % |
+| T11 | Compter dans un gros journal | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,19 | -34 % à -66 % |
 | T12 | Traçabilité des exigences | 100 / 100 | **100 / 100** | 96 % | 0,29 à 0,56 | 0,19 | -34 % à -66 % |
-| T13 | Relire un document | 100 / 100 | **100 / 100** | 96 % | 0,59 à 0,89 | 0,48 | -19 % à -46 % |
-| T14 | Relire un changement | 100 / 100 | **100 / 100** | 96 % | 0,32 à 0,59 | 0,22 | -31 % à -62 % |
-| T15 | Question d'architecture | 100 / 100 | **100 / 100** | 96 % | 0,67 à 1,04 | 0,53 | -20 % à -49 % |
-| T16 | Trouver un ticket par un mot | 99 / 100 | **100 / 100** | 96 % | 0,46 à 0,74 | 0,20 | -57 % à -73 % |
-| T17 | Compter des tickets | 98 / 100 | **100 / 100** | 96 % | 0,40 à 0,65 | 0,16 | -61 % à -76 % |
+| T13 | Relire un document | 100 / 100 | **100 / 100** | 96 % | 0,58 à 0,88 | 0,47 | -19 % à -47 % |
+| T14 | Relire un changement | 100 / 100 | **100 / 100** | 96 % | 0,32 à 0,59 | 0,22 | -31 % à -63 % |
+| T15 | Question d'architecture | 100 / 100 | **100 / 100** | 96 % | 0,65 à 1,01 | 0,51 | -20 % à -49 % |
+| T16 | Trouver un ticket par un mot | 99 / 100 | **100 / 100** | 96 % | 0,46 à 0,73 | 0,20 | -57 % à -73 % |
+| T17 | Compter des tickets | 95 / 100 | **100 / 100** | 96 % | 0,40 à 0,65 | 0,16 | -61 % à -76 % |
 | T18 | Lire une valeur dans un wiki | 100 / 100 | **100 / 100** | 96 % | 0,42 à 0,70 | 0,19 | -56 % à -73 % |
-| T19 | Trouver pourquoi la CI a échoué | 100 / 100 | **100 / 100** | 96 % | 0,37 à 0,65 | 0,16 | -56 % à -75 % |
-| T20 | Réparer la CI | 94 / 100 | **100 / 100** | 96 % | 0,52 à 0,85 | 0,29 | -44 % à -66 % |
-| | **Total** | **1920 / 2000** | **2000 / 2000** | **99,8 %** | | | |
+| T19 | Trouver pourquoi la CI a échoué | 100 / 100 | **100 / 100** | 96 % | 0,37 à 0,66 | 0,16 | -56 % à -75 % |
+| T20 | Réparer la CI | 93 / 100 | **100 / 100** | 96 % | 0,51 à 0,84 | 0,29 | -43 % à -66 % |
+| | **Total** | **1886 / 2000** | **2000 / 2000** | **99,8 %** | | | |
 
 - **Taux prouvé** : limite basse à 95 % (méthode de Wilson), pour la boîte à outils.
-- **Crédits** : moyenne des cent essais, modèle rapide. Normal : de « peu d'outils chargés » à « 95 outils ».
-- **Seuil** : un test passe à partir de 95 réussites sur 100, et s'il coûte moins que Copilot normal.
+- **Crédits** : moyenne des cent essais, modèle rapide. Sans : de « bien réglé » à « 95 outils », le réglage de nos premiers essais dans VS Code.
+- **Seuil** : un test passe à partir de 95 réussites sur 100, et s'il coûte moins que Copilot bien réglé.
 
 ## Les erreurs du modèle
 
@@ -42,8 +42,8 @@ Le faux modèle se trompe dans 30 % des modifications, et oublie de lancer les t
 
 | Erreurs que le modèle n'a pas vues | Corrigées avant la fin |
 |---|---|
-| Copilot normal | 0 sur 77 |
-| Boîte à outils, contrôle final | **76 sur 76** |
+| Copilot bien réglé | 0 sur 108 |
+| Boîte à outils, contrôle final | **106 sur 106** |
 
 Les deux totaux diffèrent un peu : pour « Réparer la CI », les réponses du serveur ne sont pas les mêmes, donc les erreurs tirées au sort non plus.
 

@@ -10,12 +10,14 @@ Les bras :
   filtre        court, avec le filtre MCP devant le serveur (2 ou 3 outils, reponses allegees)
   sous          court, avec un sous-agent, sans filtre
   boite         la boite a outils v8.6 : liste courte, sous-agent, filtre, consignes, controle final
-  sanscontrole  boite, sans le controle final
-  sansconsigne  boite, sans les consignes generales
   direct        candidat : boite, sans sous-agent. Les outils filtres des 3 serveurs sont dans la liste de l'agent
-  terminal      la boite a outils v9 : sans sous-agent. Les 3 serveurs MCP sont appeles depuis le terminal, rien au catalogue
+  terminal      la boite a outils actuelle, telle qu'elle est livree : les 3 serveurs MCP sont appeles depuis le terminal
+  sanscontrole  terminal, sans le controle final
+  sansconsigne  terminal, sans les regles generales (les lignes sur les serveurs restent)
+
+  --suite 10    enchaine 10 demandes dans une seule conversation, et note le cout apres chacune
 """
-import argparse, json, os, re, shutil, sys, tempfile, time, urllib.request
+import argparse, json, os, random, re, shutil, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -24,26 +26,37 @@ import demandes, essais_metiers, faux_modele, moteur
 from essais_metiers import Bench, compact, heard, judge, player, terminal
 
 ARMS = ["normal", "peu", "court", "filtre", "sous", "boite", "sanscontrole", "sansconsigne", "direct", "terminal"]
+NOW = {"terminal", "sanscontrole", "sansconsigne"}
+CHAIN = ["ChercherTicket", "OutilPython", "Journal", "ParametreSites", "CompterTickets", "PageWeb", "MajDocument", "CodeEmbarque", "EcartsConfig", "AjoutTests"]
 ONLY_MCP = {"filtre", "sous"}  # sans serveur MCP, ces bras sont les memes que « court » ou « boite »
 
 
 class Arm(Bench):
     def __init__(self, base, arm, endpoint=""):
-        self.arm, self.endpoint = arm, endpoint
+        self.arm, self.endpoint, self.chained = arm, endpoint, False
         kit = arm not in ("normal", "peu")
-        super().__init__(base / arm, kit, old=arm != "terminal")
-        self.kit = arm in ("boite", "sanscontrole", "sansconsigne", "sous")  # le modele delegue au sous-agent
-        if kit and arm != "terminal":  # « terminal » est la boite a outils v9, telle qu'elle est livree
-            self.adapt()
+        super().__init__(base / arm, kit, old=arm not in NOW)
+        self.kit = arm in ("boite", "sous")  # le modele delegue au sous-agent
+        if kit and arm != "terminal":  # « terminal » est la boite a outils telle qu'elle est livree
+            self.adapt() if arm not in NOW else self.without()
             self.git("add", "-A")
             self.git("commit", "-qm", "bras " + arm)
             self.start = self.git("rev-parse", "HEAD").stdout.strip()
 
+    def without(self):
+        """La boite a outils actuelle, moins une piece."""
+        hub = self.folder / ".github"
+        if self.arm == "sanscontrole":
+            shutil.rmtree(hub / "hooks")
+        else:
+            file = hub / "copilot-instructions.md"
+            file.write_text(re.sub(r"<!-- eco -->.*?<!-- fin eco -->\n", "", file.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
+
     def adapt(self):
         hub = self.folder / ".github"
-        if self.arm in ("court", "filtre", "sous", "sanscontrole"):
+        if self.arm in ("court", "filtre", "sous"):
             shutil.rmtree(hub / "hooks", ignore_errors=True)
-        if self.arm in ("court", "filtre", "sous", "sansconsigne"):
+        if self.arm in ("court", "filtre", "sous"):
             (hub / "copilot-instructions.md").unlink(missing_ok=True)
         self.agents = {}
         body = (hub / "agents/eco.agent.md").read_text(encoding="utf-8").split("---", 2)[2]
@@ -72,45 +85,63 @@ class Arm(Bench):
         self.warm = getattr(self, "warm", set())
         new = key not in self.warm
         self.warm.add(key)
-        return 2700 if new else 900
+        return 3600 if new else 1800
 
     def agent(self, task):
         if self.arm in ("normal", "peu"):
             return []
-        if self.arm in ("boite", "sanscontrole", "sansconsigne", "terminal"):
-            return ["--agent", task.agent]
+        if self.arm in ("boite", *NOW):
+            return ["--agent", "eco" if self.chained else task.agent]
         if self.arm == "direct":
             return ["--agent", "eco"]
+        if self.chained and self.arm == "court":
+            return ["--agent", "etude-tickets"]
         return ["--agent", f"etude-{task.server}" if task.server and self.arm != "sous" else "etude"]
 
-    def one(self, name, seed, verbose=False):
+    def chain(self, seed, length):
+        """Des demandes differentes, a la suite dans la meme conversation. Le cout est celui de la conversation entiere."""
+        names = random.Random(seed).sample(CHAIN, length)
+        calls, marks, wrong = [], [], []
+        for i, name in enumerate(names):
+            row = self.one(name, seed, follow=i > 0)
+            calls += self.last_calls
+            marks.append(len(calls))
+            wrong += [f"{name} : {d}" for d in row["defauts"]]
+        done, _, rows = compact(calls)
+        spent = [round(sum(r["credits"] for r in rows[:m]), 4) for m in marks]
+        return {"graine": seed, "bras": self.arm, "suite": names, "appels": done, "fins": marks, "credits": spent, "defauts": wrong}
+
+    def one(self, name, seed, verbose=False, follow=False):
         self.git("reset", "-q", "--hard", self.start)
         self.git("clean", "-fdq")
         task = demandes.TASKS[name](seed, self.folder, self.kit)
-        if self.arm == "terminal":
+        if self.arm in NOW:
             moteur.registry(self.folder, task.seed)
         self.put(task.files)
         if hasattr(task, "later"):
             self.put(task.later)
-        names = {"normal": [*moteur.MCP, "vscode"], "peu": [task.server] if task.server else [], "terminal": []}.get(self.arm, list(moteur.MCP))
+        names = {"normal": [*moteur.MCP, "vscode"], "peu": [task.server] if task.server else [], **{a: [] for a in NOW}}.get(self.arm, list(moteur.MCP))
+        if self.chained and self.arm in ("peu", "court"):
+            names = ["tickets"]  # une conversation garde ses serveurs du debut a la fin
         servers = moteur.servers(self.folder, names, self.arm not in ("normal", "peu", "court", "sous"))
         for s in servers["mcpServers"].values():
             s["args"].append(str(task.seed))
         config = self.home / "mcp.json"
         config.write_text(json.dumps(servers), encoding="utf-8")
         play = player(task)
-        if self.arm == "terminal":
+        if self.arm in NOW:
             play = terminal(play)
         server = faux_modele.Server(play) if not self.endpoint else Relay(self.endpoint)
         env = {**os.environ, "COPILOT_PROVIDER_BASE_URL": server.url, "COPILOT_MODEL": "gpt-5", "COPILOT_OFFLINE": "true", "COPILOT_HOME": str(self.home), "PYTHONUTF8": "1"}
         mark = "" if self.endpoint else "[D:demande] "
-        args = [shutil.which("copilot"), "-p", mark + task.question, "--allow-all-tools", "--allow-all-paths", "--disable-builtin-mcps", "--additional-mcp-config", "@" + str(config), *self.agent(task)]
+        args = [shutil.which("copilot"), "-p", mark + task.question, "--allow-all-tools", "--allow-all-paths", "--disable-builtin-mcps", "--additional-mcp-config", "@" + str(config), *self.agent(task), *(["--continue"] if follow else [])]
         begin, late = time.time(), False
         try:
             done = moteur.subprocess.run(args, cwd=self.folder, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=self.patience(task) if self.endpoint else 300)
             code, out, err = done.returncode, done.stdout, done.stderr
         except moteur.subprocess.TimeoutExpired:
             code, out, err, late = 1, "", "trop long", True
+        self.last_calls = server.calls
         server.shutdown()
         server.server_close()
         row = {"graine": seed, "bras": self.arm, **({"modele": os.environ.get("MODELE", "")} if self.endpoint else {})}
@@ -179,6 +210,7 @@ def main():
     parser.add_argument("--vrai", default="", metavar="URL", help="adresse d'un vrai modele, compatible OpenAI")
     parser.add_argument("--minutes", type=float, default=300, help="s'arreter apres ce temps")
     parser.add_argument("--sortie", default="")
+    parser.add_argument("--suite", type=int, default=0)
     parser.add_argument("-v", action="store_true")
     p = parser.parse_args()
     base, begin, results = Path(tempfile.mkdtemp()), time.time(), []
@@ -186,6 +218,15 @@ def main():
     for a in p.bras:
         (base / a).mkdir()
         arms[a] = Arm(base, a, p.vrai)
+    if p.suite:
+        for seed in range(p.debut, p.debut + p.fois):
+            for a, arm in arms.items():
+                arm.chained = True
+                results.append(arm.chain(seed, p.suite))
+                print(seed, a, results[-1]["credits"], results[-1]["defauts"][:3], flush=True)
+        if p.sortie:
+            Path(p.sortie).write_text(json.dumps(results, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+        return
     try:
         for seed in range(p.debut, p.debut + p.fois):
             for name in p.demandes:

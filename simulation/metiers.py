@@ -4,7 +4,7 @@
   python simulation/metiers.py --ecrire               ecrit METIERS.md, FICHES.md et les images
   python simulation/metiers.py --credits 1900         un autre budget par personne
 
-Mesure : les credits et la reussite de chaque demande (essais-metiers.json, 100 variantes, vrai moteur Copilot, faux modele).
+Mesure : les credits et la reussite de chaque demande (essais-metiers.json, variantes 601 a 700, vrai moteur Copilot, faux modele).
 Suppose : ce que fait chaque metier dans sa journee. A changer ici, dans PROFILES.
 """
 import argparse, copy, functools, json, math, random, sys
@@ -104,6 +104,14 @@ def simulate(p, x, setting=None, strong=1, review=None, top="fort"):
         ends.append(i + 1 if left < 0 else None)
     totals.sort()
     return {"mois": sum(totals) / len(totals), "bas": totals[len(totals) // 10], "haut": totals[len(totals) * 9 // 10], "vide": sum(e is not None for e in ends) / len(ends), "jour": sorted(e or x.jours + 1 for e in ends)[len(ends) // 2]}
+
+
+def levers():
+    """La consommation d'un developpeur C#, en dollars par mois, avec un seul changement a la fois."""
+    p, x = PROFILES[0], options([])
+    dollars = lambda *how: simulate(p, x, *how)["mois"] / 100
+    today, light = ("equilibre", 1.5), ("lite", 1)
+    return p.name, [("Aujourd'hui, relectures comprises", dollars(None, 1, today)), ("Boîte à outils seule", dollars("boite", 1, today)), ("Modèle fort deux fois moins", dollars(None, 0.5, today)), ("Relectures en « Lite », une par demande", dollars(None, 1, light)), ("Les trois ensemble", dollars("boite", 0.5, light))]
 
 
 def sure(good, number_):
@@ -269,6 +277,8 @@ Usage courant, quand la personne paie :
 
 Usage courant, boîte à outils seule, comparée à trois façons dont Copilot est réglé aujourd'hui.
 
+**Pourquoi moins que dans [l'étude](../ETUDE.md) ?** L'étude mesure des demandes courtes. Ici, une demande est supposée une à quatre fois plus longue, pour se rapprocher d'une vraie journée. Le gain porte surtout sur le début de chaque demande : plus elle est longue, plus il se dilue.
+
 | Métier | {' | '.join(n[0].upper() + n[1:] for n in NORMAL.values())} |
 |---|---|---|---|
 {ranges}
@@ -308,16 +318,16 @@ Page écrite par `metiers.py --ecrire`. Ne pas la modifier à la main.
 
 Ce sont cent essais **différents** : la graine change les fichiers, les données, l'ordre des gestes et les erreurs du modèle. Les deux réglages reçoivent les mêmes cent variantes.
 
-**Pas de triche** : les variantes 1 à 100 ont servi à mettre au point. Les chiffres ci-dessous viennent des variantes 501 à 600, jamais vues avant.
+**Pas de triche** : les variantes 1 à 500 ont servi à la mise au point et aux versions précédentes. Les chiffres ci-dessous viennent des variantes 601 à 700, jamais vues avant.
 
-| N° | Test | Copilot normal | Boîte à outils | Taux prouvé | Crédits, normal | Crédits, boîte | Écart |
+| N° | Test | Copilot bien réglé | Boîte à outils | Taux prouvé | Crédits, sans | Crédits, avec | Écart |
 |---|---|---|---|---|---|---|---|
 {lines}
 | | **Total** | **{good['normal'][0]} / {good['normal'][1]}** | **{good['boite'][0]} / {good['boite'][1]}** | **{number(100 * sure(*good['boite']), 1)} %** | | | |
 
 - **Taux prouvé** : limite basse à 95 % (méthode de Wilson), pour la boîte à outils.
-- **Crédits** : moyenne des cent essais, modèle rapide. Normal : de « peu d'outils chargés » à « 95 outils ».
-- **Seuil** : un test passe à partir de 95 réussites sur 100, et s'il coûte moins que Copilot normal.
+- **Crédits** : moyenne des cent essais, modèle rapide. Sans : de « bien réglé » à « 95 outils », le réglage de nos premiers essais dans VS Code.
+- **Seuil** : un test passe à partir de 95 réussites sur 100, et s'il coûte moins que Copilot bien réglé.
 
 ## Les erreurs du modèle
 
@@ -325,7 +335,7 @@ Le faux modèle se trompe dans {round(100 * ERROR)} % des modifications, et oubl
 
 | Erreurs que le modèle n'a pas vues | Corrigées avant la fin |
 |---|---|
-| Copilot normal | {held['normal'][0]} sur {held['normal'][1]} |
+| Copilot bien réglé | {held['normal'][0]} sur {held['normal'][1]} |
 | Boîte à outils, contrôle final | **{held['boite'][0]} sur {held['boite'][1]}** |
 
 Les deux totaux diffèrent un peu : pour « Réparer la CI », les réponses du serveur ne sont pas les mêmes, donc les erreurs tirées au sort non plus.

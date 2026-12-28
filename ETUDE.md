@@ -1,289 +1,349 @@
-# Pourquoi la boîte à outils coûte moins cher : l'étude
+# L'étude : pourquoi la boîte à outils coûte moins cher
 
-*Décembre 2026. Tout est refaisable avec les scripts de ce dépôt, sans dépenser de crédits.*
+*Décembre 2026. Les parties 1 à 3 se lisent en cinq minutes, sans rien savoir de technique. Ensuite, chaque partie va plus loin.*
 
-## En bref
+| Partie | Pour qui |
+|---|---|
+| [1. Le résultat](#1-le-résultat) · [2. Pourquoi ça coûte](#2-pourquoi-copilot-coûte) · [3. Ce qui est prouvé](#3-ce-qui-est-prouvé-et-ce-qui-ne-lest-pas) | tout le monde |
+| [4. La pièce qui compte](#4-la-pièce-qui-compte) · [5. La qualité](#5-la-qualité) · [6. Quand le gain baisse](#6-quand-le-gain-baisse) | qui veut l'utiliser |
+| [7. L'équation](#7-léquation) · [8. La méthode](#8-la-méthode) · [9. Les travaux des autres](#9-ce-que-dautres-ont-essayé) · [10. Nos erreurs](#10-nos-erreurs) · [11. Limites](#11-limites) | qui veut vérifier |
 
-**Question.** Peut-on payer moins de crédits Copilot pour le même travail, et sait-on dire **pourquoi** ?
+## 1. Le résultat
 
-**Méthode.** 2 000 cas tirés au sort, dont on connaît la bonne réponse. Chaque cas est rejoué avec 6 à 8 réglages, dans le vrai moteur de Copilot. Un seul élément change entre deux réglages.
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-avant-apres-sombre.svg">
+<img alt="La même demande, avec Copilot bien réglé puis avec la boîte à outils" src="mesures/images/etude-avant-apres-clair.svg" width="100%">
+</picture>
 
-**Résultats.**
+**La même demande coûte 33 % de moins.** Pour le même budget, on en fait 1,5 fois plus.
 
-1. **Le coût suit une équation simple.** Sur 25 vraies conversations, elle calcule 11,41 crédits au total, pour 11,38 facturés.
-2. **L'argent part surtout dans la liste d'outils**, renvoyée au modèle à chaque appel. La raccourcir fait l'essentiel du gain.
-3. **Notre propre boîte à outils avait un défaut.** Le sous-agent MCP, que nous recommandions, coûtait plus qu'il n'économisait. Il est retiré en version 9.
-4. **La version 9 coûte 34 % de moins qu'un Copilot déjà bien réglé, et 73 % de moins qu'un Copilot où tout est branché**, sur les mêmes 2 000 cas.
-5. **Le gain baisse quand la conversation s'allonge** : 15 % au lieu de 34 % pour une demande dix fois plus longue.
+<!-- resultat -->
+| Demandes | Copilot bien réglé | Boîte à outils | Écart (intervalle à 95 %) | Demandes pour 1 $ | Cas moins chers |
+|---|---|---|---|---|---|
+| Code et fichiers | 0,43 | 0,32 | -26 % (24 à 28) | 235 → **315** | 1 500 sur 1 500 |
+| Serveur MCP | 0,43 | 0,20 | -54 % (48 à 59) | 231 → **505** | 500 sur 500 |
+| **Tout** | 0,43 | 0,29 | -33 % (27 à 39) | 234 → **348** | 2 000 sur 2 000 |
+<!-- fin -->
 
-Les points 2 à 5 viennent d'un faux modèle, qui fait toujours les mêmes gestes : ils mesurent le **prix**. Avec un **vrai** petit modèle, sur 97 cas identiques : 75 réponses justes contre 64, pour moitié moins cher ([partie 6](#6-et-avec-un-vrai-modèle-dia-)).
+- **« Copilot bien réglé »** est un adversaire sévère : seulement les outils de base et le seul serveur utile. Peu de gens ont ce réglage. Face à un Copilot où tout est branché (185 outils), l'écart est de 73 %.
+- **« Intervalle à 95 % »** : avec d'autres types de demandes du même genre, l'économie tomberait presque toujours dans cette fourchette.
 
-## 1. Où part l'argent
+## 2. Pourquoi Copilot coûte
 
-Un modèle n'a pas de mémoire. À chaque étape, Copilot lui renvoie **tout** : la liste des outils, les consignes, et la conversation depuis le début.
+Un modèle d'IA n'a pas de mémoire. Pour une seule demande, Copilot fait environ cinq allers-retours avec lui : lire un fichier, chercher, modifier, tester, répondre. **À chaque fois, il renvoie tout depuis le début.**
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-mots-sombre.svg">
+<img alt="Un aller-retour contient la liste d'outils, les consignes et la conversation" src="mesures/images/etude-mots-clair.svg" width="100%">
+</picture>
+
+La liste d'outils est la plus lourde, et elle repart même quand aucun de ces outils ne sert :
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-appels-sombre.svg">
-<img alt="À chaque appel, Copilot renvoie la liste des outils, les consignes et toute la conversation" src="mesures/images/etude-appels-clair.svg" width="100%">
+<img alt="La taille de ce qui est envoyé à chaque aller-retour" src="mesures/images/etude-appels-clair.svg" width="100%">
 </picture>
 
-Le début, déjà envoyé, est relu dans un **cache**, environ 12 fois moins cher. Mais il est relu à chaque appel, même si aucun de ces outils ne sert.
-
 <!-- argent -->
-| Où va l'argent | Copilot chargé | Copilot léger | Boîte à outils v9 |
+| Où va l'argent | Copilot, tout branché | Copilot bien réglé | Boîte à outils |
 |---|---|---|---|
-| Liste d'outils, renvoyée à chaque appel | 77 % | 44 % | 18 % |
-| Consignes, celles de Copilot comprises | 10 % | 24 % | 34 % |
-| Ce que Copilot a lu : code, tickets, journaux | 5 % | 12 % | 17 % |
+| Liste d'outils | 77 % | 44 % | 18 % |
+| Consignes, surtout celles de Copilot | 10 % | 24 % | 35 % |
+| Ce que Copilot a lu : code, tickets, journaux | 5 % | 12 % | 16 % |
 | Ce que le modèle a écrit | 8 % | 20 % | 31 % |
 <!-- fin -->
 
-## 2. L'équation
+**La boîte à outils raccourcit cette liste.** Les serveurs (tickets, wiki…) n'y sont plus : le modèle les appelle par une commande, et un filtre ne garde que l'utile de leurs réponses.
 
-Pour une conversation de *n* appels :
+## 3. Ce qui est prouvé, et ce qui ne l'est pas
 
-> **Coût = Σ ( déjà envoyé × prix du cache + nouveau × prix plein + écrit × prix de sortie )**
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-preuves-sombre.svg">
+<img alt="Quatre niveaux de preuve, avec ce que chacun prouve et ne prouve pas" src="mesures/images/etude-preuves-clair.svg" width="100%">
+</picture>
 
-Elle donne trois conséquences, qui se démontrent sans aucun essai.
+Un **faux modèle** est un programme qui joue le rôle de l'IA, à l'intérieur du vrai Copilot. Il fait toujours les mêmes gestes : on mesure donc le prix sans le hasard, et sans dépenser de crédits. En échange, il ne dit rien sur l'intelligence d'un vrai modèle. C'est pour cela qu'il y a un troisième niveau.
 
-**A. Retirer un outil inutile fait toujours gagner.** Un texte de *F* tokens, présent dès le début, coûte :
+---
 
-> F × ( prix plein + (n − 1) × prix du cache )
+## 4. La pièce qui compte
 
-C'est positif pour toute valeur de *n*. Tant que l'outil ne sert pas, le retirer ne peut pas coûter plus cher.
+Les mêmes 2 000 cas, en ajoutant une pièce à la fois.
 
-**B. Une réponse coûte plus que sa taille.** Une réponse reçue tôt est relue à tous les appels suivants. La couper au début vaut mieux qu'à la fin.
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-cascade-sombre.svg">
+<img alt="Le prix d'une demande en ajoutant une pièce à la fois" src="mesures/images/etude-cascade-clair.svg" width="100%">
+</picture>
 
-**C. On ne peut pas économiser plus que la part que l'on touche.** Si les textes lus font 17 % de la facture, un outil qui les réduit de 60 % rapporte au mieux 10 %. Même s'il annonce « 60 % de tokens en moins ».
+- **La liste d'outils courte aide partout.** C'est la pièce principale.
+- **Le filtre aide les serveurs.** Il divise presque par deux ce qu'il reste à payer.
+- **Les règles et le contrôle final coûtent un peu.** Sur du code, la boîte à outils complète est 6 % plus chère que la seule liste courte. C'est le prix de ses consignes et de la relance des tests à la fin.
 
-### L'équation est-elle juste ?
+Que se passe-t-il si on retire ces deux pièces ?
 
-Nous l'avons comparée à 25 vraies conversations dans VS Code, avec les crédits enregistrés par Copilot. Aucun réglage n'a été ajusté pour coller au résultat.
+<!-- retirer -->
+| On retire | Effet sur le prix | Réponses justes |
+|---|---|---|
+| Les règles générales | -1,6 % | 2 000 sur 2 000 → 2 000 sur 2 000 |
+| Le contrôle final | -1,2 % | 2 000 sur 2 000 → 1 894 sur 2 000 |
+<!-- fin -->
+
+- **Le contrôle final est gardé.** Il coûte 1,2 % et rattrape 106 réponses fausses sur 2 000.
+- **Les règles sont gardées, mais cet essai ne prouve pas leur utilité.** Un faux modèle ne lit pas les consignes : on voit seulement qu'elles coûtent 1,6 %. Elles viennent de défauts vus avec de vrais modèles, comme un journal des changements oublié.
+
+<details>
+<summary>Les vingt types de demandes, un par un</summary>
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-tests-sombre.svg">
+<img alt="Crédits par demande pour les vingt types de demandes" src="mesures/images/etude-tests-clair.svg" width="100%">
+</picture>
+
+</details>
+
+<details>
+<summary>Tous les réglages, en crédits par demande</summary>
+
+<!-- reglages -->
+| Réglage | Code et fichiers | Serveur MCP | Réponses justes |
+|---|---|---|---|
+| Copilot, tout branché | 1,094 | 0,926 | 1 886 sur 2 000 |
+| Copilot bien réglé | 0,426 | 0,432 | 1 886 sur 2 000 |
+| + liste d'outils courte | 0,298 | 0,316 | 1 886 sur 2 000 |
+| + filtre MCP | comme la ligne du dessus | 0,190 | 495 sur 500 |
+| Boîte à outils | 0,317 | 0,198 | 2 000 sur 2 000 |
+| Boîte à outils sans les règles | 0,312 | 0,194 | 2 000 sur 2 000 |
+| Boîte à outils sans le contrôle final | 0,312 | 0,198 | 1 894 sur 2 000 |
+<!-- fin -->
+
+Les réponses fausses viennent d'erreurs glissées exprès, à un rythme que nous avons choisi (3 fois sur 10). Elles testent le contrôle final. Elles ne disent rien de la réussite d'un vrai modèle.
+
+</details>
+
+## 5. La qualité
+
+Une économie avec une réponse fausse n'en est pas une. Nous avons donc fait tourner un **vrai petit modèle**, Qwen3.5-4B, gratuit et ouvert, dans le même Copilot. Vingt types de demandes, des cas jamais vus pendant la mise au point, et la boîte à outils figée avant l'essai.
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-vrai-sombre.svg">
+<img alt="Réponses justes et prix avec un vrai petit modèle" src="mesures/images/etude-vrai-clair.svg" width="100%">
+</picture>
+
+<!-- vrai -->
+| Demandes | Cas | Réponses justes | Crédits par demande | Écart | Crédits par réponse juste |
+|---|---|---|---|---|---|
+| Code et fichiers | 128 | 79 → 91 | 0,50 → 0,36 | -28 % | 0,81 → **0,50** |
+| Serveur MCP | 58 | 40 → 46 | 0,48 → 0,20 | -59 % | 0,69 → **0,25** |
+| **Tout** | 186 | 119 → 137 | 0,49 → 0,31 | -37 % | 0,77 → **0,42** |
+<!-- fin -->
+
+**Le prix baisse : −37 %.** C'est vrai pour chacun des vingt types de demandes.
+
+**La qualité ne baisse pas : 137 réponses justes contre 119, sur 186 cas.** L'écart est de +10 points, et la vraie valeur se trouve sans doute entre +1 et +18.
+
+**Ne pas en conclure que la boîte à outils rend tous les modèles meilleurs.** Un petit modèle se perd facilement dans une longue liste d'outils. Un modèle plus fort s'y perd moins : il a donc moins à y gagner. Ce que l'on retient, c'est l'absence de perte.
+
+**Un point faible : l'infrastructure Azure, aucune réponse juste sur treize, contre trois sans la boîte à outils.** Avec trois serveurs branchés, ce petit modèle est allé chercher dans les tickets et le wiki au lieu d'ouvrir les fichiers du projet. À retenir : ne brancher que les serveurs utiles au projet.
+
+**Non comptés** : 30 cas où la limite de 30 minutes a coupé l'un des deux essais (26 fois sans la boîte à outils, 4 fois avec). Un essai s'arrête aussi après vingt allers-retours : on juge alors le travail tel qu'il est.
+
+<details>
+<summary>Le détail, demande par demande</summary>
+
+<!-- vraidetail -->
+| Demande | Cas | Réponses justes | Crédits par demande | Écart |
+|---|---|---|---|---|
+| Règle métier en C# | 6 | 3 → 4 | 0,61 → 0,46 | -24 % |
+| Corriger un outil Python | 5 | 1 → 2 | 0,63 → 0,42 | -32 % |
+| Modifier une page web | 10 | 7 → 10 | 0,47 → 0,34 | -28 % |
+| Corriger du C embarqué | 7 | 4 → 5 | 0,54 → 0,35 | -35 % |
+| Changer un déploiement | 2 | 0 → 2 | 0,62 → 0,32 | -49 % |
+| Changer l'infrastructure Azure | 13 | 3 → 0 | 0,61 → 0,54 | -12 % |
+| Changer un paramètre sur plusieurs sites | 5 | 2 → 5 | 0,59 → 0,34 | -42 % |
+| Écrire des tests depuis une spécification | 6 | 5 → 6 | 0,48 → 0,41 | -16 % |
+| Mettre à jour un document | 15 | 12 → 15 | 0,39 → 0,26 | -34 % |
+| Comparer deux configurations | 9 | 8 → 7 | 0,47 → 0,36 | -22 % |
+| Compter dans un gros journal | 15 | 15 → 12 | 0,29 → 0,24 | -16 % |
+| Traçabilité des exigences | 5 | 5 → 5 | 0,48 → 0,32 | -34 % |
+| Relire un document | 11 | 0 → 0 | 0,62 → 0,46 | -26 % |
+| Relire un changement | 15 | 10 → 14 | 0,45 → 0,22 | -51 % |
+| Question d'architecture | 4 | 4 → 4 | 0,72 → 0,65 | -10 % |
+| Trouver un ticket par un mot | 10 | 8 → 8 | 0,44 → 0,16 | -62 % |
+| Compter des tickets | 15 | 11 → 12 | 0,57 → 0,14 | -76 % |
+| Lire une valeur dans un wiki | 14 | 9 → 11 | 0,39 → 0,25 | -35 % |
+| Trouver pourquoi la CI a échoué | 15 | 12 → 15 | 0,43 → 0,16 | -64 % |
+| Réparer la CI | 4 | 0 → 0 | 0,74 → 0,45 | -39 % |
+<!-- fin -->
+
+Trop peu de cas par ligne pour conclure sur une seule demande.
+
+</details>
+
+## 6. Quand le gain baisse
+
+### Dans une longue conversation
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-longueur-sombre.svg">
+<img alt="Économie selon le nombre de demandes dans la même conversation" src="mesures/images/etude-longueur-clair.svg" width="100%">
+</picture>
+
+Soixante conversations, avec dix demandes différentes à la suite. Les trois serveurs y restent branchés, parce que certaines demandes en ont besoin : le gain de départ est donc plus grand que dans la partie 1.
+
+**Après une demande : −52 %. Après dix : −27 %.** La boîte à outils raccourcit le début de chaque envoi. L'historique, lui, est le même des deux côtés, et il finit par peser plus lourd que la liste d'outils.
+
+**En pratique** : nouvelle conversation quand le sujet change, ou vers 50 000 tokens. Une alerte le rappelle une fois.
+
+### Si nos hypothèses étaient fausses
+
+<!-- solidite -->
+| Hypothèse changée | Écart (intervalle à 95 %) | Cas moins chers |
+|---|---|---|
+| Mesure de base : modèle rapide | -33 % (27 à 39) | 2 000 sur 2 000 |
+| Prix de Sonnet | -32 % (26 à 38) | 2 000 sur 2 000 |
+| Prix d'Opus | -32 % (26 à 38) | 2 000 sur 2 000 |
+| Demandes trois fois plus longues | -25 % (19 à 31) | 1 899 sur 2 000 |
+| Demandes dix fois plus longues | -15 % (10 à 22) | 1 858 sur 2 000 |
+| Début déjà dans le cache | -19 % (14 à 25) | 1 897 sur 2 000 |
+| Cache jamais utilisé | -39 % (34 à 44) | 1 979 sur 2 000 |
+<!-- fin -->
+
+### Quand la facture vient d'ailleurs
+
+La boîte à outils n'agit que sur vos conversations dans VS Code. Pour un développeur, les relectures automatiques de pull requests peuvent coûter bien plus :
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-leviers-sombre.svg">
+<img alt="La consommation mensuelle d'un développeur, en changeant une chose à la fois" src="mesures/images/etude-leviers-clair.svg" width="100%">
+</picture>
+
+Comment régler tout cela : [réduire la facture](kit/FACTURE.md).
+
+---
+
+## 7. L'équation
+
+Pour une conversation de *n* allers-retours, on additionne à chaque fois :
+
+> **prix = déjà envoyé × tarif du cache + nouveau × plein tarif + écrit × tarif de sortie**
+
+Trois conséquences, vraies sans aucun essai :
+
+**A. Retirer un outil inutile fait toujours gagner.** Un texte de *F* tokens présent dès le début coûte *F × (plein tarif + (n − 1) × tarif du cache)*. C'est positif quel que soit *n*.
+
+**B. Une réponse coûte plus que sa taille.** Reçue tôt, elle est relue à tous les allers-retours suivants.
+
+**C. On ne peut pas économiser plus que la part que l'on touche.** Si les textes lus font 12 % de la facture, un outil qui les réduit de 60 % rapporte au mieux 7 %, même s'il annonce « 60 % de tokens en moins ».
+
+### Est-elle juste ?
+
+Nous l'avons appliquée aux tokens que Copilot a relevés dans 25 vraies conversations, puis comparée aux crédits facturés.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-factures-sombre.svg">
 <img alt="Crédits calculés et crédits facturés pour 25 vraies conversations" src="mesures/images/etude-factures-clair.svg" width="100%">
 </picture>
 
-Le total est juste à 0,3 % près. Une conversation isolée peut s'écarter de 22 % en moyenne, surtout parce que l'équation suppose un cache vide au départ, alors qu'il est parfois déjà rempli.
+- **Au total, c'est juste** : 11,41 crédits calculés, 11,38 facturés. Une partie des erreurs se compense.
+- **Conversation par conversation, moins** : 22 % d'erreur en moyenne, même si une sur deux est juste à 7 % près. L'équation suppose un cache vide au départ, alors qu'il est parfois déjà rempli.
+- Elle valide donc le **tarif et le rôle du cache**, pas une prédiction de ce que fera Copilot.
 
-## 3. Ce que d'autres ont essayé, et pourquoi
+## 8. La méthode
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-methode-sombre.svg">
+<img alt="Un cas passe dans chaque réglage, dans le vrai Copilot, puis la réponse et le prix sont contrôlés" src="mesures/images/etude-methode-clair.svg" width="100%">
+</picture>
+
+- **Vingt types de demandes** : C#, Python, web, C embarqué, Azure, CI, documents, journaux, tickets, wiki… Le but et le critère de chacun sont dans [les fiches](simulation/FICHES.md).
+- **Cent cas par type**, tirés au sort : fichiers, valeurs, bonne réponse et erreurs changent.
+- **Les mêmes cas pour chaque réglage** : on compare cas par cas.
+- **Des cas neufs** : 1 à 500 ont servi à la mise au point et aux versions précédentes, 601 à 700 à ces résultats. Rien n'a été modifié dans la boîte à outils après.
+- **Des intervalles prudents.** Cent variantes d'une même demande se ressemblent. On tire donc au sort des *types* de demandes, pas des cas : la fourchette est plus large, et plus honnête.
+- **Avec le vrai modèle**, un essai coupé par la limite de temps (30 minutes) est retiré des deux côtés. Sinon, on mesurerait la lenteur de la machine. Ces essais tournent sous Linux, les autres sous Windows. Les demandes lentes ont moins de cas.
+
+### Refaire l'étude
+
+```
+npm install -g @github/copilot
+python simulation/etude.py --bras normal peu court filtre terminal sansconsigne sanscontrole --debut 601 --sortie etude.json
+python simulation/etude.py --bras peu court terminal --suite 10 --debut 601 --fois 60 --sortie etude-suite.json
+python simulation/analyse.py
+```
+
+Avec un vrai modèle servi sur votre PC : ajouter `--vrai http://127.0.0.1:8080/v1`. Avec votre compte Copilot : [plan de test](PLAN-DE-TEST.md#niveau-4--essais-réels). Toutes les données : [`simulation`](simulation).
+
+## 9. Ce que d'autres ont essayé
 
 | Idée | Ce qui a été mesuré ailleurs | Pourquoi | Notre décision |
 |---|---|---|---|
-| **Montrer moins d'outils** | De 23 à 49 % de coût en moins en retirant des groupes d'outils inutiles, pour une réussite comparable [1] | Conséquence A | **Gardé** : c'est la base |
+| **Montrer moins d'outils** | De 23 à 49 % de coût en moins en retirant des groupes d'outils inutiles, pour une réussite comparable [1] | Conséquence A (partie 7) | **Gardé** : c'est la base |
 | **Chercher les outils à la demande** (« tool search ») | 9 à 18 % de tokens en moins dans VS Code [2]. Une autre étude trouve la liste réduite 10 % moins chère, mais un peu moins souvent juste [1] | Bon pour le catalogue, mais chaque recherche ajoute un appel | **Laissé à VS Code**, qui le fait seul |
 | **Compresser les sorties** (RTK, Headroom…) | 2 908 essais : 38 % de sorties en moins, mais une facture **7 % plus chère** [3]. RTK : aucune économie fiable sur 1 740 essais [4] | Conséquence C, et le modèle relance ce qu'on lui a coupé | **Non.** Seulement les réponses MCP, en gardant tout à portée de recherche |
 | **Effacer l'historique au fil de l'eau** | Jusqu'à **116 % plus cher** quand le cache coûte 10 fois moins que le plein tarif [5] | Toucher au début du texte fait perdre le cache | **Non** |
 | **Un style télégraphique** (Caveman) | 65 % annoncés, 8,5 % de texte écrit en moins mesurés [6]. Et le style ajoute 1 000 à 1 500 tokens de consignes [7] | Le code et les commandes, qui font l'essentiel du texte, ne sont pas raccourcis | **Non** |
 | **Un gros fichier de consignes** (AGENTS.md) | Plus de 20 % de coût en plus, sans mieux réussir [8]. Jusqu'à 58 % en plus chez ServiceNow [13] | Il est renvoyé à chaque appel | **Court**, et seulement ce que le code ne dit pas |
-| **Des sous-agents** | 1,4 à 3,3 fois plus de tokens sur 354 tâches, pour −12 à +2 points de réussite [9] | Chaque sous-agent repaie un départ complet | **Retirés en v9** (partie 5) |
+| **Des sous-agents** | 1,4 à 3,3 fois plus de tokens sur 354 tâches, pour −12 à +2 points de réussite [9] | Chaque sous-agent repaie un départ complet | **Retirés** (partie 10) |
 | **Un index du code** (CodeGraph, Serena) | 35 % annoncés par l'auteur. Un tiers, sur un autre projet : moins d'étapes, mais pas moins cher [10] | L'index évite des recherches, mais ajoute ses propres outils | **Pas maintenant** : à essayer sur un très gros dépôt |
-| **Appeler les serveurs MCP depuis le terminal** | Résultats partagés : jusqu'à 6 fois moins cher ici [11], réussite plus basse là (83 % contre 92 %) [12] | Rien au catalogue, mais le modèle doit savoir écrire la commande | **Repris en v9**, avec des consignes et des exemples |
+| **Appeler les serveurs MCP depuis le terminal** | Résultats partagés : jusqu'à 6 fois moins cher ici [11], réussite plus basse là (83 % contre 92 %) [12] | Rien au catalogue, mais le modèle doit savoir écrire la commande | **Repris**, avec une commande qui comprend ce qu'un modèle écrit |
 
 **La leçon commune** : beaucoup d'outils annoncent des *tokens* en moins, pas une *facture* en moins. Dans la plus grande de ces études, les deux sont presque sans rapport (corrélation de 0,15) [3].
 
 ### Ces idées, passées dans l'équation
 
-Nous avons appliqué chaque idée à nos 2 000 conversations, **par le calcul**, dans le cas qui lui est le plus favorable.
+Chaque idée, appliquée **par le calcul** à nos 2 000 conversations, dans le cas qui lui est le plus favorable :
 
 <!-- idees -->
-| Idée | Supposé | Sur Copilot léger | Sur la boîte à outils v9 |
+| Idée | Ce que l'on suppose | Sur Copilot bien réglé | Sur la boîte à outils |
 |---|---|---|---|
-| Compresser ce que le terminal et les fichiers renvoient (RTK, squeez, Headroom) | 60 % de texte lu en moins, sans aucune perte | -5,2 % | -7,4 % |
-| … si le modèle relance une commande une fois sur deux | même chose, plus un demi-appel | -1,8 % | -3,8 % |
-| … s'il la relance à chaque fois | même chose, plus un appel | +1,6 % | -0,3 % |
+| Compresser ce que le terminal et les fichiers renvoient (RTK, squeez, Headroom) | 60 % de texte lu en moins, sans aucune perte | -5,3 % | -7,3 % |
+| … si le modèle relance une commande une fois sur deux | même chose, plus un demi-appel | -1,9 % | -3,8 % |
+| … s'il la relance à chaque fois | même chose, plus un appel | +1,5 % | -0,2 % |
 | Faire parler le modèle en style télégraphique (Caveman), mesure de JetBrains | 8,5 % de texte écrit en moins | -1,9 % | -2,9 % |
-| … en comptant ses propres consignes | même chose, plus 1 250 tokens au départ | +2,9 % | +4,4 % |
-| Fichier de consignes deux fois plus long | 1 200 tokens de plus au départ | +4,6 % | +7,0 % |
-| Brancher un serveur MCP de plus, brut | 9 700 tokens de catalogue en plus | +37,5 % | +56,7 % |
-| Un appel de moins par demande | gestes groupés dans une commande | -7,1 % | -7,6 % |
+| … en comptant ses propres consignes | même chose, plus 1 250 tokens au départ | +2,9 % | +4,3 % |
+| Fichier de consignes deux fois plus long | 1 200 tokens de plus au départ | +4,6 % | +6,9 % |
+| Brancher un serveur MCP de plus, brut | 9 700 tokens de catalogue en plus | +37,4 % | +55,6 % |
+| Un appel de moins par demande | gestes groupés dans une commande | -7,1 % | -7,5 % |
 <!-- fin -->
 
-Une compression parfaite rapporte donc peu, et un seul appel de plus suffit à l'annuler. À l'inverse, **un seul serveur MCP de trop coûte plus que tout ce que ces outils peuvent rendre.**
+Une compression parfaite rapporte donc peu, et un aller-retour de plus suffit à l'annuler. **Un seul serveur MCP de trop coûte plus que tout ce que ces outils peuvent rendre.**
 
-## 4. L'expérience
+La liste des dépôts étudiés, avec leur licence : [dépôts comparés](historique/DEPOTS.md).
 
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-methode-sombre.svg">
-<img alt="Un cas tiré au sort passe dans chaque réglage, dans le vrai Copilot, puis la réponse et le prix sont contrôlés" src="mesures/images/etude-methode-clair.svg" width="100%">
-</picture>
+## 10. Nos erreurs
 
-- **20 types de demandes** : C#, Python, web, C embarqué, Azure, CI, documents, journaux, tickets, wiki… ([les fiches](simulation/FICHES.md)).
-- **100 cas par type**, différents : fichiers, valeurs, bonne réponse et erreurs changent.
-- **Les mêmes cas pour chaque réglage.** On compare donc cas par cas, pas des moyennes de cas différents.
-- **Un faux modèle**, qui fait les mêmes gestes et les mêmes erreurs partout (seule exception : les erreurs de « Réparer la CI », tirées au sort à part). Le hasard d'un vrai modèle ne peut ni créer ni cacher une économie.
-- **Cas 1 à 100** pour la mise au point, **201 à 300** pour ces résultats.
+**Le sous-agent.** Jusqu'à la version 8, un second agent lisait les longues réponses des serveurs et n'en rendait que trois lignes. L'idée semblait bonne. Elle coûtait plus cher qu'elle ne rapportait :
 
-Les deux dernières lignes du tableau suivant ont été imaginées après un essai sur 60 cas de mise au point. Elles ont donc été vérifiées une seconde fois, [plus bas](#la-vérification), sur des cas jamais vus. La v9 de cette partie est la première version, avant les corrections de la [partie 6](#6-et-avec-un-vrai-modèle-dia-).
-
-## 5. Une pièce à la fois
-
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-pieces-sombre.svg">
-<img alt="Prix moyen d'une demande pour chaque réglage" src="mesures/images/etude-pieces-clair.svg" width="100%">
-</picture>
-
-**Copilot chargé** : tous les outils de VS Code et trois serveurs MCP branchés. **Copilot léger** : seulement les outils de base et le serveur utile. C'est la comparaison la plus sévère, donc la plus honnête.
-
-<!-- pieces -->
-| Le seul changement | Effet sur le prix (intervalle à 95 %) | Cas moins chers |
+<!-- sousagent -->
+| Le seul changement | Effet sur le prix | Cas moins chers |
 |---|---|---|
-| Débrancher les serveurs inutiles | -59 % (59 à 60) | 2 000 sur 2 000 |
-| Raccourcir la liste d'outils | -29 % (29 à 30) | 2 000 sur 2 000 |
-| Mettre le filtre devant le serveur MCP | -40 % (39 à 41) | 497 sur 500 |
-| Mettre un sous-agent, sans filtre | +27 % (26 à 28) | 7 sur 500 |
-| Ajouter un sous-agent au filtre | +46 % (44 à 48) | 4 sur 500 |
-| Ajouter consignes, contrôle final et outil « sous-agent », sur du code | +22 % (22 à 23) | 0 sur 1 500 |
-| Retirer le sous-agent, garder les outils filtrés | -14 % (13 à 14) | 1 991 sur 2 000 |
-| Appeler les serveurs depuis le terminal | -4 % (4 à 4) | 1 917 sur 2 000 |
+| Ajouter un sous-agent, sans filtre | +27 % (24 à 31) | 7 sur 500 |
+| Ajouter un sous-agent au filtre | +46 % (41 à 52) | 4 sur 500 |
+| Retirer l'outil « sous-agent », demandes de code | -11 % (10 à 12) | 1 500 sur 1 500 |
 <!-- fin -->
 
-### Le sous-agent : pourquoi nous nous étions trompés
-
-L'idée semblait bonne : un sous-agent lit la longue réponse du serveur et n'en rend que trois lignes. Mais il repaie un départ complet, environ 6 000 tokens. Et depuis que le **filtre** raccourcit les réponses, il n'y a presque plus rien à cacher.
+Il repaie un départ, et l'outil qui sert à l'appeler alourdit **chaque** demande. Depuis que le filtre raccourcit les réponses, il ne restait presque rien à économiser :
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-sous-agent-sombre.svg">
 <img alt="Prix d'une réponse de serveur, avec ou sans sous-agent" src="mesures/images/etude-sous-agent-clair.svg" width="100%">
 </picture>
 
-- Réponse **brute** de 20 000 tokens : le sous-agent est rentable après 5 appels.
-- Réponse **filtrée** de 1 000 tokens : après 106 appels, soit presque jamais.
-- Et l'outil qui sert à l'appeler ajoute environ 3 000 tokens à **chaque** demande, même pour du code sans serveur.
+**Une commande trop stricte.** Le faux modèle écrivait toujours la bonne commande. Un vrai modèle écrit `--query mot`, invente un filtre, ou cherche dans la mauvaise réponse. La première version au terminal lisait donc mal le wiki. La commande comprend maintenant tout cela.
 
-Deux bonnes idées, prises séparément, se gênaient. Aucun essai « tout ou rien » ne pouvait le montrer.
+**Un gain de qualité annoncé trop vite.** La version 9 de cette étude disait « 75 réponses justes contre 64 ». Un relecteur extérieur a montré que l'écart venait surtout de conversations coupées par une limite de temps. Sans elles : 67 contre 63, donc rien de démontré. D'où le nouvel essai de la partie 5.
 
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-chemins-sombre.svg">
-<img alt="Outils bruts, sous-agent, ou terminal : trois chemins vers un serveur MCP" src="mesures/images/etude-chemins-clair.svg" width="100%">
-</picture>
+**Des réponses perdues en silence.** Un autre relecteur a cherché à casser l'outil. Certaines réponses de serveur, rares, s'affichaient vides ou coupées sans le dire. C'est corrigé en version 10, avec un test pour chaque cas.
 
-### Tous les réglages, en crédits par demande
+## 11. Limites
 
-<!-- reglages -->
-| Réglage | Code et fichiers | Serveur MCP | Réponses justes |
-|---|---|---|---|
-| Copilot chargé | 1,093 | 0,930 | 1 919 sur 2 000 |
-| Copilot léger | 0,425 | 0,433 | 1 919 sur 2 000 |
-| Liste d'outils courte | 0,297 | 0,317 | 1 919 sur 2 000 |
-| … avec filtre MCP | — | 0,190 | 490 sur 500 |
-| … avec sous-agent, sans filtre | — | 0,403 | 496 sur 500 |
-| Boîte à outils v8.6 | 0,363 | 0,278 | 2 000 sur 2 000 |
-| Outils MCP filtrés, sans sous-agent | 0,324 | 0,207 | 2 000 sur 2 000 |
-| MCP au terminal (v9) | 0,310 | 0,202 | 2 000 sur 2 000 |
-<!-- fin -->
+- **Un seul vrai modèle, et petit.** Haiku ou Sonnet se perdraient sans doute moins, des deux côtés. À vérifier.
+- **Des demandes courtes**, d'environ cinq allers-retours. Plus elles sont longues, plus le gain baisse (partie 6).
+- **Vingt types de demandes, écrits par l'auteur de l'outil.** Les vôtres sont différentes.
+- **Copilot en ligne de commande, pas VS Code.** Même moteur, mais l'éditeur ajoute ses propres outils, et sait parfois ne pas tous les envoyer.
+- **Aucun essai de la version 10 avec un compte Copilot payant.**
 
-Les réponses fausses viennent d'erreurs glissées exprès, à un rythme que nous avons choisi. Le **contrôle final** les rattrape en relançant les tests. Sa part dans la réussite est donc réelle, mais le pourcentage dépend de ce rythme.
-
-### Test par test
-
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-tests-sombre.svg">
-<img alt="Crédits par demande pour les vingt tests" src="mesures/images/etude-tests-clair.svg" width="100%">
-</picture>
-
-### Et si nos hypothèses étaient fausses ?
-
-<!-- solidite -->
-| Hypothèse changée | Face à Copilot chargé | Face à Copilot léger | Cas moins chers que Copilot léger |
-|---|---|---|---|
-| Mesure de base | -73 % | -34 % | 1 999 sur 2 000 |
-| Prix de Sonnet | -72 % | -33 % | 1 999 sur 2 000 |
-| Prix d'Opus | -72 % | -33 % | 1 999 sur 2 000 |
-| Demande 3 fois plus longue | -65 % | -25 % | 1 926 sur 2 000 |
-| Demande 10 fois plus longue | -52 % | -15 % | 1 886 sur 2 000 |
-| Début déjà dans le cache | -56 % | -19 % | 1 922 sur 2 000 |
-| Cache jamais utilisé | -79 % | -40 % | 1 993 sur 2 000 |
-<!-- fin -->
-
-La v9 reste moins chère dans tous les cas, mais **le gain dépend beaucoup de la longueur**. Sur une très longue conversation, c'est l'historique qui coûte, pas les outils.
-
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-longueur-sombre.svg">
-<img alt="Économie selon la longueur de la demande" src="mesures/images/etude-longueur-clair.svg" width="100%">
-</picture>
-
-### La vérification
-
-La v9, une fois **terminée et installée comme chez vous**, a été rejouée sur 2 000 cas neufs. Aucun réglage n'a changé après.
-
-<!-- verification -->
-| Variantes 501 à 600 | Copilot léger | Boîte à outils v9 | Écart (intervalle à 95 %) | Cas moins chers | Réponses justes, avant → après |
-|---|---|---|---|---|---|
-| Code et fichiers | 0,429 | 0,318 | -26 % (26 à 26) | 1 500 sur 1 500 | 1 429 → 1 500 |
-| Serveur MCP | 0,434 | 0,200 | -54 % (53 à 55) | 500 sur 500 | 491 → 500 |
-| **Tout** | 0,430 | 0,288 | -33 % (32 à 34) | 2 000 sur 2 000 | 1 920 → 2 000 |
-<!-- fin -->
-
-## 6. Et avec un vrai modèle d'IA ?
-
-Le faux modèle dit combien coûte un chemin. Il ne dit pas si un vrai modèle le **trouve**. Nous avons donc servi un modèle ouvert et gratuit, Qwen3.5-4B, sur les machines de GitHub, avec le même Copilot et les mêmes cas. C'est un très petit modèle : il se perd facilement, donc il montre vite les défauts d'un outil.
-
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-vrai-sombre.svg">
-<img alt="Réponses justes et prix avec un vrai modèle" src="mesures/images/etude-vrai-clair.svg" width="100%">
-</picture>
-
-<!-- vrai -->
-| Demandes | Cas | Réponses justes | Appels | Crédits, au prix d'un modèle rapide | Écart |
-|---|---|---|---|---|---|
-| Tickets | 32 | 19 → **27** | 4,9 → 3,3 | 0,47 → 0,16 | -66 % (60 à 71) |
-| Wiki | 24 | 17 → **14** | 3,6 → 5,6 | 0,38 → 0,25 | -35 % (21 à 45) |
-| Journal de CI | 22 | 17 → **21** | 4,1 → 2,7 | 0,40 → 0,15 | -61 % (53 à 66) |
-| Code et fichiers | 19 | 11 → **13** | 9,7 → 11,8 | 0,45 → 0,32 | -29 % (17 à 38) |
-| **Tout** | 97 | 64 → **75** | 5,4 → 5,4 | 0,43 → 0,21 | -50 % (45 à 56) |
-<!-- fin -->
-
-- **Réponses justes : 75 sur 97, contre 64.** La v9 gagne 18 cas et en perd 7. Un tel écart arrive par hasard environ 4 fois sur 100 : c'est un bon signe, pas une certitude.
-- **Moitié moins cher**, au prix d'un modèle rapide.
-- **Le wiki reste le point faible** : 14 réponses justes au lieu de 17. L'écart est trop petit pour conclure, mais il va dans le mauvais sens. Pour lire de longues pages avec un petit modèle, vérifier la réponse.
-
-### Ce que ce vrai modèle nous a appris
-
-La première version de la v9 lisait encore plus mal le wiki : 6 réponses justes sur 14, contre 10 pour Copilot léger. Le faux modèle ne pouvait pas le voir, car il écrit toujours la bonne commande. En lisant les conversations, nous avons trouvé et corrigé cinq défauts :
-
-1. Le modèle écrit `--query mot` ou `mot` tout seul : c'est maintenant accepté.
-2. Il invente un filtre que le serveur n'a pas : la commande cherche alors le mot dans toute la réponse.
-3. Il cherche dans la mauvaise réponse gardée : la commande regarde aussi dans les autres.
-4. Une page lue juste après une recherche montrait son début, pas le passage cherché.
-5. « 13 éléments affichés sur 16 » était écrit à la fin, et le modèle répondait 13 : le total est maintenant écrit en premier.
-
-**À savoir** : ces corrections viennent de conversations faites sur une partie de ces mêmes cas. Le tableau est donc un peu flatteur pour la v9. Copilot léger a aussi été coupé plus souvent (12 fois contre 4) par la limite de 15 minutes, parce qu'il envoie plus de texte à une machine lente.
-
-## 7. Ce qui change dans la boîte à outils (v9)
-
-| Avant (v8.6) | Maintenant (v9) | Preuve |
-|---|---|---|
-| Un sous-agent par serveur MCP | Le serveur s'appelle depuis le terminal, à travers le filtre | Partie 5 |
-| Outil « sous-agent » dans tous les agents | Retiré | Partie 5 |
-| Une recherche dans la réponse gardée, par un outil MCP | Une commande, `fouiller`, sans rien au catalogue | [MCP.md](kit/MCP.md) |
-| Une commande stricte, qui échouait au moindre écart | Elle comprend les écritures qu'un vrai modèle invente | Partie 6 |
-| Le nombre total d'éléments écrit à la fin | Écrit en premier | Partie 6 |
-| Conseil : « MCP = sous-agent et filtre » | Conseil : « MCP = terminal et filtre » | Parties 3 et 5 |
-
-Gardés, parce que l'essai les confirme : la liste d'outils courte, le filtre, le contrôle final, les consignes courtes.
-
-## 8. Limites
-
-- **Un seul vrai modèle, très petit, et 97 cas.** Haiku ou Sonnet se perdraient sans doute moins, des deux côtés. À vérifier.
-- **Le faux modèle ne se fatigue pas et ne se trompe pas de commande.** Il mesure un prix, pas une intelligence.
-- **Les demandes sont courtes** : 2 à 8 appels. Au-delà, c'est l'équation qui prolonge.
-- **Copilot en ligne de commande, pas VS Code.** Même moteur, mais l'éditeur ajoute ses propres outils.
-- **« Copilot chargé » est un cas extrême** : trois serveurs MCP et tous les outils. Le chiffre à retenir est celui de Copilot léger.
-- **L'auteur de l'étude est aussi celui de l'outil.** D'où les mêmes cas partout, les échecs publiés et les scripts fournis.
-- **Rien ne remplace un essai sur vos vraies tâches** : [plan de test](PLAN-DE-TEST.md#niveau-5--essai-au-travail).
-
-## 9. Refaire l'étude
-
-```
-npm install -g @github/copilot
-python simulation/etude.py --bras normal peu court filtre sous boite direct terminal --sortie etude.json
-python simulation/analyse.py
-python simulation/analyse.py --ecrire
-```
-
-Les 13 000 conversations mesurées sont dans [etude.json](simulation/etude.json), celles du vrai modèle dans [etude-vrai.json](simulation/etude-vrai.json). Avec un vrai modèle servi sur votre PC : ajouter `--vrai http://127.0.0.1:8080/v1`.
+**Rien ne remplace un essai sur vos vraies tâches** : [plan de test, niveau 5](PLAN-DE-TEST.md#niveau-5--essai-au-travail).
 
 ## Sources
 

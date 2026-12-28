@@ -4,7 +4,7 @@ description: Write or refresh the short project map in .github/copilot-instructi
 disable-model-invocation: true
 ---
 
-Replace everything under the heading `# Project map` in `.github/copilot-instructions.md`. Touch nothing else. Every request pays for each line, so a line must save a search or prevent a mistake.
+Replace the text under the heading `# Project map` in `.github/copilot-instructions.md`, down to the next heading of the same level or the next `<!--` line. Touch nothing else, above all not the blocks between `<!--` marks. Every request pays for each line, so a line must save a search or prevent a mistake.
 
 1. Look at the folder tree, the solution and project files (`.sln`, `.csproj`, `pyproject.toml`, `requirements.txt`, `package.json`), the entry points, and the pipeline. Open a few files of each part.
 2. Write at most 30 lines and 350 words:
