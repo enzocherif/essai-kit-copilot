@@ -138,8 +138,8 @@ def test_a_known_gain_is_found_and_no_gain_is_not_invented(tmp_path):
 
 def test_spoiled_answers(tmp_path):
     assert round(100 * A.at_most(0, 260), 1) == 1.4 and round(100 * A.at_most(6, 260), 1) == 5.0 and A.at_most(3, 3) == 1
-    cases, _ = analysed(rows(.3, spoiled=9, seeds=11), tmp_path)
-    assert A.quality(cases, "sans", "avec")[3] == 9 and "Critère non rempli" in A.report(cases, [])
+    cases, _ = analysed([r for i, m in enumerate(A.NAMES) for r in rows(.3, spoiled=0 if i else 14, seeds=6, model=m)], tmp_path)
+    assert A.quality(cases, "sans", "avec")[3] == 14 and "Critère non rempli" in A.report(cases, [])
 
 
 def test_a_breakdown_is_replaced_by_its_second_try(tmp_path):
