@@ -30,7 +30,7 @@ Les questions 1 et 2 décident. Les autres expliquent : elles sont **exploratoir
 - **Moins cher** : pour chaque modèle, toute la fourchette d'incertitude à 95 % est sous zéro.
 - **Aussi juste** : la boîte à outils gâte moins de 5 % des demandes, même en prenant le haut de la fourchette. Une demande est « gâtée » quand Copilot seul réussit et que la boîte à outils échoue. Celles qu'elle sauve ne compensent pas : le calcul lui est défavorable.
 
-- **Pas de verdict** s'il manque plus d'un cas sur cinq.
+- **Pas de verdict** s'il manque plus d'un cas sur cinq, ou s'il reste moins de quinze types de demandes.
 
 La seconde règle est sévère : elle passe avec 6 demandes gâtées sur 260, pas avec 7. Si la boîte à outils en gâtait vraiment 2 %, l'essai aurait une chance sur quatre de ne pas le montrer.
 
@@ -66,7 +66,7 @@ Vingt types : dix modifient du code ou un document, cinq portent sur des fichier
 - Chaque demande part dans une conversation neuve, sans historique ni réglage hérité.
 - L'ordre des cas, et l'ordre des réglages dans chaque cas, sont tirés au sort.
 - Les crédits sont ceux que Copilot enregistre pour chaque appel.
-- **Budget** : les 1 500 crédits d'un mois de Copilot Pro. Chaque machine s'arrête dès que son plafond est atteint.
+- **Budget** : les 1 500 crédits d'un mois de Copilot Pro. Chaque machine s'arrête dès que son plafond est atteint. Dépense attendue : environ 1 400 crédits.
 - La liste exacte des machines, des numéros et des plafonds : [`etude/plan.json`](etude/plan.json).
 
 | Ce qui peut arriver | Ce qui est fait |
@@ -90,7 +90,7 @@ Le programme [`etude/analyse.py`](etude/analyse.py) est écrit et publié avant 
 
 ## Relu avant les essais
 
-Un agent extérieur, qui n'avait pas écrit l'étude, a relu ce protocole et essayé de casser le programme avant sa publication. Il a trouvé douze défauts sérieux : des réponses fausses acceptées, un délai qui n'arrêtait pas Copilot sous Windows, un « prouvé » possible avec un seul cas. Ils sont corrigés, avec des tests.
+Un agent d'IA séparé, qui n'avait pas écrit l'étude, a relu ce protocole et essayé de casser le programme avant sa publication. Il a trouvé douze défauts sérieux : des réponses fausses acceptées, un délai qui n'arrêtait pas Copilot sous Windows, un « prouvé » possible avec un seul cas. Ils sont corrigés, avec des tests.
 
 ## Limites connues d'avance
 
@@ -98,7 +98,7 @@ Un agent extérieur, qui n'avait pas écrit l'étude, a relu ce protocole et ess
 - L'essai a lieu en ligne de commande. VS Code n'a ni les mêmes outils ni les mêmes réglages.
 - Opus n'est pas testé : il n'est pas compris dans l'offre à 10 $.
 - **Deux points favorisent la boîte à outils.** Elle lance d'elle-même les tests du projet à la fin, et ce sont eux qui servent à juger le code : c'est son rôle, et Copilot seul peut aussi les lancer. Et elle contient un programme de relecture écrit pour ce genre de document : le résultat est donc aussi donné sans cette demande.
-- L'auteur de la boîte à outils est aussi celui de l'étude. D'où les règles fixées d'avance, le contrôle par programme, les données brutes publiées et la relecture par un agent extérieur.
+- L'auteur de la boîte à outils est aussi celui de l'étude. D'où les règles fixées d'avance, le contrôle par programme, les données brutes publiées et la relecture par un agent d'IA séparé.
 
 ## Refaire l'étude
 

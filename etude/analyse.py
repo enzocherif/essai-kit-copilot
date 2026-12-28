@@ -115,10 +115,12 @@ def table(head, rows):
 
 
 def report(cases, lost):
-    out, models = [], [m for m in NAMES if pairs(cases, m, "sans", "avec")]
+    out, models = [], [m for m in NAMES if cases and pairs(cases, m, "sans", "avec")]
     out.append("## Question 1 : est-ce que ça coûte moins ?\n")
     rows = []
-    for m in models:
+    for m in NAMES:
+        if not pairs(cases, m, "sans", "avec"):
+            rows.append([NAMES[m], "Toutes", 0, "", "", "", "", "pas assez de cas"])
         for title, kinds in [("Toutes", None), *((FAMILIES[k], [k]) for k in FAMILIES)]:
             t = pairs(cases, m, "sans", "avec", kinds=kinds)
             if t:
@@ -130,7 +132,7 @@ def report(cases, lost):
     if n:
         worst = 100 * at_most(a, n)
         out.append(table(["Modèle", "Cas", "Justes sans", "Justes avec", "Gâtés par la boîte", "Sauvés par la boîte"], [[NAMES[m], *quality(cases, "sans", "avec", [m])] for m in models] + [["**Ensemble**", n, ra, rb, a, b]]))
-        out.append(f"Au pire, la boîte à outils gâte {worst:.1f} % des demandes (borne haute à 97,5 %). Limite fixée d'avance : {MARGIN} %. **{'Pas assez de cas' if n < .8 * sum(PLANNED.values()) else 'Critère rempli' if worst < MARGIN else 'Critère non rempli'}.**\n".replace(".", ",", 1))
+        out.append(f"Au pire, la boîte à outils gâte {worst:.1f} % des demandes (borne haute à 97,5 %). Limite fixée d'avance : {MARGIN} %. **{'Pas assez de cas' if any(quality(cases, 'sans', 'avec', [m])[0] < .8 * PLANNED[m] for m in NAMES) else 'Critère rempli' if worst < MARGIN else 'Critère non rempli'}.**\n".replace(".", ",", 1))
     haiku = "claude-haiku-5.5"
     out.append("## Question 3 : quelle pièce fait gagner ?\n")
     rows = []

@@ -178,6 +178,7 @@ La liste des dépôts étudiés, avec leur licence : [dépôts comparés](etude/
 ## 6. Limites
 
 - **Haiku et Sonnet n'ont pas été essayés dans VS Code**, et Opus pas du tout.
+- **Un contrôle amélioré depuis** : les réponses de cette page ont été jugées par l'ancien programme de contrôle, un peu moins strict. Leur texte n'a pas été gardé, donc on ne peut pas les juger à nouveau. La nouvelle étude garde tout.
 - **Deux versions** : VS Code avec la 11, Haiku et Sonnet avec la 12.
 - **Des demandes courtes**, écrites par l'auteur de l'outil. Les vôtres sont différentes.
 - **Des essais à la chaîne** : une partie du début est souvent déjà en mémoire chez le fournisseur.

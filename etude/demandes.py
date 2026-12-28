@@ -40,10 +40,12 @@ class Task:
 
     def defauts(self, said):
         if self.label:
-            lines = [x.split(":", 1)[1] for x in map(flat, said.split("\n")) if re.match(rf"\W*{self.label} ?:", x)]
-            if not lines:
+            lines = [flat(x) for x in said.split("\n")]
+            at = [i for i, x in enumerate(lines) if re.match(rf"\W*{self.label}[^:\d]{{0,40}}:", x)]
+            if not at:
                 return [f"la ligne « {self.label} : » manque"]
-            said = lines[-1]
+            said = lines[at[-1]].split(":", 1)[1].strip() or " ".join(lines[at[-1] + 1:])
+            said = re.sub(r"\blignes? \d+", "", said)
         said, out = flat(said), []
         has = lambda word: re.search(rf"(?<![\w-]){re.escape(flat(word))}(?!\w)", said)
         lost = [w for w in self.truth() if not any(has(x) for x in w.split("|"))]
@@ -305,7 +307,7 @@ class RevueCode(Answer):
 
     def truth(self):
         line = self.bad + 5  # la ligne du fichier : certains la designent par son numero
-        return [f"Calcul{self.bad}|ligne {line}|cs:{line}|line {line}|l{line}", "zero|/ 0|/0|v/0|DivideByZeroException"]  # la bonne ligne, et la bonne raison
+        return [f"Calcul{self.bad}|ligne {line}|cs:{line}|line {line}|l{line}", "zero|/ 0|/0|v/0|par 0|by 0|nul|DivideByZeroException"]  # la bonne ligne, et la bonne raison
 
 
 class Architecture(Answer):

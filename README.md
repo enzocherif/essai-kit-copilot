@@ -1,7 +1,7 @@
 <h1 align="center">Boîte à outils Copilot économe</h1>
 
 <p align="center"><b>Des demandes moins chères dans le chat de GitHub Copilot : −24 % sur du code, −66 % avec des tickets, un wiki ou un pipeline.</b><br>
-Mesuré dans le vrai VS Code, sur 198 demandes posées deux fois. Vous changez une seule chose : l'agent choisi dans la liste du chat de VS Code.</p>
+Première mesure dans VS Code, sur 198 demandes posées deux fois, avec un compte gratuit et un modèle rapide. En ligne de commande, moins sur du code : −12 % avec Haiku (pas encore prouvé), −18 % avec Sonnet. Vous changez une seule chose : l'agent choisi dans la liste du chat de VS Code.</p>
 
 <p align="center">
 <a href="https://github.com/enzocherif/essai-kit-copilot/actions/workflows/essai.yml"><img alt="Tests Windows" src="https://github.com/enzocherif/essai-kit-copilot/actions/workflows/essai.yml/badge.svg"></a>
@@ -46,7 +46,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    V([Votre demande]) --> E["<b>Agent Eco</b><br>une dizaine d'outils<br>au lieu de 19 à 185"]
+    V([Votre demande]) --> E["<b>Agent Eco</b><br>une dizaine d'outils<br>au lieu de 25 à 168"]
     E <-->|une commande| F["<b>Filtre</b><br>ne garde que l'utile"]
     F <--> M[("Tickets, wiki,<br>pipelines")]
     E -->|j'ai fini| T["<b>Vos tests</b><br>réussis : réponse"]
