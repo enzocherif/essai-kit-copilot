@@ -7,12 +7,12 @@ permissions:
 jobs:
   sonde:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 9
     strategy:
       fail-fast: false
       matrix:
-        resume: ["0.12", "0.15", "0.2"]
-        bras: [peu, terminal]
+        resume: ["0.2"]
+        bras: [peu]
         part: [0]
     steps:
       - uses: actions/checkout@v4
@@ -23,5 +23,5 @@ jobs:
         with:
           node-version: "24"
       - run: npm install -g @github/copilot
-      - run: python -X utf8 simulation/etude.py --bras ${{ matrix.bras }} --suite 20 --fois 1 --debut $((701 + 5 * ${{ matrix.part }})) --resume "${{ matrix.resume }}" --sortie resultats.json
+      - run: SONDE=1 python -X utf8 simulation/etude.py --bras ${{ matrix.bras }} --suite 2 --fois 1 --debut $((701 + 5 * ${{ matrix.part }})) --resume "${{ matrix.resume }}" --sortie resultats.json
       - run: python -X utf8 -c "import base64,zlib;d=base64.b64encode(zlib.compress(open('resultats.json','rb').read(),9)).decode();print('\n'.join('DONNEES '+d[i:i+4000] for i in range(0,len(d),4000)))"
