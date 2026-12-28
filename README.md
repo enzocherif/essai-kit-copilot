@@ -12,8 +12,8 @@ Mesuré dans le vrai VS Code, sur 198 demandes posées deux fois. Vous changez u
 <p align="center"><a href="#essayer">Essayer</a> · <a href="#installer">Installer</a> · <a href="kit/LISEZMOI.md">Notice</a> · <a href="ETUDE.md">L'étude</a></p>
 
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-vscode-sombre.svg">
-<img alt="Réponses justes et crédits par demande dans VS Code, sans et avec la boîte à outils" src="mesures/images/etude-vscode-clair.svg" width="100%">
+<source media="(prefers-color-scheme: dark)" srcset="etude/images/vscode-sombre.svg">
+<img alt="Réponses justes et crédits par demande dans VS Code, sans et avec la boîte à outils" src="etude/images/vscode-clair.svg" width="100%">
 </picture>
 
 ## Les résultats
@@ -26,18 +26,19 @@ Mesuré dans le vrai VS Code, sur 198 demandes posées deux fois. Vous changez u
 
 - **Crédit** : l'unité de facturation de Copilot, 0,01 $.
 - **En moyenne, −47 %** sur nos vingt types de demandes. Cette moyenne est tirée vers le haut par les serveurs, et par la relecture de documents qu'un petit programme fait maintenant sans IA (−92 %). Une demande isolée peut s'en écarter, et parfois coûter plus cher.
-- **Face à un Copilot déjà bien réglé**, avec très peu d'outils : −32 %, sur 2 000 cas simulés.
 - **Avec Haiku et Sonnet** aussi : −27 % avec Haiku, −25 % avec Sonnet, sur 100 demandes dans Copilot en ligne de commande. Sur du code seul, −12 % et −18 %.
-- **Pas encore prouvé** : Haiku et Sonnet dans VS Code même, et Opus. L'essai dans VS Code utilisait l'offre gratuite, où Copilot choisit un modèle rapide (MAI Code 2 Flash ou GPT-6 Luna). [Ce qui est prouvé, et ce qui ne l'est pas](ETUDE.md#3-ce-qui-est-prouvé-et-ce-qui-ne-lest-pas).
+- **Une étude plus complète démarre le 1er janvier 2027**, avec Haiku, Sonnet et GPT-6 Luna. Les règles sont publiées avant les essais : [protocole](PROTOCOLE.md).
+- **Pas encore prouvé** : Haiku et Sonnet dans VS Code même, et Opus. L'essai dans VS Code utilisait l'offre gratuite, où Copilot choisit un modèle rapide (MAI Code 2 Flash ou GPT-6 Luna). [Les limites](ETUDE.md#6-limites).
 
 ## Le problème
 
 Un modèle d'IA n'a pas de mémoire. Pour changer une ligne, Copilot fait environ cinq allers-retours avec lui, et **renvoie tout à chaque fois**, à commencer par le mode d'emploi de tous ses outils.
 
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-appels-sombre.svg">
-<img alt="La taille de ce qui est envoyé à chaque aller-retour" src="mesures/images/etude-appels-clair.svg" width="100%">
-</picture>
+```mermaid
+flowchart LR
+    A["<b>1.</b> Lire"] --> B["<b>2.</b> Chercher"] --> C["<b>3.</b> Modifier"] --> D["<b>4.</b> Tester"] --> E["<b>5.</b> Répondre"]
+    T["Liste d'outils<br>+ consignes<br>+ toute la conversation"] -.->|renvoyés à chaque étape| A & B & C & D & E
+```
 
 <sub>Un token est un morceau de mot : 1 000 tokens font environ 750 mots.</sub>
 
@@ -59,13 +60,6 @@ flowchart LR
 | **Filtre** | Faire lire 200 tickets au modèle pour en trouver un |
 | **Relecture sans IA** | Faire relire un document entier par le modèle pour trouver un lien cassé |
 | **Contrôle final** | Découvrir plus tard que les tests ne passent plus |
-
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-avant-apres-sombre.svg">
-<img alt="La même demande, avec Copilot bien réglé puis avec la boîte à outils" src="mesures/images/etude-avant-apres-clair.svg" width="100%">
-</picture>
-
-<sub>Moyenne de 2 000 cas simulés, face à un Copilot déjà bien réglé.</sub>
 
 ## Essayer
 
@@ -122,29 +116,22 @@ La suite, et quoi faire si ça ne marche pas : [la notice](kit/LISEZMOI.md).
 
 ## La facture ne vient pas que de là
 
-Pour un développeur, les relectures automatiques de pull requests peuvent coûter plus que tout le reste. Elles se règlent sur GitHub, sans rien installer. Dans l'exemple ci-dessous, la boîte à outils seule n'enlève que 15 % : elle n'agit pas sur ces relectures.
-
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-leviers-sombre.svg">
-<img alt="La consommation mensuelle d'un développeur, en changeant une chose à la fois" src="mesures/images/etude-leviers-clair.svg" width="100%">
-</picture>
-
-Où cliquer, avec un message prêt pour l'administrateur : [réduire la facture](kit/FACTURE.md).
+Pour un développeur, les relectures automatiques de pull requests peuvent coûter plus que tout le reste. Elles se règlent sur GitHub, sans rien installer. Où cliquer, avec un message prêt pour l'administrateur : [réduire la facture](kit/FACTURE.md).
 
 ## Les longues conversations
 
 Avec Haiku, tout change au-delà de 100 000 tokens : **le prix est multiplié par cinq**, et Copilot en ligne de commande dépasse sans prévenir.
 
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-conversations-sombre.svg">
-<img alt="Crédits dépensés dans une conversation de 28 demandes avec Haiku" src="mesures/images/etude-conversations-clair.svg" width="100%">
+<source media="(prefers-color-scheme: dark)" srcset="etude/images/conversations-sombre.svg">
+<img alt="Crédits dépensés dans une conversation de 28 demandes avec Haiku" src="etude/images/conversations-clair.svg" width="100%">
 </picture>
 
-La boîte à outils règle Copilot pour rester sous cette limite. Ce réglage seul fait l'essentiel : vous pouvez aussi le faire sans elle ([le détail](ETUDE.md#6-quand-le-gain-baisse)).
+La boîte à outils règle Copilot pour rester sous cette limite. Ce réglage seul fait l'essentiel : vous pouvez aussi le faire sans elle ([le détail](ETUDE.md#dans-une-longue-conversation)).
 
 ## Quand elle aide moins
 
-- **Beaucoup de serveurs branchés, longue conversation** : le gain se dilue. En simulation, il passe de 52 % après une demande à 27 % après dix.
+- **Sur du petit code avec Haiku, en ligne de commande** : −12 % seulement, et l'essai ne suffit pas à le prouver.
 - **Un gain qui reste sous le forfait de votre licence ne baisse pas la facture.** Il laisse de la place pour un modèle plus fort.
 - **En mode Local ou Ask**, le contrôle final ne tourne pas.
 - **Elle ne bloque aucune commande** : faire un commit avant chaque tâche.
@@ -157,18 +144,8 @@ La boîte à outils règle Copilot pour rester sous cette limite. Ce réglage se
 | [Réduire la facture](kit/FACTURE.md) | Tout ce qui coûte, du plus rentable au moins rentable |
 | [Serveurs MCP](kit/MCP.md) | Brancher tickets, wiki, pipelines |
 | **[L'étude](ETUDE.md)** | Les essais, et pourquoi ça marche, du plus simple au plus technique |
-| [Quinze métiers](simulation/METIERS.md) | Un mois simulé pour chacun, avec 12 800 crédits par personne |
-| [Plan de test](PLAN-DE-TEST.md) | Refaire les essais, ou les lancer sur vos tâches |
+| [Protocole](PROTOCOLE.md) | Comment la nouvelle étude est menée, et comment la refaire |
 
-<details>
-<summary>Annexes : fiches des essais, statistiques, historique</summary>
-
-- [Les vingt tests](simulation/FICHES.md), chacun lancé sur cent cas
-- [Anciens essais dans VS Code](mesures/STATISTIQUES.md), versions 6 à 8
-- [Fidélité du simulateur](simulation/SIMULATION.md)
-- [Dépôts comparés](historique/DEPOTS.md)
-- [Versions](kit/VERSIONS.md) et [journal complet](historique/JOURNAL.md), échecs compris
-
-</details>
+Et aussi : [dépôts comparés](etude/DEPOTS.md), [changements par version](kit/VERSIONS.md).
 
 <sub>Projet personnel, sans lien avec GitHub ni Microsoft.</sub>

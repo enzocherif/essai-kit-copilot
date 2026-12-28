@@ -186,21 +186,21 @@ def test_every_way_to_write_the_same_call(tmp_path,words):
     """Vu avec de vrais modeles : ils ecrivent --query x, --query=x, ou le mot tout seul."""
     project(tmp_path);first=run(tmp_path,"appel",*SAME[0]).stdout;o=run(tmp_path,"appel",*words).stdout;assert re.sub(r"r\d+","r",o)==re.sub(r"r\d+","r",first) and re.search(r'^\[\{"titre":"maintenance"',o,re.M)
 def test_search_the_last_answer(tmp_path):
-    sys.path.insert(0,str(SIMULATED.parent));import donnees
+    sys.path.insert(0,str(SERVERS.parent));import donnees
     d=donnees.tickets("85");project(tmp_path);run(tmp_path,"appel","tickets","lister_tickets")
     for words in(["fouiller",d["code"]],["fouiller","r1",d["code"]],["appel","tickets","fouiller",d["code"]]): assert d["phrase"] in run(tmp_path,*words).stdout,words
     assert "Unknown ref" in run(tmp_path/".vscode","fouiller","mot").stdout
 @pytest.mark.parametrize("words",[["find={}"],["{}"],["--filtre","{}"],["description={}"],["--search={}"]])
 def test_an_unknown_field_is_a_search(tmp_path,words):
     """Vu avec de vrais modeles : ils inventent un filtre que le serveur n'a pas."""
-    sys.path.insert(0,str(SIMULATED.parent));import donnees
+    sys.path.insert(0,str(SERVERS.parent));import donnees
     d=donnees.tickets("85");project(tmp_path);o=run(tmp_path,"appel","tickets","lister_tickets",*[w.format(d["code"]) for w in words]).stdout
     assert d["phrase"] in o and f'"id":{d["ticket"]}' in o and "[1 of 80 items match" in o and len(o)<1500
 def test_find_in_a_page(tmp_path): project(tmp_path);o=run(tmp_path,"appel","wiki","lire_page","titre=maintenance","find=Delais en vigueur").stdout;assert "Delais en vigueur" in o and len(o)<4500
 def test_a_page_read_after_a_search_shows_the_right_part(tmp_path):
     """La recherche et la lecture sont deux programmes differents : le second connait les mots du premier."""
     found=0
-    sys.path.insert(0,str(SIMULATED.parent));from demandes import TASKS
+    sys.path.insert(0,str(SERVERS.parent));from demandes import TASKS
     for seed in range(1,21):
         t=TASKS["LireWiki"](seed);(tmp_path/str(seed)).mkdir();project(tmp_path/str(seed),seed=str(t.seed));page=re.search(r"du module (\w+)",t.question)[1];op=re.search(r"operation (\w+)",t.question)[1]
         run(tmp_path/str(seed),"appel","wiki","chercher_pages",f"query={page} {op}");o=run(tmp_path/str(seed),"appel","wiki","lire_page",f"titre={page}").stdout;found+=all(re.search(rf"\b{x}\b",o) for x in t.truth())
@@ -212,9 +212,9 @@ def test_the_wrong_answer_named(tmp_path):
 def test_items_with_some_of_the_words():
     a=M.Answers(4000);a.keep(json.dumps([{"id":i,"t":f"module {i}"} for i in range(9)]+[{"id":99,"t":"module B47 en panne"}]));o=a.search({"ref":"r1","query":"module B47 arret"});assert "2 of the 3" in o and '"id":99' in o and '"id":3' not in o
 def test_best_title_first(): r=[{"titre":f"page {i}","texte":"module maintenance "*9} for i in range(9)]+[{"titre":"Maintenance","texte":"x"}];assert M.best_first(r,["module","maintenance"])[0]["titre"]=="Maintenance" and M.best_first(r,[]) is r and M.best_first(r,["zut"])==r
-SIMULATED = Path(__file__).resolve().parent.parent / "simulation" / "serveur.py"
+SERVERS = Path(__file__).resolve().parent.parent / "etude" / "serveur.py"
 def project(tmp,seed="85",place=".vscode/mcp.json",wrap=False,**more):
-    raw=[sys.executable,str(SIMULATED)];one=lambda n:raw+[n,seed];filtered=lambda c:[sys.executable,str(Path(M.__file__)),"filtre","--outils","x","--",*c]
+    raw=[sys.executable,str(SERVERS)];one=lambda n:raw+[n,seed];filtered=lambda c:[sys.executable,str(Path(M.__file__)),"filtre","--outils","x","--",*c]
     servers={n:{"command":c[0],"args":c[1:]} for n in("tickets","wiki","pipelines") for c in[filtered(one(n)) if wrap else one(n)]};servers.update(more)
     p=tmp/place;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps({"servers":servers}),encoding="utf-8")
 def test_call_lists_tools(tmp_path):
@@ -222,7 +222,7 @@ def test_call_lists_tools(tmp_path):
     assert len(run(tmp_path,"appel","tickets").stdout.strip().split("\n"))==46
 @pytest.mark.parametrize("wrap",[False,True])
 def test_call_and_search_again_in_another_process(tmp_path,wrap):
-    sys.path.insert(0,str(SIMULATED.parent));import donnees
+    sys.path.insert(0,str(SERVERS.parent));import donnees
     d=donnees.tickets("85");project(tmp_path,wrap=wrap);o=run(tmp_path,"appel","tickets","lister_tickets","champs=id,description").stdout;ref=re.search(r"fouiller (r\d+)",o)[1];assert "[CUT" in o and len(o)<5000
     x=run(tmp_path,"fouiller",ref,d["code"]).stdout;assert d["phrase"] in x and str(d["ticket"]) in x and "1 of" in x
     assert d["phrase"] in run(tmp_path,"fouiller","r999",d["code"]).stdout
@@ -232,7 +232,7 @@ def test_call_types(tmp_path):
 @pytest.mark.parametrize("args,words",[(("rien",),"Serveur rien absent"),(("tickets","zut"),"Pas d'outil zut"),(("tickets","lister_tickets","zut=1"),"pas de champ zut"),(("tickets","lister_tickets","--view","[1, 5]"),"pas de champ view"),(("tickets","lister_tickets","limite=beaucoup"),"Echec")])
 def test_call_mistakes(tmp_path,args,words): project(tmp_path);o=run(tmp_path,"appel",*args);assert o.returncode==1 and words in o.stdout and "Traceback" not in o.stderr
 def test_call_dead_server(tmp_path): project(tmp_path,mort={"command":sys.executable,"args":["-c","1"]},absent={"command":"programme-absent"});assert "Echec" in run(tmp_path,"appel","mort").stdout and "Echec" in run(tmp_path,"appel","absent").stdout
-def test_private_file_too(tmp_path): project(tmp_path);project(tmp_path,place=".github/eco/serveurs.json",seul={"command":sys.executable,"args":[str(SIMULATED),"wiki","3"]});assert run(tmp_path,"appel","seul").returncode==0;(tmp_path/".github/eco/serveurs.json").write_text(json.dumps({"servers":{"prive":{"command":sys.executable,"args":[str(SIMULATED),"wiki","3"]}}}),encoding="utf-8");assert run(tmp_path,"appel","prive").returncode==0 and run(tmp_path,"appel","tickets").returncode==0 and "prive" in run(tmp_path,"mesurer").stdout
+def test_private_file_too(tmp_path): project(tmp_path);project(tmp_path,place=".github/eco/serveurs.json",seul={"command":sys.executable,"args":[str(SERVERS),"wiki","3"]});assert run(tmp_path,"appel","seul").returncode==0;(tmp_path/".github/eco/serveurs.json").write_text(json.dumps({"servers":{"prive":{"command":sys.executable,"args":[str(SERVERS),"wiki","3"]}}}),encoding="utf-8");assert run(tmp_path,"appel","prive").returncode==0 and run(tmp_path,"appel","tickets").returncode==0 and "prive" in run(tmp_path,"mesurer").stdout
 def test_connect_servers(tmp_path):
     project(tmp_path);f=tmp_path/".github/copilot-instructions.md";f.parent.mkdir(exist_ok=True);f.write_text("# Regles\n\nUne regle.\n",encoding="utf-8")
     assert run(tmp_path,"brancher","tickets","--outils","lister_tickets").returncode==0 and run(tmp_path,"brancher","wiki","--outils","lire_page").returncode==0;t=f.read_text(encoding="utf-8");assert t.startswith("# Regles\n\nUne regle.\n\n<!-- serveurs -->") and t.count("# Servers")==1 and "appel tickets lister_tickets`" in t and "- lire_page(titre?)" in t and M.tokens(t)<400
@@ -242,7 +242,7 @@ def test_connect_servers(tmp_path):
 @pytest.mark.parametrize("seed",range(1,101))
 def test_hundred_answers_from_the_terminal(tmp_path,seed):
     """Chercher un mot dans une reponse coupee, sans serveur : cent jeux de donnees."""
-    sys.path.insert(0,str(SIMULATED.parent));import donnees
+    sys.path.insert(0,str(SERVERS.parent));import donnees
     d=donnees.tickets(seed);a=M.OnDisk(4000,tmp_path);x=a.slim({"content":[{"type":"text","text":json.dumps(d["items"],ensure_ascii=False)}]},{})["content"][0]["text"];ref=re.search(r"fouiller (r\d+)",x)
     assert d["phrase"] in (M.OnDisk(4000,tmp_path).search({"ref":ref[1],"query":d["code"]}) if ref else x)
 
@@ -282,3 +282,34 @@ def test_remote_list_in_pages(tmp_path):
         def log_message(self,*a): pass
     h=http.server.ThreadingHTTPServer(("127.0.0.1",0),H);threading.Thread(target=h.serve_forever,daemon=True).start();project(tmp_path,loin={"url":f"http://127.0.0.1:{h.server_port}/"})
     assert f"{len(B.TOOLS)} outils" in run(tmp_path,"mesurer","--serveur","loin").stdout.replace("   "," ") and "Le texte utile" in run(tmp_path,"appel","loin","ressource").stdout;h.shutdown()
+
+# ---------------------------------------------------------------- longs journaux
+def answer(text, limit=4000):
+    a = M.Answers(limit)
+    return a, a.slim({"content": [{"type": "text", "text": text}]}, {"execution": 1})["content"][0]["text"]
+
+
+def test_the_cause_in_a_long_log_is_shown_at_once():
+    sys.path.insert(0, str(SERVERS.parent))
+    import donnees
+    found = 0
+    for seed in range(1, 101):
+        d = donnees.pipelines(seed)
+        a, shown = answer(donnees.journal(d))
+        assert len(shown) < 4600
+        found += d["cause"] in shown
+        if "CUT" in shown and "CS0246" in d["cause"]:
+            assert d["cause"] in a.search({"ref": "r1", "query": "error"})
+    assert found == 100
+
+
+def test_the_same_line_many_times_does_not_hide_the_rare_one():
+    a, _ = answer("\n".join(f"0 Error(s) dans le projet {i}" for i in range(500)) + "\nerror CS1: vraie cause\n" + "\n".join(f"0 Error(s) dans le projet {i}" for i in range(500)))
+    text = a.search({"ref": "r1", "query": "error"})
+    assert "vraie cause" in text and "[and 999 similar lines]" in text and "1001 of" in text
+    assert "501: error CS1" in a.search({"ref": "r1", "query": "vraie"}) and "[1001 of 1001 lines match, 11 to 20 shown]" in a.search({"ref": "r1", "query": "error", "offset": 10})
+
+
+def test_ordinary_text_is_not_a_log():
+    page = "\n\n".join(f"Partie {i}. Une erreur de type {'abcdefghij'[i % 10]}{'klmnopqrst'[i // 10 % 10]} est possible." for i in range(200))
+    assert answer(page, 1000)[1].startswith("Partie 0") and "look like a problem" not in answer(page, 1000)[1]

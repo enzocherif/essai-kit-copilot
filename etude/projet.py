@@ -2,7 +2,7 @@
 
 Il existe en plusieurs versions, qui ne different que par la boite a outils : sans, complete, ou complete moins une piece.
 """
-import json, os, re, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, signal, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -14,6 +14,26 @@ PIECES = ("liste", "regles", "controle", "filtre")
 
 def run(args, **kw):
     return subprocess.run([str(a) for a in args], capture_output=True, text=True, encoding="utf-8", errors="replace", **{"timeout": 300, **kw})
+
+
+def bounded(args, limit, **kw):
+    """Lance un programme et tout ce qu'il lance. Au bout de `limit` secondes, tout est arrete, aussi sous Windows ou `copilot` est un .cmd."""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        p = subprocess.Popen([str(a) for a in args], stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=os.name != "nt", **kw)
+        try:
+            code = p.wait(limit)
+        except subprocess.TimeoutExpired:
+            code = None
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, timeout=60)
+            else:
+                os.killpg(p.pid, signal.SIGKILL)
+            p.wait(60)
+        texts = []
+        for file in (out, err):
+            file.seek(0)
+            texts.append(file.read().decode("utf-8", "replace"))
+    return code, texts[0], texts[1]
 
 
 class Project:
@@ -30,7 +50,7 @@ class Project:
         self.git("init", "-q")
         if kit:
             self.install()
-        self.git("add", "-A")
+        self.git("add", "-A", "-f")
         self.git("commit", "-qm", "depart")
         self.start = self.git("rev-parse", "HEAD").stdout.strip()
 
@@ -83,13 +103,18 @@ class Project:
     def ready(self, task):
         """Remet le projet a zero, puis pose les fichiers du cas."""
         self.git("reset", "-q", "--hard", self.start)
-        self.git("clean", "-fdq")
+        self.git("clean", "-fdxq")
         self.seed.write_text(str(task.seed), encoding="utf-8")
         for files in filter(None, (task.files, task.later)):
             for name, text in files.items():
                 self.write(name, text)
-            self.git("add", "-A")
+            self.git("add", "-A", "-f")
             self.git("commit", "-qm", "variante", "--allow-empty")
+
+    def changes(self):
+        """Ce que Copilot a change dans les fichiers."""
+        self.git("add", "-A")
+        return self.git("diff", "--cached", "HEAD").stdout[:20000]
 
     def attached(self, needed):
         """Les serveurs branches directement a Copilot : ceux qu'il faut, sans la boite a outils ou sans son filtre."""

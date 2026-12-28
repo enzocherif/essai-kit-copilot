@@ -19,10 +19,12 @@ from demandes import TASKS
 ARMS = {"sans": (False, "", "", "", ""), "sans-bas": (False, "", "low", "", ""), "sans-fenetre": (False, "", "", "default", ""),
         "avec": (True, "", "", "default", ""), "avec-bas": (True, "", "low", "default", ""), "avec-resume": (True, "", "", "default", "0.4"),
         **{f"moins-{p}": (True, p, "", "default", "") for p in projet.PIECES}}
-LIMIT = 900  # secondes par demande
+LIMIT, PAUSE = 900, 180  # secondes : par demande, et avant de refaire un cas en panne
 WORK = ["RegleDotnet", "OutilPython", "PageWeb", "CodeEmbarque", "Deploiement", "Infrastructure", "ParametreSites", "AjoutTests", "MajDocument", "RevueCode", "ReparerCI", "CauseEchec"]
 FACTS = ["Journal", "EcartsConfig", "Exigences"]
 MEMORY = ["ChercherTicket", "CompterTickets", "LireWiki"]  # redemandees plus tard : leur question ne sert qu'une fois par conversation, donc le rappel est sans ambiguite
+QUOTA = re.compile(r"quota|insufficient credit|out of credit|usage limit|payment required|\b402\b", re.I)
+KEPT = re.compile(r'"type": ?"(tool\.execution_start|session\.tool_baseline|session\.compaction_complete|assistant\.message)"')
 RECALL = "De memoire, sans rien relire ni relancer : quelle etait ta reponse a cette demande de tout a l'heure ? « {} »"
 TOKEN = "COPILOT_GITHUB_TOKEN"
 
@@ -66,15 +68,12 @@ class Side:
         args += ["--context", self.window] if self.window else []
         args += ["--reasoning-effort", self.effort] if self.effort else []
         begin = time.time()
-        try:
-            done = projet.run(args, cwd=self.project.folder, env=env, timeout=LIMIT)
-            return done.stdout, f"copilot : code {done.returncode}, {done.stderr[-200:]}" if done.returncode else "", round(time.time() - begin)
-        except projet.subprocess.TimeoutExpired:
-            return "", "trop long", LIMIT
+        code, out, err = projet.bounded(args, LIMIT, cwd=self.project.folder, env=env)
+        return "trop long" if code is None else f"copilot : code {code}, {(err or out)[-300:]}" if code else "", round(time.time() - begin)
 
     def one(self, turns, seed, about):
         """Une conversation, d'un ou de plusieurs tours. Rend une ligne par tour."""
-        talk, home, rows, tasks, read_before = str(uuid.uuid4()), self.base / f"copilot-{uuid.uuid4().hex[:8]}" if os.environ.get(TOKEN) else None, [], {}, 0
+        talk, home, rows, tasks, read_before, lines_before, listed = str(uuid.uuid4()), self.base / f"copilot-{uuid.uuid4().hex[:8]}" if os.environ.get(TOKEN) else None, [], {}, 0, 0, 0
         log = (home or Path(os.environ.get("COPILOT_HOME") or Path.home() / ".copilot")) / "session-state" / talk / "events.jsonl"
         needed = sorted({TASKS[t].server for t in turns if isinstance(t, str) and TASKS[t].server})
         for number, turn in enumerate(turns):
@@ -83,20 +82,36 @@ class Side:
                 tasks[number] = TASKS[turn](seed + 500 * (number > 13), self.project.folder)
                 self.project.ready(tasks[number])
             task = tasks[turn[1] if recall else number]
-            text, broken, seconds = self.ask(RECALL.format(task.question) if recall else task.question, talk, number == 0, "eco" if len(turns) > 1 else task.agent, home, self.project.attached(needed))
+            broken, seconds = self.ask(RECALL.format(task.question) if recall else task.question, talk, number == 0, "eco" if len(turns) > 1 else task.agent, home, self.project.attached(needed))
             raw = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
             read = (sessions.read_session(log) if raw else None) or {"detail": [], "modeles": ""}
             calls, read_before = read["detail"][read_before:], len(read["detail"])
-            events = [json.loads(x) for x in raw.splitlines() if x.startswith("{") and ('"tool.execution_start"' in x[:200] or '"session.tool_baseline"' in x[:200] or '"session.compaction_complete"' in x[:200])]
-            tools = [len(e["data"].get("tools") or []) for e in events if e["type"] == "session.tool_baseline"]
+            events = list(filter(None, (self.event(x) for x in raw.split("\n")[lines_before:])))
+            lines_before = raw.count("\n")
+            said = [e["data"]["content"] for e in events if e["type"] == "assistant.message" and not e.get("agentId") and (e["data"].get("content") or "").strip()]
+            final, spent = said[-1] if said else "", round(sum(c["credits"] for c in calls), 5)  # la reponse est le dernier message
+            if not broken and not spent:
+                broken = "copilot : aucun credit enregistre"
+            changes = "" if recall else self.project.changes()
+            listed = ([len(e["data"].get("tools") or []) for e in events if e["type"] == "session.tool_baseline"] or [listed])[-1]
             sizes = [int(x) for x in re.findall(r'"maxPromptTokens":(\d+)', raw)]
             rows.append({**about, "graine": seed, "bras": self.arm, "modele": self.model, "vrai_modele": read["modeles"], "tour": number + 1, "demande": type(task).__name__, "rappel": recall,
-                         "defauts": [broken] if broken else self.judge(task, text), "credits": round(sum(c["credits"] for c in calls), 5), "appels": [[c["lus"], c["cache"], c["ecrits"], round(c["credits"], 5)] for c in calls],
-                         "outils": tools[-1] if tools else 0, "gestes": [e["data"].get("toolName") for e in events if e["type"] == "tool.execution_start"], "fenetre": max(sizes, default=0),
-                         "resumes": sum(e["type"] == "session.compaction_complete" and bool(e["data"].get("success")) for e in events), "secondes": seconds, "heure": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "reponse": text[-6000:]})
+                         "defauts": [broken] if broken else self.judge(task, final), "credits": spent, "appels": [[c["lus"], c["cache"], c["ecrits"], round(c["credits"], 5)] for c in calls],
+                         "outils": listed, "gestes": [e["data"].get("toolName") for e in events if e["type"] == "tool.execution_start"], "fenetre": max(sizes, default=0),
+                         "resumes": sum(e["type"] == "session.compaction_complete" and bool(e["data"].get("success")) for e in events), "secondes": seconds, "heure": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "panne": broken if broken != "trop long" else "", "reponse": final, "avant": said[:-1], "changements": changes})
             yield rows[-1]
+            if rows[-1]["panne"]:
+                break
         if home:
             shutil.rmtree(home, ignore_errors=True)
+
+    @staticmethod
+    def event(line):
+        """Une ligne du journal de Copilot, si elle nous sert. Une ligne coupee est ignoree."""
+        try:
+            return json.loads(line) if line.startswith("{") and KEPT.search(line[:200]) else None
+        except ValueError:
+            return None
 
     @staticmethod
     def judge(task, text):
@@ -106,6 +121,11 @@ class Side:
             return [f"controle impossible : {type(exc).__name__} {exc}"[:200]]
 
 
+def save(path, row):
+    with open(path, "a", encoding="utf-8") as file:
+        file.write(json.dumps(row) + "\n")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--modele", required=True)
@@ -113,35 +133,44 @@ def main():
     p.add_argument("--demandes", nargs="+", default=list(TASKS), choices=list(TASKS))
     p.add_argument("--graines", nargs="+", type=int, required=True)
     p.add_argument("--longues", action="store_true", help="des conversations de 28 demandes, au lieu de demandes seules")
-    p.add_argument("--max-credits", type=float, default=10, help="une fois depasse, plus aucun cas n'est lance")
+    p.add_argument("--max-credits", type=float, default=10, help="une fois depasse, plus rien n'est lance")
     p.add_argument("--serie", default="essai")
     p.add_argument("--sortie", default="resultats.jsonl")
     p = p.parse_args()
     if not shutil.which("copilot"):
         sys.exit("Copilot en ligne de commande est introuvable : npm install -g @github/copilot, puis copilot login.")
     base, spent = Path(tempfile.mkdtemp(prefix="etude-")), 0.0
+    failed = 0
     sides = {arm: Side(base, arm, p.modele) for arm in p.bras}
     cases = [(s, plan(s)) for s in p.graines] if p.longues else [(s, [n]) for s in p.graines for n in p.demandes]
     random.Random(f"cas-{p.graines}-{p.demandes}").shuffle(cases)
     for seed, turns in cases:
         arms = [a for a in p.bras if len(turns) > 1 or useful(a, turns[0])]
         random.Random(f"ordre-{seed}-{turns[0]}-{p.modele}").shuffle(arms)
-        if spent >= p.max_credits:
-            print(f"Limite de {p.max_credits} credits atteinte : les cas suivants ne sont pas lances.", flush=True)
-            break
         for place, arm in enumerate(arms):
-            for attempt in (1, 2):  # une panne de Copilot, sans aucun credit facture, est refaite une fois
-                rows = []
-                for row in sides[arm].one(turns, seed, {"serie": p.serie, "place": place + 1, "tentative": attempt}):
-                    rows.append(row)
-                    spent += row["credits"]
-                    with open(p.sortie, "a", encoding="utf-8") as file:
-                        file.write(json.dumps(row, ensure_ascii=False) + "\n")
-                    print(f"{seed} {arm:<15}{row['tour']:>3} {'rappel ' if row['rappel'] else ''}{row['demande']:<16}{'juste' if not row['defauts'] else 'FAUX '} {row['credits']:>7.3f} credit {len(row['appels'])} appels {row['outils']} outils {row['secondes']} s   total {spent:.1f}   {'; '.join(row['defauts'])[:110]}", flush=True)
-                if sum(r["credits"] for r in rows) > 0:
+            for attempt in (1, 2):  # un cas ou Copilot tombe en panne est refait une fois ; les deux essais restent dans les resultats
+                about, broken = {"serie": p.serie, "place": place + 1, "tentative": attempt}, ""
+                try:
+                    for row in sides[arm].one(turns, seed, about):
+                        spent, broken = spent + row["credits"], row["panne"]
+                        save(p.sortie, row)
+                        print(f"{seed} {arm:<15}{row['tour']:>3} {'rappel ' if row['rappel'] else ''}{row['demande']:<16}{'juste' if not row['defauts'] else 'FAUX '} {row['credits']:>7.3f} credit {len(row['appels'])} appels {row['outils']} outils {row['secondes']} s   total {spent:.1f}   {'; '.join(row['defauts'])[:200]}", flush=True)
+                        if spent >= p.max_credits:
+                            print(f"Limite de {p.max_credits} credits atteinte : la suite n'est pas lancee.", flush=True)
+                            return
+                except Exception as exc:  # une erreur de ce programme ne doit pas arreter les autres cas
+                    broken = f"banc : {type(exc).__name__} {exc}"[:300]
+                    save(p.sortie, {**about, "graine": seed, "bras": arm, "modele": p.modele, "tour": 0, "demande": turns[0], "rappel": False, "defauts": [broken], "credits": 0, "appels": [], "panne": broken, "reponse": ""})
+                    print(f"{seed} {arm:<15} {broken}", flush=True)
+                if not broken:
+                    failed = 0
                     break
-            else:
-                sys.exit("Deux essais de suite sans aucun credit : verifier que `copilot` marche seul, avec ce modele et ce compte.")
+                if QUOTA.search(broken):
+                    sys.exit("Plus de credits : arret.")
+                failed += 1
+                if failed >= 8:
+                    sys.exit("Huit pannes de suite : verifier que `copilot` marche seul, avec ce modele et ce compte.")
+                time.sleep(PAUSE)
     print(f"Termine : {spent:.1f} credits.")
 
 

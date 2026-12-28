@@ -1,6 +1,6 @@
 """Donnees d'entreprise inventees, tirees au sort a partir d'un numero (la graine). La meme graine redonne toujours les memes donnees.
 
-Sert aux faux serveurs MCP (serveur.py) et au controle des reponses (metiers.py) : la bonne reponse est connue d'avance.
+Sert aux serveurs MCP (serveur.py) et au controle des reponses (demandes.py) : la bonne reponse est connue d'avance.
 """
 import random
 

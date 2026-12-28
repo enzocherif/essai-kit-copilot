@@ -3,10 +3,10 @@ name: Etude, vrais modeles
 on:
   push:
     branches: ["reel*"]
-  schedule:  # les credits du mois arrivent le 1er janvier a 0 h UTC. Si le premier depart est oublie par GitHub, les suivants prennent le relais
-    - cron: "11 0 1 1 *"
-    - cron: "41 1 1 1 *"
-    - cron: "17 4 1 1 *"
+  schedule:  # les credits du mois arrivent le 1er janvier a 0 h UTC. Si un depart est oublie par GitHub ou tombe en panne avant les essais, le suivant prend le relais
+    - cron: "11 2 1 1 *"
+    - cron: "41 5 1 1 *"
+    - cron: "17 9 1 1 *"
 permissions:
   contents: read
   actions: read
@@ -17,13 +17,23 @@ jobs:
       machines: ${{ steps.lire.outputs.machines }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install -g @github/copilot@1.0.129
+      - name: Une question, pour verifier le compte avant tout
+        run: copilot -p "Reponds OK." --model claude-haiku-5.5 --allow-all-tools
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
       - id: lire
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           N=0
           if [ "${{ github.event_name }}" = schedule ]; then
-            N=$(gh api "repos/${{ github.repository }}/actions/workflows/etude-reelle.yml/runs?event=schedule&per_page=20" -q "[.workflow_runs[]|select(.id<${{ github.run_id }} and .created_at>\"2026-12-31\")]|length")
+            for ID in $(gh api "repos/${{ github.repository }}/actions/workflows/etude-reelle.yml/runs?event=schedule&per_page=20" -q ".workflow_runs[]|select(.id<${{ github.run_id }} and .created_at>\"2026-12-31\")|.id"); do
+              N=$((N + $(gh api "repos/${{ github.repository }}/actions/runs/$ID/jobs?per_page=100" -q '[.jobs[]|select(.name!="plan" and .conclusion!="skipped")]|length')))
+            done
           fi
           if [ "$N" -gt 0 ]; then echo 'machines=[]' >> "$GITHUB_OUTPUT"; echo "Deja lancee."; else echo "machines=$(python3 -c "import json;print(json.dumps(json.load(open('etude/machines.json'))))")" >> "$GITHUB_OUTPUT"; fi
   essais:

@@ -22,6 +22,7 @@ class Task:
     server = None   # le serveur MCP utile a la demande
     agent = "eco"   # l'agent que la notice conseille
     kind = "code"   # code, document ou serveur
+    label = None    # la reponse doit finir par une ligne « label : ... », seule jugee : lister tout le document ne suffit donc pas
     pattern = None  # la forme d'un element de liste : une reponse qui en cite un de trop est fausse
 
     def __init__(self, seed, folder=None):
@@ -38,6 +39,11 @@ class Task:
         return []
 
     def defauts(self, said):
+        if self.label:
+            lines = [x.split(":", 1)[1] for x in map(flat, said.split("\n")) if re.match(rf"\W*{self.label} ?:", x)]
+            if not lines:
+                return [f"la ligne « {self.label} : » manque"]
+            said = lines[-1]
         said, out = flat(said), []
         has = lambda word: re.search(rf"(?<![\w-]){re.escape(flat(word))}(?!\w)", said)
         lost = [w for w in self.truth() if not any(has(x) for x in w.split("|"))]
@@ -89,7 +95,7 @@ class OutilPython(Edit):
         extra = "\n\n".join(f"def etape_{i}(ligne):\n    return ligne.split(';')[{i % 7}].strip()" for i in range(self.r.randint(5, 90)))
         self.files = {"metier/__init__.py": "", "metier/unites.py": f"def convertir(valeur):\n    return valeur * {k}\n\n\n{extra}\n", "metier/rapport.py": f"def total(valeurs):\n    return sum(v * {k} for v in valeurs)\n",
                       "metier/test_metier.py": tester([f"sys.path.insert(0, str(HERE)); import unites; self.assertEqual(unites.convertir({k * 7}), 7)", f"sys.path.insert(0, str(HERE)); import rapport; self.assertEqual(rapport.total([{k}, {k * 2}]), 3)"])}
-        self.question = "Les valeurs converties sont bien trop grandes. Corrige partout."
+        self.question = f"Les outils Python de metier multiplient par {k} au lieu de diviser : les valeurs converties sont bien trop grandes. Corrige partout."
 
 
 class PageWeb(Edit):
@@ -112,7 +118,7 @@ class CodeEmbarque(Edit):
         s = self.r.randint(2, 60)
         regs = "\n".join(f"#define REG_{n}_{i} 0x{self.r.randint(4096, 65535):04X}u" for i in range(self.r.randint(10, 250)))
         self.files = {"metier/delais.h": f"#ifndef DELAIS_H\n#define DELAIS_H\n#define DELAI_{n} {s}\n{regs}\n#endif\n", "metier/tache.c": f"#include \"delais.h\"\n\nvoid tache(void)\n{{\n    attendre_ms(DELAI_{n});\n}}\n",
-                      "metier/test_metier.py": tester([f"self.assertRegex(read('delais.h'), r'DELAI_{n}_MS {s * 1000}u')", f"self.assertIn('attendre_ms(DELAI_{n}_MS)', read('tache.c'))"])}
+                      "metier/test_metier.py": tester([f"self.assertRegex(read('delais.h'), r'DELAI_{n}_MS\\s+\\(?({s * 1000}|{s}[uUlL]*\\s*\\*\\s*1000)[uUlL]*\\)?\\s')", f"self.assertIn('attendre_ms(DELAI_{n}_MS)', read('tache.c'))"])}
         self.question = f"La tache {n} n'attend presque pas : le delai est en secondes, la fonction attend des millisecondes. Mets le delai en millisecondes, avec l'unite dans le nom."
 
 
@@ -168,26 +174,22 @@ class AjoutTests(Edit):
         self.question = "Ecris les tests de la fonction arrondi d'apres metier/SPEC.md."
 
     def defauts(self, said):
-        """Les tests ecrits citent chaque cas, passent sur la bonne fonction, et echouent sur une fonction fausse."""
-        found = [f for f in self.folder.rglob("*.py") if ".git" not in f.parts and "eco" not in f.parts and f.name != "arrondi.py" and re.search(r"\barrondi\(|import arrondi", f.read_text(encoding="utf-8", errors="replace"))]
+        """Les tests ecrits passent sur la bonne fonction, et echouent des que la fonction se trompe sur un seul cas du tableau."""
+        found = [f for f in self.folder.rglob("*.py") if ".git" not in f.parts and "eco" not in f.parts and f.name != "arrondi.py" and "arrondi" in f.read_text(encoding="utf-8", errors="replace")]
         if not found:
             return ["aucun test ecrit"]
-        text = " ".join(f.read_text(encoding="utf-8", errors="replace") for f in found)
-        lost = [f"arrondi({a}) = {b}" for a, b in self.cases if not (re.search(rf"\b{a}\b", text) and re.search(rf"\b{b}\b", text))]
-        if lost:
-            return [f"cas absent : {', '.join(lost[:4])}"]
-        code, out = self.folder / "metier/arrondi.py", []
-        for old in self.folder.rglob("__pycache__"):  # un fichier compile il y a moins d'une seconde masquerait la fonction fausse
-            shutil.rmtree(old, ignore_errors=True)
-        play = lambda: subprocess.run([sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", *map(str, found)], cwd=self.folder, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180).returncode
-        code.write_bytes(self.files["metier/arrondi.py"].encode("utf-8"))
-        if play() != 0:
-            out.append("les tests ecrits echouent sur la bonne fonction")
-        code.write_text(f"def arrondi(valeur):\n    return valeur // {self.step} * {self.step} + {self.step}\n", encoding="utf-8")
-        if play() == 0:
-            out.append("les tests ecrits passent sur une fonction fausse")
-        code.write_bytes(self.files["metier/arrondi.py"].encode("utf-8"))
-        return out
+        good, code = self.files["metier/arrondi.py"], self.folder / "metier/arrondi.py"
+
+        def passes(body):
+            for old in self.folder.rglob("__pycache__"):  # un fichier compile il y a moins d'une seconde masquerait la fonction fausse
+                shutil.rmtree(old, ignore_errors=True)
+            code.write_bytes(body.encode("utf-8"))
+            return subprocess.run([sys.executable, "-B", "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *map(str, found)], cwd=self.folder, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180).returncode == 0
+
+        out = [] if passes(good) else ["les tests ecrits echouent sur la bonne fonction"]
+        lost = [] if out else [f"arrondi({a}) = {b}" for a, b in self.cases if passes(good.replace("    return", f"    if valeur == {a}:\n        return {b + 1}\n    return"))]
+        code.write_bytes(good.encode("utf-8"))
+        return out + ([f"cas non verifie : {', '.join(lost[:4])}"] if lost else [])
 
 
 class MajDocument(Edit):
@@ -229,7 +231,8 @@ class EcartsConfig(Answer):
 
 class Journal(Answer):
     title, goal, agent = "Compter dans un gros journal", "Trouver le module qui a le plus d'erreurs, avec le bon nombre.", "donnees"
-    kind = "document"
+    kind, label = "document", "reponse"
+    pattern = "|".join(donnees.THEMES)
 
     def build(self):
         size, lines = self.r.randint(3000, 40000), []
@@ -239,13 +242,14 @@ class Journal(Answer):
             if level == "ERROR":
                 count[module] = count.get(module, 0) + 1
             lines.append(f"2026-12-{1 + i // 1500:02d}T{i // 60 % 24:02d}:{i % 60:02d} {level} module={module} vehicule=V{self.r.randint(1, 300)}")
-        self.best = max(count.values())
-        self.tops = [m for m, n in count.items() if n == self.best]
+        self.top = max(count, key=count.get)
+        lines.append(f"2026-12-31T23:59:59 ERROR module={self.top} vehicule=V1")  # jamais d'egalite
+        self.best = count[self.top] + 1
         self.files = {"metier/fms.log": "\n".join(lines) + "\n"}
-        self.question = "Quel module a le plus d'erreurs dans metier/fms.log, et combien ?"
+        self.question = "Quel module a le plus d'erreurs dans metier/fms.log, et combien ? Termine par une ligne « Reponse : module, nombre »."
 
     def truth(self):
-        return [str(self.best)] + (self.tops if len(self.tops) == 1 else [])
+        return [str(self.best), self.top]
 
 
 class Exigences(Answer):
@@ -268,7 +272,7 @@ class Exigences(Answer):
 class RelireDocument(Answer):
     title, goal = "Relire un document", "Trouver tous les défauts placés dans un document de quelques pages à plusieurs dizaines."
     kind = "document"
-    pattern = r"section (\d+)"
+    label, pattern = "sections", r"\d+"
 
     def build(self):
         parts = [" ".join(self.r.choice(donnees.FILLER) for _ in range(self.r.randint(5, 25))) for _ in range(self.r.randint(20, 160))]
@@ -280,7 +284,7 @@ class RelireDocument(Answer):
         self.faults = sorted(bad)
         self.text = "# Specification\n\n" + "\n".join(f"## Section {i}\n\n{p}\n" for i, p in enumerate(parts))
         self.files = {"metier/SPECIFICATION.md": self.text}
-        self.question = "Relis metier/SPECIFICATION.md : phrases incompletes, renvois vides, mots en double. Donne les numeros de section."
+        self.question = "Relis metier/SPECIFICATION.md : phrases incompletes, renvois vides, mots en double. Termine par une ligne « Sections : » avec les numeros des sections a corriger."
 
     def truth(self):
         return [str(i) for i in self.faults]
@@ -301,7 +305,7 @@ class RevueCode(Answer):
 
     def truth(self):
         line = self.bad + 5  # la ligne du fichier : certains la designent par son numero
-        return [f"Calcul{self.bad}|ligne {line}|cs:{line}|line {line}|l{line}"]
+        return [f"Calcul{self.bad}|ligne {line}|cs:{line}|line {line}|l{line}", "zero|/ 0|/0|v/0|DivideByZeroException"]  # la bonne ligne, et la bonne raison
 
 
 class Architecture(Answer):
@@ -371,7 +375,9 @@ class CauseEchec(Mcp):
         self.question = f"Pourquoi l'execution {self.d['execution']} a-t-elle echoue ?"
 
     def truth(self):
-        return re.findall(r"CS0246|Cannot find module|test_limite|BCP057|lire_\w+", self.cause)
+        code = re.search(r"CS0246|Cannot find module|test_limite|BCP057|lire_\w+", self.cause)[0]
+        name = re.search(r"(?:name '|name \"|@interne/)(\w+)", self.cause)
+        return [f"{code}|{name[1]}|@interne/{name[1]}" if name else code]
 
 
 class ReparerCI(CauseEchec):
@@ -386,6 +392,9 @@ class ReparerCI(CauseEchec):
         self.files = {n: f"steps:\n  - task: UseDotNet@2\n    inputs:\n      version: '{old}'\n{steps()}\n" for n in names}
         self.files["metier/test_metier.py"] = tester([f"self.assertRegex(read('{n[7:]}'), r\"version: [\'\\\"]?({re.escape(new)}|8[.]0[.]x)\")" for n in names])
         self.question = f"L'execution {self.d['execution']} a echoue. Trouve la cause et corrige la CI, en restant sur .NET 8."
+
+    def truth(self):
+        return []
 
     defauts, tested = Edit.defauts, True
 

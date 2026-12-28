@@ -5,7 +5,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "kit/.github/eco/relire.py"
-sys.path.insert(0, str(ROOT / "simulation"))
+sys.path.insert(0, str(ROOT / "etude"))
 
 
 def run(*files):

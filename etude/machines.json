@@ -1,3 +1,1 @@
-[{"nom": "pilote-long", "serie": "pilote", "args": "--modele claude-haiku-5.5 --bras avec-resume --longues --graines 9003 --max-credits 9"},
- {"nom": "pilote-luna", "serie": "pilote", "args": "--modele gpt-6-luna --bras sans avec --graines 9004 --max-credits 3 --demandes PageWeb ChercherTicket"},
- {"nom": "pilote-sonnet", "serie": "pilote", "args": "--modele claude-sonnet-5.5 --bras sans avec --graines 9004 --max-credits 14 --demandes PageWeb LireWiki"}]
+[{"nom": "pilote-a", "serie": "pilote", "args": "--modele claude-haiku-5.5 --bras sans avec --graines 9005 --max-credits 9 --demandes RelireDocument Journal RevueCode CauseEchec CodeEmbarque OutilPython AjoutTests ReparerCI Exigences"}]
