@@ -34,6 +34,8 @@ Les questions 1 et 2 décident. Les autres expliquent : elles sont **exploratoir
 
 La seconde règle est sévère : elle passe avec 6 demandes gâtées sur 260, pas avec 7. Si la boîte à outils en gâtait vraiment 2 %, l'essai aurait une chance sur quatre de ne pas le montrer.
 
+D'après nos premières mesures, l'essai a presque toutes les chances de conclure sur l'ensemble des demandes. **Pas pour Haiku sur du code seul** : l'effet attendu y est petit et change beaucoup d'une demande à l'autre. Ce chiffre sera donné, sans verdict.
+
 Un critère non rempli sera écrit tel quel, en haut de la page.
 
 ## Ce qui est comparé
@@ -64,6 +66,7 @@ Vingt types : dix modifient du code ou un document, cinq portent sur des fichier
 
 - Copilot en ligne de commande 1.0.129, sur des machines Windows neuves louées par GitHub.
 - Chaque demande part dans une conversation neuve, sans historique ni réglage hérité.
+- **Un départ en deux temps** : une première machine (`haiku-1001`), puis un [contrôle automatique](etude/verifier.py), puis les autres. Il vérifie que les réglages sont appliqués et les crédits relevés. Il ne compare jamais les prix ni les réponses avec et sans la boîte à outils. S'il échoue, la suite n'est pas lancée.
 - L'ordre des cas, et l'ordre des réglages dans chaque cas, sont tirés au sort.
 - Les crédits sont ceux que Copilot enregistre pour chaque appel.
 - **Budget** : les 1 500 crédits d'un mois de Copilot Pro. Chaque machine s'arrête dès que son plafond est atteint. Dépense attendue : environ 1 400 crédits.
@@ -88,7 +91,9 @@ Le programme [`etude/analyse.py`](etude/analyse.py) est écrit et publié avant 
 - **Longues conversations** : chaque total est donné, sans intervalle. Cinq conversations ne suffisent pas.
 - **Quatre vérifications** : le même calcul si rien n'était déjà en mémoire chez le fournisseur ; sans la relecture de document ; la moyenne géométrique, moins sensible aux cas très chers ; l'effet de passer en premier ou en second.
 
-## Relu avant les essais
+## Répété et relu avant les essais
+
+Tout a été répété à blanc sur les 17 machines, sans appeler Copilot : les 1 650 demandes se préparent, et aucune n'est comptée juste quand rien n'est fait.
 
 Un agent d'IA séparé, qui n'avait pas écrit l'étude, a relu ce protocole et essayé de casser le programme avant sa publication. Il a trouvé douze défauts sérieux : des réponses fausses acceptées, un délai qui n'arrêtait pas Copilot sous Windows, un « prouvé » possible avec un seul cas. Ils sont corrigés, avec des tests.
 

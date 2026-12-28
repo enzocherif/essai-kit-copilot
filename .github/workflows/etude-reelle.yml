@@ -1,4 +1,5 @@
 name: Etude, vrais modeles
+# 1. Une premiere machine, seule. 2. Un controle : tout s'est-il passe normalement ? 3. Les autres machines. 4. Les tableaux.
 # Le secret COPILOT_GITHUB_TOKEN est un jeton limite au droit « Copilot Requests ». Chaque ligne de etude/plan.json est une machine.
 on:
   workflow_dispatch:
@@ -6,10 +7,13 @@ on:
       confirmer:
         description: "Depense environ 1 400 credits. Ecrire OUI pour lancer"
         required: true
+  push:
+    branches: ["blanc*"]  # repetition a blanc : tout, sauf l'appel a Copilot. Aucun credit
   schedule:  # les credits du mois arrivent le 1er janvier a 0 h UTC. Si un depart est oublie par GitHub ou tombe en panne avant les essais, le suivant prend le relais
     - cron: "11 2 1 1 *"
     - cron: "41 5 1 1 *"
     - cron: "17 9 1 1 *"
+    - cron: "37 */2 28-31 12 *"  # avant le jour dit : verifie seulement que l'horloge de GitHub marche, sans rien lancer
 permissions:
   contents: read
   actions: read
@@ -17,46 +21,53 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
-      machines: ${{ steps.lire.outputs.machines }}
+      mode: ${{ steps.lire.outputs.mode }}
+      premiere: ${{ steps.lire.outputs.premiere }}
+      suite: ${{ steps.lire.outputs.suite }}
     steps:
       - uses: actions/checkout@v4
       - id: lire
         env:
           GH_TOKEN: ${{ github.token }}
           CONFIRMER: ${{ inputs.confirmer }}
+          EVENT: ${{ github.event_name }}
+          RUNS: repos/${{ github.repository }}/actions
         run: |
-          N=0
-          if [ "${{ github.event_name }}" = schedule ]; then
-            if [ "$(date +%Y)" != 2027 ]; then N=1; fi  # une seule fois, pas chaque annee
-            IDS=$(gh api "repos/${{ github.repository }}/actions/workflows/etude-reelle.yml/runs?event=schedule&per_page=20" -q ".workflow_runs[]|select(.id<${{ github.run_id }} and .created_at>\"2026-12-31\")|.id")  # une erreur ici arrete tout, pour ne jamais lancer deux fois
+          MODE=rien
+          if [ "$EVENT" = push ]; then MODE=blanc; fi
+          if [ "$EVENT" = workflow_dispatch ] && [ "$CONFIRMER" = OUI ]; then MODE=vrai; fi
+          if [ "$EVENT" = schedule ]; then
+            if [ "$(date -u +%F)" = 2027-01-01 ]; then MODE=vrai; fi
+            # une erreur ici arrete tout, pour ne jamais lancer deux fois
+            IDS=$(gh api "$RUNS/workflows/etude-reelle.yml/runs?event=schedule&per_page=50" -q ".workflow_runs[]|select(.id<$GITHUB_RUN_ID)|.id")
             for ID in $IDS; do
-              MORE=$(gh api "repos/${{ github.repository }}/actions/runs/$ID/jobs?per_page=100" -q '[.jobs[]|select(.name!="plan" and .conclusion!="skipped")]|length')
-              N=$((N + MORE))
+              N=$(gh api "$RUNS/runs/$ID/jobs?per_page=100" -q '[.jobs[]|select(.name!="plan" and .conclusion!="skipped")]|length')
+              if [ "$N" -gt 0 ]; then MODE=rien; echo "Deja lancee : $ID"; fi
             done
-          elif [ "$CONFIRMER" != OUI ]; then N=1; fi
-          if [ "$N" -gt 0 ]; then echo 'machines=[]' >> "$GITHUB_OUTPUT"; echo "Deja lancee."; else echo "machines=$(python3 -c "import json;print(json.dumps(json.load(open('etude/plan.json'))))")" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.lire.outputs.machines != '[]'
+          fi
+          echo "mode : $MODE"
+          python3 -c "
+          import json
+          m = json.load(open('etude/plan.json'))
+          print('mode=$MODE'); print('premiere=' + json.dumps(m[0])); print('suite=' + json.dumps(m[1:]))" >> "$GITHUB_OUTPUT"
+      - if: steps.lire.outputs.mode == 'vrai'
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - if: steps.lire.outputs.machines != '[]'
+      - if: steps.lire.outputs.mode == 'vrai'
         run: npm install -g @github/copilot@1.0.129
       - name: Une question, pour verifier le compte avant tout
-        if: steps.lire.outputs.machines != '[]'
+        if: steps.lire.outputs.mode == 'vrai'
         run: copilot -p "Reponds OK." --model claude-haiku-5.5 --allow-all-tools
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
-  essais:
+  premiere:
     needs: plan
-    if: needs.plan.outputs.machines != '[]'
-    name: ${{ matrix.machine.nom }}
+    if: needs.plan.outputs.mode != 'rien'
     runs-on: windows-latest
     timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      max-parallel: 12
-      matrix:
-        machine: ${{ fromJSON(needs.plan.outputs.machines) }}
+    env:
+      BLANC: ${{ needs.plan.outputs.mode == 'blanc' && '--a-blanc' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -67,13 +78,65 @@ jobs:
           node-version: "24"
       - run: npm install -g @github/copilot@1.0.129
       - run: pip install pytest
-      - run: python -u -X utf8 etude/banc.py ${{ matrix.machine.args }} --serie "${{ matrix.machine.serie }}" --sortie resultats.jsonl
+      - run: python -u -X utf8 etude/banc.py ${{ fromJSON(needs.plan.outputs.premiere).args }} ${{ env.BLANC }} --serie "${{ fromJSON(needs.plan.outputs.premiere).serie }}" --sortie resultats.jsonl
         env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          COPILOT_GITHUB_TOKEN: ${{ needs.plan.outputs.mode == 'vrai' && secrets.COPILOT_GITHUB_TOKEN || 'a-blanc' }}
       - if: always()
-        run: python -X utf8 -c "import base64,zlib;d=base64.b64encode(zlib.compress(open('resultats.jsonl','rb').read(),9)).decode();print('\n'.join('DONNEES '+d[i:i+4000] for i in range(0,len(d),4000)))"
+        run: python -X utf8 etude/empaqueter.py resultats.jsonl
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.machine.nom }}
+          name: resultats-${{ fromJSON(needs.plan.outputs.premiere).nom }}
           path: resultats.jsonl
+      - name: Tout est-il normal ? Sinon, la suite ne part pas
+        run: python -X utf8 etude/verifier.py resultats.jsonl ${{ env.BLANC }}
+  essais:
+    needs: [plan, premiere]
+    name: ${{ matrix.machine.nom }}
+    runs-on: windows-latest
+    timeout-minutes: 350
+    env:
+      BLANC: ${{ needs.plan.outputs.mode == 'blanc' && '--a-blanc' || '' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        machine: ${{ fromJSON(needs.plan.outputs.suite) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install -g @github/copilot@1.0.129
+      - run: pip install pytest
+      - run: python -u -X utf8 etude/banc.py ${{ matrix.machine.args }} ${{ env.BLANC }} --serie "${{ matrix.machine.serie }}" --sortie resultats.jsonl
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ needs.plan.outputs.mode == 'vrai' && secrets.COPILOT_GITHUB_TOKEN || 'a-blanc' }}
+      - if: always()
+        run: python -X utf8 etude/empaqueter.py resultats.jsonl
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultats-${{ matrix.machine.nom }}
+          path: resultats.jsonl
+  tableaux:
+    needs: [plan, premiere, essais]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.mode != 'rien'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: resultats-*
+          path: donnees
+      - run: |
+          python3 etude/analyse.py 'donnees/*/resultats.jsonl' > RESULTATS.md
+          cat RESULTATS.md >> "$GITHUB_STEP_SUMMARY"
+          cat RESULTATS.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tableaux
+          path: RESULTATS.md

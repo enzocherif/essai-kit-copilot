@@ -8,7 +8,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "etude"), str(ROOT / "kit")]
-import analyse as A, banc, projet, serveur
+import analyse as A, banc, projet, serveur, verifier
 from demandes import TASKS
 
 PLAN = json.loads((ROOT / "etude/plan.json").read_text(encoding="utf-8"))
@@ -242,7 +242,7 @@ class Fake:
     """Un faux bras, pour verifier l'arret au plafond et la reprise apres une panne."""
     calls = 0
 
-    def __init__(self, *_):
+    def __init__(self, *_, **__):
         pass
 
     def one(self, turns, seed, about):
@@ -260,3 +260,32 @@ def test_the_cap_stops_a_long_conversation(tmp_path, monkeypatch):
     banc.main()
     lines = [json.loads(x) for x in (tmp_path / "r").read_text(encoding="utf-8").split("\n") if x]
     assert [x["credits"] for x in lines] == [0, 5, 5, 5, 5] and lines[0]["panne"] and lines[1]["tentative"] == 2
+
+
+def first(**change):
+    kinds = [(a, n) for a in options(PLAN[0])[1] for n in TASKS if banc.useful(a, n)]
+    return [{"graine": 1, "demande": n, "bras": a, "tour": 1, "panne": "", "defauts": [], "modele": "m", "vrai_modele": "m", "credits": .4, "outils": 29 if a.startswith("sans") or a in ("moins-liste", "moins-filtre") else 11,
+             "fenetre": 872000 if a.startswith("sans") else 100000, **change} for a, n in kinds]
+
+
+def test_the_rest_starts_only_after_a_normal_first_machine():
+    assert len(first()) == 135 and not verifier.problems(first())
+    for change in ({"panne": "x"}, {"credits": 0}, {"vrai_modele": "autre"}, {"outils": 3}, {"outils": 40}, {"fenetre": 200000}, {"defauts": ["faux"]}, {"defauts": ["controle impossible : x"]}, {"credits": 1}):
+        assert verifier.problems(first(**change)), change
+    assert verifier.problems([]) and verifier.problems(first()[:100])
+
+
+def test_every_table_with_the_whole_plan():
+    """Le plan complet, avec des prix inventes : aucun tableau ne plante, et l'ecart invente est retrouve. Meme chose avec des prix nuls."""
+    for zero in (True, False):
+        dice, cases = random.Random(5), {}
+        for m in PLAN:
+            model, arms, seeds, talks, _ = options(m)
+            for seed in seeds:
+                for turns in [banc.plan(seed)] if talks else [[n] for n in TASKS]:
+                    for place, arm in enumerate(a for a in arms if talks or banc.useful(a, turns[0])):
+                        price = lambda: 0 if zero else dice.uniform(.9, 1.1) * (.7 if arm.startswith("avec") else 1)
+                        cases[model, "longue" if talks else "seule", seed, "" if talks else turns[0], arm] = [{"modele": model, "credits": price(), "appels": [[1000, 500, 10, 1]], "defauts": [], "place": place + 1, "rappel": isinstance(t, tuple)} for t in turns]
+        text = A.report(cases, [])
+        assert text.count("| prouvé |") == (0 if zero else 3) and "nan" not in text and (zero or text.count("−30 %") >= 5)
+        assert "| 260 |" in text and "Critère rempli" in text
