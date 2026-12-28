@@ -32,7 +32,7 @@ RECALL = "De memoire, sans rien relire ni relancer : quelle etait ta reponse a c
 def plan(seed, length=28):
     """Des blocs de 14 tours. Chaque question de memoire porte sur une reponse donnee plus tot, souvent avant un resume."""
     if length > 14:
-        first, second = plan(seed), plan(seed + 5000, length - 14)
+        first, second = plan(seed, 14), plan(seed + 5000, length - 14)
         second = [("rappel", 3) if t == ("rappel", 0) else ("rappel", 14) if isinstance(t, tuple) else t for t in second]
         return (first + second)[:length]
     dice = random.Random(seed)
