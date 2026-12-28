@@ -6,9 +6,9 @@
 <path d="M314 78h356.0a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-356.0z" fill="#e76624"/>
 <text x="683" y="96" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">58 $</text>
 <text x="300" y="136" font-size="13.5" font-weight="400" text-anchor="end" fill="#efefef">Boîte à outils seule</text>
-<path d="M314 118h303.1a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-303.1z" fill="#3a3f47"/>
-<text x="630.136" y="136" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">50 $</text>
-<text x="671.136" y="136" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">−15 %</text>
+<path d="M314 118h303.4a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-303.4z" fill="#3a3f47"/>
+<text x="630.41" y="136" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">50 $</text>
+<text x="671.41" y="136" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">−15 %</text>
 <text x="300" y="176" font-size="13.5" font-weight="400" text-anchor="end" fill="#efefef">Modèle fort deux fois moins</text>
 <path d="M314 158h301.5a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-301.5z" fill="#3a3f47"/>
 <text x="628.468" y="176" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">50 $</text>
@@ -18,7 +18,7 @@
 <text x="482.431" y="216" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">26 $</text>
 <text x="523.431" y="216" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">−56 %</text>
 <text x="300" y="256" font-size="13.5" font-weight="600" text-anchor="end" fill="#efefef">Les trois ensemble</text>
-<path d="M314 238h69.9a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-69.9z" fill="#338ced"/>
-<text x="396.948" y="256" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">12 $</text>
-<text x="437.948" y="256" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">−79 %</text>
+<path d="M314 238h70.1a4 4 0 0 1 4 4v18a4 4 0 0 1 -4 4h-70.1z" fill="#338ced"/>
+<text x="397.113" y="256" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">12 $</text>
+<text x="438.113" y="256" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">−79 %</text>
 </svg>

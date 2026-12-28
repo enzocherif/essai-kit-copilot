@@ -19,22 +19,22 @@ Pendant une nuit, un programme a posé les mêmes demandes à Copilot dans VS Co
 <img alt="Réponses justes et crédits par demande dans VS Code, sans et avec la boîte à outils" src="mesures/images/etude-vscode-clair.svg" width="100%">
 </picture>
 
-**−45 % de crédits en moyenne, et 95 réponses justes contre 91, sur 97 cas.** Sur du code seul, compter plutôt **−18 %** : les serveurs et la relecture de documents tirent la moyenne vers le haut.
+**−48 % de crédits en moyenne, et 116 réponses justes contre 111, sur 118 cas.** Sur du code seul, compter plutôt **−23 %** : les serveurs et la relecture de documents tirent la moyenne vers le haut.
 
 <sub>**Crédit** : l'unité de facturation de Copilot, 0,01 $. **Serveur MCP** : un programme qui relie Copilot à vos tickets, votre wiki, vos pipelines. **CI** : la machine qui lance les tests à chaque changement.</sub>
 
 <!-- vscode -->
 | Demandes | Cas | Crédits par demande | Écart (intervalle à 95 %) | Réponses justes | Cas moins chers |
 |---|---|---|---|---|---|
-| Code et fichiers | 56 | 0,33 → **0,25** | -23 % (13 à 35) | 56 → 56 | 46 sur 56 |
-| Relire un document | 4 | 0,87 → **0,07** | -92 % (89 à 94) | 4 → 4 | 4 sur 4 |
-| Serveur MCP | 20 | 0,65 → **0,20** | -70 % (49 à 86) | 16 → 18 | 20 sur 20 |
-| **Tout** | 80 | 0,44 → **0,23** | -47 % (29 à 63) | 76 → 78 | 70 sur 80 |
+| Code et fichiers | 82 | 0,32 → **0,25** | -23 % (14 à 33) | 81 → 82 | 66 sur 82 |
+| Relire un document | 6 | 0,92 → **0,07** | -93 % (90 à 94) | 6 → 6 | 6 sur 6 |
+| Serveur MCP | 30 | 0,71 → **0,23** | -67 % (52 à 81) | 24 → 28 | 30 sur 30 |
+| **Tout** | 118 | 0,45 → **0,24** | -48 % (32 à 62) | 111 → 116 | 102 sur 118 |
 <!-- fin -->
 
 - **« Intervalle à 95 % »** : si l'on refaisait toute la série avec d'autres demandes du même genre, l'économie **moyenne** tomberait presque toujours dans cette fourchette. Une demande isolée peut s'en écarter beaucoup, et même coûter plus cher. Pour les serveurs, il n'y a que cinq types de demandes : la vraie fourchette est sans doute un peu plus large.
 - **« Sans la boîte à outils »** : tous les outils de VS Code et de ses extensions GitHub et Python (25 à 168 selon le modèle), plus le serveur utile à la demande. L'agent est neutre, avec une seule consigne : faire le travail demandé. **Avec** : 10 outils.
-- **Le modèle est choisi par Copilot**, car le compte est gratuit : MAI Code 2 Flash ou GPT-6 Luna. Ce sont des modèles rapides. Copilot a presque toujours pris le même des deux côtés (78 cas sur 97).
+- **Le modèle est choisi par Copilot**, car le compte est gratuit : MAI Code 2 Flash ou GPT-6 Luna. Ce sont des modèles rapides. Copilot a presque toujours pris le même des deux côtés (114 cas sur 118).
 
 <details>
 <summary>Le détail, demande par demande</summary>
@@ -42,29 +42,29 @@ Pendant une nuit, un programme a posé les mêmes demandes à Copilot dans VS Co
 <!-- vscodedetail -->
 | Demande | Cas | Crédits par demande | Écart | Réponses justes |
 |---|---|---|---|---|
-| Règle métier en C# | 4 | 0,30 → 0,25 | -18 % | 4 → 4 |
-| Corriger un outil Python | 4 | 0,45 → 0,35 | -24 % | 4 → 4 |
-| Modifier une page web | 4 | 0,32 → 0,23 | -28 % | 4 → 4 |
-| Corriger du C embarqué | 4 | 0,32 → 0,30 | -6 % | 4 → 4 |
-| Changer un déploiement | 4 | 0,22 → 0,20 | -7 % | 4 → 4 |
-| Changer l'infrastructure Azure | 4 | 0,31 → 0,23 | -25 % | 4 → 4 |
-| Changer un paramètre sur plusieurs sites | 4 | 0,32 → 0,29 | -11 % | 4 → 4 |
-| Écrire des tests depuis une spécification | 4 | 0,36 → 0,24 | -33 % | 4 → 4 |
-| Mettre à jour un document | 4 | 0,24 → 0,21 | -13 % | 4 → 4 |
-| Comparer deux configurations | 4 | 0,25 → 0,17 | -30 % | 4 → 4 |
-| Compter dans un gros journal | 4 | 0,17 → 0,13 | -24 % | 4 → 4 |
-| Traçabilité des exigences | 4 | 0,22 → 0,17 | -24 % | 4 → 4 |
-| Relire un document | 4 | 0,87 → 0,07 | -92 % | 4 → 4 |
-| Relire un changement | 4 | 0,51 → 0,23 | -55 % | 4 → 4 |
+| Règle métier en C# | 6 | 0,29 → 0,24 | -18 % | 6 → 6 |
+| Corriger un outil Python | 6 | 0,42 → 0,32 | -25 % | 6 → 6 |
+| Modifier une page web | 6 | 0,32 → 0,24 | -25 % | 6 → 6 |
+| Corriger du C embarqué | 6 | 0,30 → 0,29 | -3 % | 6 → 6 |
+| Changer un déploiement | 6 | 0,25 → 0,20 | -22 % | 6 → 6 |
+| Changer l'infrastructure Azure | 6 | 0,32 → 0,23 | -30 % | 6 → 6 |
+| Changer un paramètre sur plusieurs sites | 6 | 0,31 → 0,31 | -1 % | 6 → 6 |
+| Écrire des tests depuis une spécification | 6 | 0,36 → 0,24 | -32 % | 6 → 6 |
+| Mettre à jour un document | 6 | 0,25 → 0,24 | -4 % | 6 → 6 |
+| Comparer deux configurations | 6 | 0,21 → 0,16 | -25 % | 6 → 6 |
+| Compter dans un gros journal | 6 | 0,16 → 0,13 | -17 % | 5 → 6 |
+| Traçabilité des exigences | 6 | 0,30 → 0,18 | -42 % | 6 → 6 |
+| Relire un document | 6 | 0,92 → 0,07 | -93 % | 6 → 6 |
+| Relire un changement | 6 | 0,51 → 0,27 | -47 % | 6 → 6 |
 | Question d'architecture | 4 | 0,60 → 0,54 | -10 % | 4 → 4 |
-| Trouver un ticket par un mot | 4 | 0,85 → 0,09 | -90 % | 4 → 3 |
-| Compter des tickets | 4 | 0,38 → 0,10 | -73 % | 4 → 4 |
-| Lire une valeur dans un wiki | 4 | 0,78 → 0,14 | -82 % | 3 → 3 |
-| Trouver pourquoi la CI a échoué | 4 | 0,58 → 0,23 | -61 % | 3 → 4 |
-| Réparer la CI | 4 | 0,67 → 0,43 | -36 % | 2 → 4 |
+| Trouver un ticket par un mot | 6 | 0,93 → 0,28 | -69 % | 6 → 5 |
+| Compter des tickets | 6 | 0,44 → 0,12 | -72 % | 5 → 6 |
+| Lire une valeur dans un wiki | 6 | 0,81 → 0,13 | -84 % | 4 → 5 |
+| Trouver pourquoi la CI a échoué | 6 | 0,63 → 0,20 | -68 % | 5 → 6 |
+| Réparer la CI | 6 | 0,75 → 0,42 | -44 % | 4 → 6 |
 <!-- fin -->
 
-4 cas par ligne : assez pour voir une tendance, pas pour conclure sur une seule demande.
+5 cas par ligne : assez pour voir une tendance, pas pour conclure sur une seule demande.
 
 </details>
 
@@ -74,12 +74,12 @@ Pendant une nuit, un programme a posé les mêmes demandes à Copilot dans VS Co
 <!-- vscoderobuste -->
 | On garde | Cas | Écart (intervalle à 95 %) | Réponses justes |
 |---|---|---|---|
-| Tous les cas | 80 | -47 % (29 à 63) | 76 → 78 |
-| Si le début n'était jamais déjà dans le cache | 80 | -46 % (33 à 58) | 76 → 78 |
-| Sans la relecture de document | 76 | -42 % (26 à 57) | 72 → 74 |
-| Code et fichiers, sans la relecture de document | 56 | -23 % (13 à 35) | 56 → 56 |
-| Seulement quand Copilot a pris GPT-6 Luna des deux côtés | 23 | -30 % (13 à 48) | 20 → 23 |
-| Seulement quand Copilot a pris MAI Code 2 Flash des deux côtés | 55 | -56 % (33 à 72) | 54 → 53 |
+| Tous les cas | 118 | -48 % (32 à 62) | 111 → 116 |
+| Si le début n'était jamais déjà dans le cache | 118 | -46 % (35 à 57) | 111 → 116 |
+| Sans la relecture de document | 112 | -43 % (28 à 56) | 105 → 110 |
+| Code et fichiers, sans la relecture de document | 82 | -23 % (14 à 33) | 81 → 82 |
+| Seulement quand Copilot a pris GPT-6 Luna des deux côtés | 32 | -32 % (13 à 48) | 29 → 32 |
+| Seulement quand Copilot a pris MAI Code 2 Flash des deux côtés | 82 | -55 % (34 à 70) | 78 → 80 |
 <!-- fin -->
 
 </details>
@@ -91,17 +91,17 @@ Pendant une nuit, un programme a posé les mêmes demandes à Copilot dans VS Co
 <img alt="La même demande, avec Copilot bien réglé puis avec la boîte à outils" src="mesures/images/etude-avant-apres-clair.svg" width="100%">
 </picture>
 
-Ici, 2 000 cas simulés et un adversaire plus sévère : seulement les outils de base et le seul serveur utile. Peu de gens ont ce réglage. **La même demande coûte encore 33 % de moins.** Pour le même budget, on en fait 1,5 fois plus.
+Ici, 2 000 cas simulés et un adversaire plus sévère : seulement les outils de base et le seul serveur utile. Peu de gens ont ce réglage. **La même demande coûte encore 32 % de moins.** Pour le même budget, on en fait 1,5 fois plus.
 
 <!-- resultat -->
 | Demandes | Copilot bien réglé | Boîte à outils | Écart (intervalle à 95 %) | Demandes pour 1 $ | Cas moins chers |
 |---|---|---|---|---|---|
-| Code et fichiers | 0,43 | 0,32 | -26 % (24 à 28) | 235 → **315** | 1 500 sur 1 500 |
-| Serveur MCP | 0,43 | 0,20 | -54 % (48 à 59) | 231 → **505** | 500 sur 500 |
-| **Tout** | 0,43 | 0,29 | -33 % (27 à 39) | 234 → **348** | 2 000 sur 2 000 |
+| Code et fichiers | 0,43 | 0,32 | -25 % (23 à 27) | 235 → **313** | 1 500 sur 1 500 |
+| Serveur MCP | 0,43 | 0,20 | -54 % (48 à 58) | 231 → **500** | 500 sur 500 |
+| **Tout** | 0,43 | 0,29 | -32 % (27 à 38) | 234 → **345** | 2 000 sur 2 000 |
 <!-- fin -->
 
-Face à un Copilot où tout est branché (185 outils), l'écart est de 73 %.
+Face à un Copilot où tout est branché (185 outils), l'écart est de 72 %.
 
 ## 2. Pourquoi Copilot coûte
 
@@ -123,9 +123,9 @@ La liste d'outils est la plus lourde, et elle repart même quand aucun de ces ou
 | Où va l'argent | Copilot, tout branché | Copilot bien réglé | Boîte à outils |
 |---|---|---|---|
 | Liste d'outils | 77 % | 44 % | 18 % |
-| Consignes, surtout celles de Copilot | 10 % | 24 % | 35 % |
+| Consignes, surtout celles de Copilot | 10 % | 24 % | 36 % |
 | Ce que Copilot a lu : code, tickets, journaux | 5 % | 12 % | 16 % |
-| Ce que le modèle a écrit | 8 % | 20 % | 31 % |
+| Ce que le modèle a écrit | 8 % | 20 % | 30 % |
 <!-- fin -->
 
 **La boîte à outils raccourcit cette liste.** Les serveurs (tickets, wiki…) n'y sont plus : le modèle les appelle par une commande, et un filtre ne garde que l'utile de leurs réponses.
@@ -152,19 +152,19 @@ Les mêmes 2 000 cas, en ajoutant une pièce à la fois.
 
 - **La liste d'outils courte aide partout.** C'est la pièce principale.
 - **Le filtre aide les serveurs.** Il divise presque par deux ce qu'il reste à payer.
-- **Les règles et le contrôle final coûtent un peu.** Sur du code, la boîte à outils complète est 6 % plus chère que la seule liste courte. C'est le prix de ses consignes et de la relance des tests à la fin.
+- **Les règles et le contrôle final coûtent un peu.** Sur du code, la boîte à outils complète est 7 % plus chère que la seule liste courte. C'est le prix de ses consignes et de la relance des tests à la fin.
 
 Que se passe-t-il si on retire ces deux pièces ?
 
 <!-- retirer -->
 | On retire | Effet sur le prix | Réponses justes |
 |---|---|---|
-| Les règles générales | -1,6 % | 2 000 sur 2 000 → 2 000 sur 2 000 |
+| Les règles générales | -2,3 % | 2 000 sur 2 000 → 2 000 sur 2 000 |
 | Le contrôle final | -1,2 % | 2 000 sur 2 000 → 1 894 sur 2 000 |
 <!-- fin -->
 
 - **Le contrôle final est gardé.** Il coûte 1,2 % et rattrape 106 réponses fausses sur 2 000.
-- **Les règles sont gardées, mais cet essai ne prouve pas leur utilité.** Un faux modèle ne lit pas les consignes : on voit seulement qu'elles coûtent 1,6 %. Elles viennent de défauts vus avec de vrais modèles, comme un journal des changements oublié.
+- **Les règles sont gardées, mais cet essai ne prouve pas leur utilité.** Un faux modèle ne lit pas les consignes : on voit seulement qu'elles coûtent 2,3 %. Elles viennent de défauts vus avec de vrais modèles, comme un journal des changements oublié.
 
 <details>
 <summary>Les vingt types de demandes, un par un</summary>
@@ -186,9 +186,9 @@ Que se passe-t-il si on retire ces deux pièces ?
 | Copilot bien réglé | 0,426 | 0,432 | 1 886 sur 2 000 |
 | + liste d'outils courte | 0,298 | 0,316 | 1 886 sur 2 000 |
 | + filtre MCP | comme la ligne du dessus | 0,190 | 495 sur 500 |
-| Boîte à outils | 0,317 | 0,198 | 2 000 sur 2 000 |
+| Boîte à outils | 0,319 | 0,200 | 2 000 sur 2 000 |
 | Boîte à outils sans les règles | 0,312 | 0,194 | 2 000 sur 2 000 |
-| Boîte à outils sans le contrôle final | 0,312 | 0,198 | 1 894 sur 2 000 |
+| Boîte à outils sans le contrôle final | 0,315 | 0,200 | 1 894 sur 2 000 |
 <!-- fin -->
 
 Les réponses fausses viennent d'erreurs glissées exprès, à un rythme que nous avons choisi (3 fois sur 10). Elles testent le contrôle final. Elles ne disent rien de la réussite d'un vrai modèle.
@@ -197,7 +197,7 @@ Les réponses fausses viennent d'erreurs glissées exprès, à un rythme que nou
 
 ## 5. La qualité
 
-Une économie avec une réponse fausse n'en est pas une. Dans VS Code, le nombre de réponses justes est le même des deux côtés (partie 1) : 95 contre 91 sur 97.
+Une économie avec une réponse fausse n'en est pas une. Dans VS Code, le nombre de réponses justes est le même des deux côtés (partie 1) : 116 contre 111 sur 118.
 
 Mais ces modèles réussissent presque tout. Pour voir une baisse, il faut un modèle plus fragile. Nous avons donc aussi fait tourner un **vrai petit modèle**, Qwen3.5-4B, gratuit et ouvert, dans le même Copilot. Vingt types de demandes, des cas jamais vus pendant la mise au point, et la boîte à outils figée avant l'essai. C'était la version 10 ; la 11 a les mêmes pièces, avec des règles un peu plus longues.
 
@@ -235,7 +235,7 @@ Même essai avec gpt-oss-20b, un modèle ouvert plus gros. Sur ces machines grat
 | gpt-oss-20b | 63 | 54 | 38 → 43 | +8 (−3 à +20) | -16 % (0 à 27) | 0,52 → **0,39** |
 <!-- fin -->
 
-**Même sens, mais pas une preuve à lui seul.** L'économie est plus petite, et la fourchette touche presque zéro. Ce modèle abandonne parfois après trois appels sans la boîte à outils : c'est moins cher, mais faux. Rapporté aux réponses justes, l'écart est plus net.
+**Même sens, mais pas une preuve à lui seul.** L'économie est plus petite, et la fourchette touche zéro. Ce modèle abandonne parfois après trois appels sans la boîte à outils : c'est moins cher, mais faux. Rapporté aux réponses justes, l'écart est plus net.
 
 <details>
 <summary>Le détail, demande par demande</summary>
@@ -289,13 +289,13 @@ Soixante conversations, avec dix demandes différentes à la suite. Les trois se
 <!-- solidite -->
 | Hypothèse changée | Écart (intervalle à 95 %) | Cas moins chers |
 |---|---|---|
-| Mesure de base : modèle rapide | -33 % (27 à 39) | 2 000 sur 2 000 |
-| Prix de Sonnet | -32 % (26 à 38) | 2 000 sur 2 000 |
-| Prix d'Opus | -32 % (26 à 38) | 2 000 sur 2 000 |
-| Demandes trois fois plus longues | -25 % (19 à 31) | 1 899 sur 2 000 |
-| Demandes dix fois plus longues | -15 % (10 à 22) | 1 858 sur 2 000 |
-| Début déjà dans le cache | -19 % (14 à 25) | 1 897 sur 2 000 |
-| Cache jamais utilisé | -39 % (34 à 44) | 1 979 sur 2 000 |
+| Mesure de base : modèle rapide | -32 % (27 à 38) | 2 000 sur 2 000 |
+| Prix de Sonnet | -31 % (26 à 38) | 2 000 sur 2 000 |
+| Prix d'Opus | -31 % (26 à 38) | 2 000 sur 2 000 |
+| Demandes trois fois plus longues | -24 % (19 à 31) | 1 899 sur 2 000 |
+| Demandes dix fois plus longues | -15 % (10 à 22) | 1 860 sur 2 000 |
+| Début déjà dans le cache | -18 % (14 à 24) | 1 897 sur 2 000 |
+| Cache jamais utilisé | -38 % (33 à 44) | 1 976 sur 2 000 |
 <!-- fin -->
 
 ### Quand la facture vient d'ailleurs
@@ -350,7 +350,7 @@ Nous l'avons appliquée aux tokens que Copilot a relevés dans 25 vraies convers
 - **Les mêmes cas pour chaque réglage** : on compare cas par cas.
 - **Des cas neufs** : 1 à 500 ont servi à la mise au point et aux versions précédentes, 601 à 700 à ces résultats. Ils étaient neufs pour la version 10. La version 11 a été passée sur les mêmes cas, après avoir été réglée sur d'autres.
 - **Des intervalles prudents.** Cent variantes d'une même demande se ressemblent. On tire donc au sort des *types* de demandes, pas des cas : la fourchette est plus large, et plus honnête.
-- **Dans VS Code**, un programme ouvre le projet, pose la demande, attend la fin, lit les crédits facturés dans le journal de Copilot et contrôle la réponse. Chaque cas passe des deux côtés à une minute d'intervalle, dans un ordre qui alterne. La mise au point s'est faite sur d'autres cas, non publiés (graines 101 à 105 et 701), et les règles et les agents étaient figés avant ceux-ci (graines 721 et suivantes : le numéro qui fixe le tirage au sort d'un cas). Ensuite, seul le programme de relecture a changé, pour éviter de fausses alertes ; sur cent documents d'essai, il trouve exactement les mêmes défauts. Un essai en panne est refait (0 sans, 1 avec la boîte à outils). Il a choisi l'agent Données pour les demandes sur un journal, un tableau ou une liste, comme le demande la notice, et Eco pour le reste.
+- **Dans VS Code**, un programme ouvre le projet, pose la demande, attend la fin, lit les crédits facturés dans le journal de Copilot et contrôle la réponse. Chaque cas passe des deux côtés à une minute d'intervalle, dans un ordre qui alterne. La mise au point s'est faite sur d'autres cas, non publiés (graines 101 à 105 et 701), et les règles et les agents étaient figés avant ceux-ci (graines 721 et suivantes : le numéro qui fixe le tirage au sort d'un cas). Ensuite, seul le programme de relecture a changé, pour éviter de fausses alertes ; sur cent documents d'essai, il trouve exactement les mêmes défauts. Un essai en panne est refait (0 sans, 1 avec la boîte à outils). Un essai bloqué plus de quinze minutes est retiré des deux côtés (2 sans, 0 avec) : une recherche de VS Code ne répondait plus, ce qui ne dit rien de la boîte à outils. Il a choisi l'agent Données pour les demandes sur un journal, un tableau ou une liste, comme le demande la notice, et Eco pour le reste.
 - **Avec le petit modèle**, un essai coupé par la limite de temps (30 minutes) est retiré des deux côtés. Sinon, on mesurerait la lenteur de la machine. Ces essais tournent sous Linux, les autres sous Windows. Les demandes lentes ont moins de cas.
 
 ### Refaire l'étude
@@ -389,13 +389,13 @@ Chaque idée, appliquée **par le calcul** à nos 2 000 conversations, dans le c
 <!-- idees -->
 | Idée | Ce que l'on suppose | Sur Copilot bien réglé | Sur la boîte à outils |
 |---|---|---|---|
-| Compresser ce que le terminal et les fichiers renvoient (RTK, squeez, Headroom) | 60 % de texte lu en moins, sans aucune perte | -5,3 % | -7,3 % |
-| … si le modèle relance une commande une fois sur deux | même chose, plus un demi-appel | -1,9 % | -3,8 % |
+| Compresser ce que le terminal et les fichiers renvoient (RTK, squeez, Headroom) | 60 % de texte lu en moins, sans aucune perte | -5,3 % | -7,2 % |
+| … si le modèle relance une commande une fois sur deux | même chose, plus un demi-appel | -1,9 % | -3,7 % |
 | … s'il la relance à chaque fois | même chose, plus un appel | +1,5 % | -0,2 % |
 | Faire parler le modèle en style télégraphique (Caveman), mesure de JetBrains | 8,5 % de texte écrit en moins | -1,9 % | -2,9 % |
-| … en comptant ses propres consignes | même chose, plus 1 250 tokens au départ | +2,9 % | +4,3 % |
-| Fichier de consignes deux fois plus long | 1 200 tokens de plus au départ | +4,6 % | +6,9 % |
-| Brancher un serveur MCP de plus, brut | 9 700 tokens de catalogue en plus | +37,4 % | +55,6 % |
+| … en comptant ses propres consignes | même chose, plus 1 250 tokens au départ | +2,9 % | +4,2 % |
+| Fichier de consignes deux fois plus long | 1 200 tokens de plus au départ | +4,6 % | +6,8 % |
+| Brancher un serveur MCP de plus, brut | 9 700 tokens de catalogue en plus | +37,4 % | +55,2 % |
 | Un appel de moins par demande | gestes groupés dans une commande | -7,1 % | -7,5 % |
 <!-- fin -->
 

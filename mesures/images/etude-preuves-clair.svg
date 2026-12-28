@@ -31,7 +31,7 @@
 <rect x="24" y="320" width="752" height="64" rx="10" fill="#ffffff" stroke="#cfcfcf" stroke-width="1.5"/>
 <rect x="24" y="320" width="6" height="64" rx="3" fill="#257de0"/>
 <text x="46" y="347" font-size="14.5" font-weight="600" text-anchor="start" fill="#191919">Vrais modèles, vrai VS Code</text>
-<text x="46" y="367" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">80 cas, avec un vrai compte</text>
+<text x="46" y="367" font-size="12.5" font-weight="400" text-anchor="start" fill="#666666">118 cas, avec un vrai compte</text>
 <text x="330" y="347" font-size="13" font-weight="400" text-anchor="start" fill="#191919">Les crédits facturés</text>
 <text x="330" y="366" font-size="13" font-weight="400" text-anchor="start" fill="#191919">baissent, sans perte visible</text>
 <text x="566" y="347" font-size="13" font-weight="400" text-anchor="start" fill="#666666">Que ce soit pareil avec</text>

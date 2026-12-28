@@ -27,25 +27,25 @@
 <text x="24" y="234" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">Boîte à outils</text>
 <text x="138" y="261" font-size="12.5" font-weight="400" text-anchor="end" fill="#a3a3a3">envoi 1</text>
 <rect x="150.0" y="246" width="89.1" height="20" rx="2" fill="#338ced" opacity="1"/>
-<rect x="240.6" y="246" width="176.8" height="20" rx="2" fill="#a3a3a3" opacity="1"/>
-<rect x="418.8" y="246" width="2.4" height="20" rx="2" fill="#efefef" opacity="1"/>
+<rect x="240.6" y="246" width="180.7" height="20" rx="2" fill="#a3a3a3" opacity="1"/>
+<rect x="422.8" y="246" width="2.4" height="20" rx="2" fill="#efefef" opacity="1"/>
 <text x="195.287" y="261" font-size="12" font-weight="600" text-anchor="middle" fill="#ffffff">outils</text>
 <text x="138" y="287" font-size="12.5" font-weight="400" text-anchor="end" fill="#a3a3a3">envoi 2</text>
 <rect x="150.0" y="272" width="89.1" height="20" rx="2" fill="#338ced" opacity="0.28"/>
-<rect x="240.6" y="272" width="176.8" height="20" rx="2" fill="#a3a3a3" opacity="0.28"/>
-<rect x="418.8" y="272" width="2.4" height="20" rx="2" fill="#efefef" opacity="0.28"/>
-<rect x="422.7" y="272" width="17.7" height="20" rx="2" fill="#efefef" opacity="1"/>
+<rect x="240.6" y="272" width="180.7" height="20" rx="2" fill="#a3a3a3" opacity="0.28"/>
+<rect x="422.8" y="272" width="2.4" height="20" rx="2" fill="#efefef" opacity="0.28"/>
+<rect x="426.7" y="272" width="17.7" height="20" rx="2" fill="#efefef" opacity="1"/>
 <text x="138" y="313" font-size="12.5" font-weight="400" text-anchor="end" fill="#a3a3a3">envoi 3</text>
 <rect x="150.0" y="298" width="89.1" height="20" rx="2" fill="#338ced" opacity="0.28"/>
-<rect x="240.6" y="298" width="176.8" height="20" rx="2" fill="#a3a3a3" opacity="0.28"/>
-<rect x="418.8" y="298" width="21.6" height="20" rx="2" fill="#efefef" opacity="0.28"/>
-<rect x="441.9" y="298" width="33.8" height="20" rx="2" fill="#efefef" opacity="1"/>
+<rect x="240.6" y="298" width="180.7" height="20" rx="2" fill="#a3a3a3" opacity="0.28"/>
+<rect x="422.8" y="298" width="21.6" height="20" rx="2" fill="#efefef" opacity="0.28"/>
+<rect x="445.9" y="298" width="33.8" height="20" rx="2" fill="#efefef" opacity="1"/>
 <text x="138" y="339" font-size="12.5" font-weight="400" text-anchor="end" fill="#a3a3a3">envoi 4</text>
 <rect x="150.0" y="324" width="89.1" height="20" rx="2" fill="#338ced" opacity="0.28"/>
-<rect x="240.6" y="324" width="176.8" height="20" rx="2" fill="#a3a3a3" opacity="0.28"/>
-<rect x="418.8" y="324" width="56.8" height="20" rx="2" fill="#efefef" opacity="0.28"/>
-<rect x="477.2" y="324" width="28.7" height="20" rx="2" fill="#efefef" opacity="1"/>
-<text x="515.346" y="339" font-size="12" font-weight="400" text-anchor="start" fill="#a3a3a3">12 300 tokens</text>
+<rect x="240.6" y="324" width="180.7" height="20" rx="2" fill="#a3a3a3" opacity="0.28"/>
+<rect x="422.8" y="324" width="56.8" height="20" rx="2" fill="#efefef" opacity="0.28"/>
+<rect x="481.1" y="324" width="28.7" height="20" rx="2" fill="#efefef" opacity="1"/>
+<text x="519.306" y="339" font-size="12" font-weight="400" text-anchor="start" fill="#a3a3a3">12 400 tokens</text>
 <rect x="24" y="366" width="12" height="12" rx="3" fill="#e76624"/>
 <text x="42" y="377" font-size="12.5" font-weight="400" text-anchor="start" fill="#a3a3a3">liste d'outils (sans)</text>
 <rect x="186" y="366" width="12" height="12" rx="3" fill="#338ced"/>
