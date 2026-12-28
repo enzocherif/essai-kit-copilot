@@ -34,10 +34,10 @@ jobs:
           MODE=rien
           if [ "$EVENT" = push ]; then MODE=blanc; fi
           if [ "$EVENT" = workflow_dispatch ] && [ "$CONFIRMER" = OUI ]; then MODE=vrai; fi
-          if [ "$EVENT" = schedule ]; then
-            if [ "$(date -u +%F)" = 2027-01-01 ]; then MODE=vrai; fi
+          if [ "$EVENT" = schedule ] && [ "$(date -u +%F)" = 2027-01-01 ]; then MODE=vrai; fi
+          if [ $MODE = vrai ]; then
             # une erreur ici arrete tout, pour ne jamais lancer deux fois
-            IDS=$(gh api "$RUNS/workflows/etude-reelle.yml/runs?event=schedule&per_page=100" -q ".workflow_runs[]|select(.id<$GITHUB_RUN_ID)|.id")
+            IDS=$(gh api "$RUNS/workflows/etude-reelle.yml/runs?per_page=100&created=>=2026-12-31" -q ".workflow_runs[]|select(.id<$GITHUB_RUN_ID and .event!=\"push\")|.id")
             for ID in $IDS; do
               N=$(gh api "$RUNS/runs/$ID/jobs?per_page=100" -q '[.jobs[]|select(.name!="plan" and .conclusion!="skipped")]|length')
               if [ "$N" -gt 0 ]; then MODE=rien; echo "Deja lancee : $ID"; fi
