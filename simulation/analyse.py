@@ -550,7 +550,7 @@ def paid_line(label, both):
 
 
 def paid_table():
-    rows = [paid_line(f"**{name}** : {label.strip("*").replace("Code", "code").replace("Tout", "tout")}", paid_pairs(model, names)) for model, name in NAMES.items() for label, names in SEEN if label != "Relire un document"]
+    rows = [paid_line(f"**{name}** : {label.strip('*').replace('Code', 'code').replace('Tout', 'tout')}", paid_pairs(model, names)) for model, name in NAMES.items() for label, names in SEEN if label != "Relire un document"]
     return table(["Modèle et demandes", "Cas", "Crédits par demande", "Écart (intervalle à 95 %)", "Réponses justes"], rows)
 
 
