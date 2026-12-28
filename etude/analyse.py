@@ -159,7 +159,7 @@ def report(cases, lost):
             if talks:
                 costs, both = [credits(r) for r in talks.values()], [s for s in talks if s in base]
                 asks, back = [x for r in talks.values() for x in r if not x["rappel"]], [x for r in talks.values() for x in r if x["rappel"]]
-                gain = f(100 * (sum(credits(talks[s]) for s in both) / sum(base[s] for s in both) - 1)) if both and arm != "sans" else ""
+                gain = f(change([[(base[s], credits(talks[s])) for s in both]])) if both and arm != "sans" else ""
                 rows.append([NAMES[m], title, len(talks), n2(sum(costs) / len(costs)), f"{n2(min(costs))} à {n2(max(costs))}", gain, f"{sum(not x['defauts'] for x in asks)} / {len(asks)}", f"{sum(not x['defauts'] for x in back)} / {len(back)}"])
     out.append(table(["Modèle", "Réglage", "Conversations", "Crédits par conversation", "De … à", "Écart, mêmes conversations", "Demandes justes", "Rappels justes"], rows))
     out.append("## Vérifications\n")

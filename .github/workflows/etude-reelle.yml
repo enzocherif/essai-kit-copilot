@@ -13,7 +13,7 @@ on:
     - cron: "11 2 1 1 *"
     - cron: "41 5 1 1 *"
     - cron: "17 9 1 1 *"
-    - cron: "37 */3 28-31 12 *"  # avant le jour dit : verifie seulement que l'horloge de GitHub marche, sans rien lancer
+    - cron: "37 */2 28-31 12 *"  # avant le jour dit : verifie seulement que l'horloge de GitHub marche, sans rien lancer
 permissions:
   contents: read
   actions: read

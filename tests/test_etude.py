@@ -273,3 +273,19 @@ def test_the_rest_starts_only_after_a_normal_first_machine():
     for change in ({"panne": "x"}, {"credits": 0}, {"vrai_modele": "autre"}, {"outils": 3}, {"outils": 40}, {"fenetre": 200000}, {"defauts": ["faux"]}, {"defauts": ["controle impossible : x"]}, {"credits": 1}):
         assert verifier.problems(first(**change)), change
     assert verifier.problems([]) and verifier.problems(first()[:100])
+
+
+def test_every_table_with_the_whole_plan():
+    """Le plan complet, avec des prix inventes : aucun tableau ne plante, et l'ecart invente est retrouve. Meme chose avec des prix nuls."""
+    for zero in (True, False):
+        dice, cases = random.Random(5), {}
+        for m in PLAN:
+            model, arms, seeds, talks, _ = options(m)
+            for seed in seeds:
+                for turns in [banc.plan(seed)] if talks else [[n] for n in TASKS]:
+                    for place, arm in enumerate(a for a in arms if talks or banc.useful(a, turns[0])):
+                        price = lambda: 0 if zero else dice.uniform(.9, 1.1) * (.7 if arm.startswith("avec") else 1)
+                        cases[model, "longue" if talks else "seule", seed, "" if talks else turns[0], arm] = [{"modele": model, "credits": price(), "appels": [[1000, 500, 10, 1]], "defauts": [], "place": place + 1, "rappel": isinstance(t, tuple)} for t in turns]
+        text = A.report(cases, [])
+        assert text.count("| prouvé |") == (0 if zero else 3) and "nan" not in text and (zero or text.count("−30 %") > 10)
+        assert "| 260 |" in text and "Critère rempli" in text

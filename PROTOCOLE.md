@@ -91,7 +91,9 @@ Le programme [`etude/analyse.py`](etude/analyse.py) est écrit et publié avant 
 - **Longues conversations** : chaque total est donné, sans intervalle. Cinq conversations ne suffisent pas.
 - **Quatre vérifications** : le même calcul si rien n'était déjà en mémoire chez le fournisseur ; sans la relecture de document ; la moyenne géométrique, moins sensible aux cas très chers ; l'effet de passer en premier ou en second.
 
-## Relu avant les essais
+## Répété et relu avant les essais
+
+Tout a été répété à blanc sur les 17 machines, sans appeler Copilot : les 1 650 demandes se préparent, et aucune n'est comptée juste quand rien n'est fait.
 
 Un agent d'IA séparé, qui n'avait pas écrit l'étude, a relu ce protocole et essayé de casser le programme avant sa publication. Il a trouvé douze défauts sérieux : des réponses fausses acceptées, un délai qui n'arrêtait pas Copilot sous Windows, un « prouvé » possible avec un seul cas. Ils sont corrigés, avec des tests.
 
