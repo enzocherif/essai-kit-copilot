@@ -70,6 +70,8 @@ def report():
 
 Page écrite par `fidelite.py --ecrire`. Ne pas la modifier à la main.
 
+**Page de la version 8**, gardée pour une raison : elle montre que le simulateur donne des prix proches des vraies conversations. Les chiffres de la version 10 sont dans [l'étude](../ETUDE.md).
+
 **Le vrai moteur de Copilot travaille dans une fausse entreprise, avec un faux modèle. Aucun crédit dépensé.**
 
 | Vrai | Faux |

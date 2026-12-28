@@ -38,7 +38,7 @@ def words(theme):
         body += [f'<rect x="{x}" y="82" width="{w - 4}" height="78" rx="6" fill="{color}"/>', text(x + w / 2 - 2, 108, name, inside, 14.5, weight=600, anchor="middle"), text(x + w / 2 - 2, 128, a, inside, 12, anchor="middle"), text(x + w / 2 - 2, 145, b, inside, 12, anchor="middle")]
         x += w
     body += [f'<path d="M620 121h36" stroke="{theme["soft"]}" stroke-width="2"/><path d="M664 121l-10 -5v10z" fill="{theme["soft"]}"/>', frame(668, 82, 108, 78, theme, theme["tool"]), text(722, 116, "Modèle", theme, 14.5, weight=600, anchor="middle"), text(722, 136, "répond", theme, 12, True, anchor="middle")]
-    rows = [("Token", "Un morceau de mot. 1 000 tokens : environ 750 mots, une page et demie."), ("Cache", "Ce qui était déjà dans l'aller-retour précédent est relu 10 à 20 fois moins cher. Moins cher, pas gratuit."),
+    rows = [("Token", "Un morceau de mot. 1 000 tokens : environ 750 mots, une page et demie."), ("Cache", "Ce qui a déjà été envoyé coûte 10 à 20 fois moins cher à relire. Moins cher, pas gratuit."),
             ("Outil", "Une action que le modèle peut demander : lire un fichier, lancer une commande…"), ("Serveur MCP", "Un programme qui ajoute des outils : tickets, wiki, pipelines. Souvent plusieurs dizaines d'un coup."), ("Crédit", "L'unité de facturation de Copilot : 0,01 $.")]
     for i, (name, what) in enumerate(rows):
         y = 200 + 27 * i
@@ -60,7 +60,7 @@ def ladder(theme, rungs):
 
 def levers(theme, name, bars):
     """Ce que chaque changement enleve a la facture d'une personne. bars : (nom, dollars par mois)."""
-    body = [text(24, 34, "Par où commencer ? La facture d'une personne, un changement à la fois", theme, 18, weight=600), text(24, 56, f"{name}, par mois, en dollars. Simulation : les habitudes sont supposées.", theme, 13, True)]
+    body = [text(24, 34, "Par où commencer ? La consommation d'une personne, un changement à la fois", theme, 18, weight=600), text(24, 56, f"{name}, par mois, avant de retirer les crédits inclus dans la licence. Simulation, habitudes supposées.", theme, 13, True)]
     most = max(v for _, v in bars)
     for i, (label, value) in enumerate(bars):
         y = 78 + 40 * i
@@ -68,7 +68,7 @@ def levers(theme, name, bars):
         body += [text(300, y + 18, label, theme, 13.5, weight=600 if i in (0, len(bars) - 1) else 400, anchor="end"), bar(314, y, value / most * 360, 26, color), text(314 + value / most * 360 + 9, y + 18, f"{value:.0f} $", theme, 14, weight=600)]
         if i:
             body.append(text(314 + value / most * 360 + 50, y + 18, f"−{100 * (1 - value / bars[0][1]):.0f} %", theme, 13, True))
-    return svg(800, 78 + 40 * len(bars) + 8, theme, "La facture mensuelle d'une personne selon le réglage changé", body)
+    return svg(800, 78 + 40 * len(bars) + 8, theme, "La consommation mensuelle d'une personne selon le réglage changé", body)
 
 
 def waterfall(theme, steps):

@@ -107,7 +107,7 @@ def simulate(p, x, setting=None, strong=1, review=None, top="fort"):
 
 
 def levers():
-    """La facture d'un developpeur C#, en dollars par mois, avec un seul changement a la fois."""
+    """La consommation d'un developpeur C#, en dollars par mois, avec un seul changement a la fois."""
     p, x = PROFILES[0], options([])
     dollars = lambda *how: simulate(p, x, *how)["mois"] / 100
     today, light = ("equilibre", 1.5), ("lite", 1)
@@ -276,6 +276,8 @@ Usage courant, quand la personne paie :
 ## L'économie dépend du poste
 
 Usage courant, boîte à outils seule, comparée à trois façons dont Copilot est réglé aujourd'hui.
+
+**Pourquoi moins que dans [l'étude](../ETUDE.md) ?** L'étude mesure des demandes courtes. Ici, une demande est supposée une à quatre fois plus longue, pour se rapprocher d'une vraie journée. Le gain porte surtout sur le début de chaque demande : plus elle est longue, plus il se dilue.
 
 | Métier | {' | '.join(n[0].upper() + n[1:] for n in NORMAL.values())} |
 |---|---|---|---|

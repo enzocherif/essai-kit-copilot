@@ -19,7 +19,7 @@ flowchart LR
 
 ## Niveaux 1 et 2 : les programmes
 
-`python -m pytest tests`
+`python -m pip install pytest`, puis `python -m pytest tests`
 
 | Fichier | Ce qui est vérifié |
 |---|---|
@@ -64,7 +64,7 @@ Le but et le critère de chaque test : [les vingt fiches](simulation/FICHES.md).
 
 ## Niveau 4 : essais réels
 
-**Avec un modèle gratuit, sur votre PC ou un serveur de tests.** C'est ce que fait la [partie 5 de l'étude](ETUDE.md#5-la-qualité-tient-elle).
+**Avec un modèle gratuit, sur votre PC ou un serveur de tests.** C'est ce que fait la [partie 5 de l'étude](ETUDE.md#5-la-qualité).
 
 **Avec votre compte Copilot**, en une commande (Copilot CLI installé et connecté) :
 

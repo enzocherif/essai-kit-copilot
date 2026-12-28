@@ -6,19 +6,23 @@
 
 Il faut Git, Python 3.9 ou plus, et VS Code avec Copilot.
 
+Toutes les commandes se tapent dans ce dossier, `kit`, une fois le dépôt téléchargé.
+
 **1. Mesurer avant**, pour pouvoir comparer après :
 
 ```
 python diagnostic.py --jours 30
 ```
 
-**2. Installer** dans votre projet :
+**2. Installer** dans votre projet. CHEMIN_DU_PROJET est la racine d'un dépôt Git :
 
 ```
 python installer.py CHEMIN_DU_PROJET
 ```
 
-La dernière ligne doit dire « Installe : version 10.0 ».
+Vers la fin, vous devez lire « Installe : version 10.0 ».
+
+**Si vous lisez aussi « Tests automatiques : DESACTIVES »**, vos tests n'ont pas été trouvés. Mettre leur commande dans `test_command`, dans `.github/eco/config.json` du projet. Sans elle, rien n'est contrôlé à la fin.
 
 **3. Dans VS Code** : ouvrir la **racine** du projet et l'approuver. Nouveau chat, puis en bas de la fenêtre : cible **Copilot** (pas Local), agent **Eco**, modèle **Haiku**.
 
@@ -60,7 +64,7 @@ Pour en créer un : copier un fichier de `.github/agents`, garder moins de 15 li
 
 | Pièce | Effet |
 |---|---|
-| Liste d'outils courte | 14 outils envoyés au modèle, au lieu de 40 à 95 |
+| Liste d'outils courte | 11 outils envoyés au modèle dans nos essais, au lieu de 19 (sans serveur) à 185 (tout branché) |
 | Serveurs MCP au terminal | Aucun outil MCP dans la liste, et des réponses raccourcies sans rien perdre |
 | Règles et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
 | Contrôle final | Lance vos tests une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. S'ils passent, aucun crédit |

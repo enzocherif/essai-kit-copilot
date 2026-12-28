@@ -38,7 +38,7 @@ Quoi changer, du plus utile au moins utile
 
 *Balanced* est le réglage par défaut depuis le **28 septembre 2026**, sauf si *Lite* avait été choisi. Vous payez donc peut-être plus sans avoir rien changé.
 
-**Qui paie ?** Si l'administrateur n'a rien choisi : l'auteur de la pull request jusqu'au 29 décembre 2026, l'organisation à partir du **30 décembre 2026**.
+**Qui paie ?** Si l'administrateur n'a rien choisi : l'organisation à partir du **30 décembre 2026**. Avant cette date : l'auteur de la pull request.
 
 **Régler pour vous** : photo de profil GitHub > **Copilot settings** > **Code review**. Choisir **Lite**, et couper la relecture des nouveaux envois et des brouillons.
 
@@ -63,7 +63,7 @@ La règle de l'organisation l'emporte sur la vôtre. Azure Repos a le même choi
 >
 > 1. Le niveau par défaut : est-ce possible de le mettre sur « Lite » ? On garde « Balanced » à la demande pour les changements risqués.
 > 2. La relecture à chaque nouvel envoi et celle des brouillons : est-ce possible de les couper ?
-> 3. Qui paie ces relectures : la personne ou l'organisation ? GitHub change le choix par défaut le 30 décembre 2026.
+> 3. Qui paie ces relectures : la personne ou l'organisation ? À partir du 30 décembre 2026, c'est l'organisation si rien n'est choisi.
 >
 > Si tu as aussi le rapport d'usage Copilot du mois (CSV), il me permettrait de chiffrer le gain. Merci !
 
@@ -83,9 +83,9 @@ Un modèle fort coûte **20 à 40 fois** plus par mot qu'un modèle rapide.
 | Après un échec | Claude Opus 5.5 | 4 | 0,20 | 20 |
 | À éviter par défaut | GPT-6.2 Astra, Claude Fable 5.2 | 8 | 0,40 et 0,20 | 40 |
 
-<sub>Dollars par million de tokens (un token : environ trois quarts de mot). Page « Models and pricing » de GitHub, copie du 10 décembre 2026. À revérifier, ces prix changent souvent.</sub>
+<sub>Dollars par million de tokens (un token : environ trois quarts de mot). Page « Models and pricing » de GitHub, copie du 10 décembre 2026. Au-delà de 100 000 tokens dans une même conversation, Haiku passe à un tarif 5 fois plus cher. À revérifier, ces prix changent souvent.</sub>
 
-- **Haiku d'abord.** Sur nos 14 demandes difficiles, il a réussi 31 essais sur 36 du premier coup, Sonnet 13 sur 14.
+- **Haiku d'abord.** Sur nos 14 demandes difficiles, Haiku a réussi 31 essais sur 36 du premier coup, Sonnet 13 sur 14. Essais faits en dehors de Copilot, sur de petits projets.
 - **Sonnet ou Opus dès le départ** pour l'architecture, un changement qui traverse plusieurs parties, ou après un échec.
 - **Effort de réflexion : normal.** À l'effort maximal, le modèle écrit beaucoup plus, et l'écrit est le plus cher.
 - **Vérifier le nom du modèle** sous la réponse, avec la souris. Si le vôtre n'est pas ouvert à votre compte, Copilot peut en prendre un autre sans le dire.
@@ -102,7 +102,7 @@ Sans rien installer : dans **Configure Tools**, décocher ce qui ne sert pas (na
 |---|---|---|
 | Conversation trop longue | Tout l'historique repart à chaque étape. Haiku coûte 5 fois plus au-delà de 100 000 tokens | Nouveau chat quand le sujet change, ou vers 50 000 tokens |
 | Conversation trop courte | Chaque ouverture repaie le début au prix fort | Enchaîner les petites demandes liées |
-| Cache perdu | Le texte déjà envoyé est repayé 10 fois plus cher | Choisir modèle, effort et outils **avant** de commencer |
+| Cache perdu | Le texte déjà envoyé est repayé 10 à 20 fois plus cher | Choisir modèle, effort et outils **avant** de commencer |
 | Gros fichiers, grosses sorties | Gardés jusqu'à la fin de la conversation | Agent **Donnees** pour les journaux et les CSV |
 | Demande floue | Tout est à refaire | Donner un exemple du résultat attendu |
 | Boucle | L'agent relance la même commande | L'arrêter, donner l'information qui manque |

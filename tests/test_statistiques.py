@@ -26,7 +26,10 @@ def test_rows():
 
 def test_images_are_valid():
     images = list((ROOT / "mesures/images").glob("*.svg"))
-    assert len(images) == 26
+    names = {i.stem.rsplit("-", 1)[0] for i in images}
+    assert {i.stem for i in images} == {f"{n}-{shade}" for n in names for shade in ("clair", "sombre")}
+    pages = "".join(p.read_text(encoding="utf-8") for p in ROOT.rglob("*.md"))
+    assert not [n for n in names if f"{n}-clair.svg" not in pages], "image que plus aucune page ne montre"
     for image in images:
         minidom.parse(str(image))
 

@@ -143,37 +143,38 @@ def seg(x, y, w, h, color, opacity=1):
     return f'<rect x="{x:.1f}" y="{y:g}" width="{max(w - 1.5, 1):.1f}" height="{h}" rx="2" fill="{color}" opacity="{opacity}"/>'
 
 
-def picture_calls(theme):
-    """Ce que Copilot envoie a chaque appel : tout, encore et encore."""
-    body = [text(24, 34, "Ce que Copilot envoie au modèle, appel après appel", theme, 18, weight=600),
-            text(24, 56, "Largeur : nombre de tokens. Foncé : payé plein tarif. Clair : relu du cache, 12 fois moins cher.", theme, 12.5, True)]
-    scale, x0 = 620 / 40000, 150
-    sizes = [("normal", "Copilot, tout branché (95 outils)", 30000, 3500), ("tool", "Boîte à outils", 3100, 5900)]
-    y = 84
-    for key, name, tools, rest in sizes:
+def picture_calls(theme, cases):
+    """Ce que Copilot envoie a chaque aller-retour : tout, encore et encore. Moyennes mesurees, demandes d'au moins quatre allers-retours."""
+    body = [text(24, 34, "Ce que Copilot envoie au modèle, aller-retour après aller-retour", theme, 18, weight=600),
+            text(24, 56, "Largeur : nombre de tokens. Foncé : payé plein tarif. Clair : déjà envoyé, moins cher, mais repayé à chaque fois.", theme, 12.5, True)]
+    x0, y, sizes = 150, 84, []
+    for key, name, arm in (("normal", "Copilot bien réglé", "peu"), ("tool", "Boîte à outils", "terminal")):
+        rows = [x[arm] for x in cases.values() if min(len(x[a]["appels"]) for a in ("peu", "terminal")) >= 4]
+        mean = lambda f: statistics.mean(map(f, rows))
+        tools, rules = mean(lambda r: r["catalogue"]), mean(lambda r: r["consignes"])
+        sizes.append((key, name, tools, rules, [mean(lambda r: r["appels"][0][1]) - tools - rules, *(mean(lambda r: r["appels"][i][1]) for i in (1, 2, 3))]))
+    scale = 570 / max(t + c + sum(more) for *_, t, c, more in sizes)
+    for key, name, tools, rules, steps_ in sizes:
         body.append(text(24, y + 6, name, theme, 14, weight=600))
         y += 18
         grown = 0
-        for i, more in enumerate((900, 1300, 700, 500)):
-            x = x0
-            body.append(text(x0 - 12, y + 15, f"appel {i + 1}", theme, 12.5, True, anchor="end"))
-            fade = 1 if i == 0 else 0.28
-            body.append(seg(x, y, tools * scale, 20, theme[key], fade))
-            if i == 0 and tools > 9000:
-                body.append(text(x + tools * scale / 2, y + 15, "liste des outils", {**theme, "ink": "#ffffff"}, 12.5, weight=600, anchor="middle"))
-            x += tools * scale
-            body.append(seg(x, y, rest * scale, 20, theme["soft"], fade))
-            x += rest * scale
-            if grown:
-                body.append(seg(x, y, grown * scale, 20, theme["ink"], 0.28))
-                x += grown * scale
-            body.append(seg(x, y, more * scale, 20, theme["ink"], 1))
+        for i, more in enumerate(steps_):
+            x, fade = x0, 1 if i == 0 else 0.28
+            body.append(text(x0 - 12, y + 15, f"envoi {i + 1}", theme, 12.5, True, anchor="end"))
+            for size, color, shade in ((tools, theme[key], fade), (rules, theme["soft"], fade), (grown, theme["ink"], 0.28), (more, theme["ink"], 1)):
+                if size:
+                    body.append(seg(x, y, size * scale, 20, color, shade))
+                x += size * scale
+            if i == 0:
+                body.append(text(x0 + tools * scale / 2, y + 15, "liste d'outils" if tools * scale > 100 else "outils", {**theme, "ink": "#ffffff"}, 12, weight=600, anchor="middle"))
+            if i == 3:
+                body.append(text(x + 8, y + 15, f"{whole(100 * round((tools + rules + grown + more) / 100))} tokens", theme, 12, True))
             grown += more
             y += 26
         y += 22
-    for x, color, label in ((24, theme["normal"], "liste des outils (sans)"), (208, theme["tool"], "liste des outils (avec)"), (384, theme["soft"], "consignes"), (482, theme["ink"], "votre demande, le code lu, les réponses")):
+    for x, color, label in ((24, theme["normal"], "liste d'outils (sans)"), (186, theme["tool"], "liste d'outils (avec)"), (348, theme["soft"], "consignes"), (446, theme["ink"], "votre demande, le code lu, les réponses")):
         body += [f'<rect x="{x}" y="{y - 6}" width="12" height="12" rx="3" fill="{color}"/>', text(x + 18, y + 5, label, theme, 12.5, True)]
-    return svg(800, y + 22, theme, "À chaque appel, Copilot renvoie la liste des outils, les consignes et toute la conversation", body)
+    return svg(840, y + 22, theme, "À chaque aller-retour, Copilot renvoie la liste d'outils, les consignes et toute la conversation", body)
 
 
 def picture_method(theme, counts):
@@ -464,7 +465,7 @@ def tables(cases):
     out["retirer"] = table(["On retire", "Effet sur le prix", "Réponses justes"], [[label, percent(gain(pairs(cases, "terminal", arm)), 1), f"{runs(success(cases, 'terminal'))} → {runs(success(cases, arm))}"] for label, arm in (("Les règles générales", "sansconsigne"), ("Le contrôle final", "sanscontrole"))])
     part = {a: shares(cases, a) for a in ("normal", "peu", "terminal")}
     out["argent"] = table(["Où va l'argent", *(ARMS[a] for a in part)], [[label, *(f"{round(100 * part[a][k])} %" for a in part)] for label, k in (("Liste d'outils", "outils"), ("Consignes, surtout celles de Copilot", "consignes"), ("Ce que Copilot a lu : code, tickets, journaux", "lu"), ("Ce que le modèle a écrit", "ecrit"))])
-    how = [("Mesure de base : modèle rapide", {}), ("Prix de Sonnet", dict(prices="fort")), ("Prix d'Opus", dict(prices="opus")), ("Début déjà dans le cache", dict(warm=True)), ("Cache jamais utilisé", dict(cache=False))]
+    how = [("Mesure de base : modèle rapide", {}), ("Prix de Sonnet", dict(prices="fort")), ("Prix d'Opus", dict(prices="opus")), ("Demandes trois fois plus longues", dict(size=3)), ("Demandes dix fois plus longues", dict(size=10)), ("Début déjà dans le cache", dict(warm=True)), ("Cache jamais utilisé", dict(cache=False))]
     out["solidite"] = table(["Hypothèse changée", "Écart (intervalle à 95 %)", "Cas moins chers"], [[n, span(cases, "peu", "terminal", **h), runs(wins(pairs(cases, "peu", "terminal", **h)))] for n, h in how])
     out["sousagent"] = table(["Le seul changement", "Effet sur le prix", "Cas moins chers"], [[n, span(old, a, b, names), runs(wins(pairs(old, a, b, names)))] for n, a, b, names in (("Ajouter un sous-agent, sans filtre", "court", "sous", MCP), ("Ajouter un sous-agent au filtre", "filtre", "boite", MCP), ("Retirer l'outil « sous-agent », demandes de code", "boite", "direct", CODE))])
     if (HERE / "etude-vrai.json").exists():
@@ -486,10 +487,10 @@ def steps(cases):
 
 
 def rungs(cases):
-    return [("Vraies factures", "25 conversations dans VS Code", ["Le calcul du prix", "est juste"], ["Que la boîte à outils", "coûte moins"]),
+    return [("Vraies factures", "25 conversations dans VS Code", ["Le calcul du prix", "est juste, au total"], ["Que la boîte à outils", "coûte moins"]),
             ("Faux modèle, vrai Copilot", f"{whole(len(cases))} cas, 7 réglages", ["Le prix de chaque pièce,", "à gestes égaux"], ["Qu'un vrai modèle fait", "ces gestes-là"]),
-            ("Vrai petit modèle, vrai Copilot", f"{len(real_pairs(cut=True))} cas jamais vus", ["Un vrai modèle s'en sert,", "et le prix baisse"], ["Que ce soit pareil avec", "Haiku ou Sonnet"]),
-            ("Vrai modèle, dans VS Code", "une dizaine d'essais, versions 6 à 8", ["Tout marche ensemble,", "les crédits baissent"], ["Un pourcentage : trop", "peu d'essais, pas la v10"])]
+            ("Vrai petit modèle, vrai Copilot", f"{len(real_pairs())} cas jamais vus", ["Un vrai modèle s'en sert,", "et le prix baisse"], ["Que ce soit pareil avec", "Haiku ou Sonnet"]),
+            ("Vrai modèle, dans VS Code", "26 conversations, versions 6 à 8", ["Tout marche ensemble,", "les crédits baissent"], ["Un pourcentage : trop", "peu d'essais, pas la v10"])]
 
 
 def pictures(cases):
@@ -497,10 +498,10 @@ def pictures(cases):
     talks = whole(sum(len(x) for x in cases.values()))
     old = load("etude-sous-agent.json")
     begin = statistics.mean(next(c[1] for c in x["boite"]["appels"] if c[0]) for x in old.values() if any(c[0] for c in x["boite"]["appels"]))
-    real = whole(2 * len(real_pairs(cut=True)))
+    real = whole(2 * len(real_pairs()))
     person, bars = metiers.levers()
     draw = {"avant-apres": lambda t: dessins.before_after(t, figures(cases)), "mots": dessins.words, "preuves": lambda t: dessins.ladder(t, rungs(cases)), "leviers": lambda t: dessins.levers(t, person, bars), "cascade": lambda t: dessins.waterfall(t, steps(cases)),
-            "appels": picture_calls, "methode": lambda t: picture_method(t, (talks, real)), "factures": chart_bills, "sous-agent": lambda t: chart_subagent(t, round(begin, -2), 2, 20000, 1000, 150), "tests": lambda t: chart_tasks(cases, t), "longueur": chart_length, "vrai": chart_real}
+            "appels": lambda t: picture_calls(t, cases), "methode": lambda t: picture_method(t, (talks, real)), "factures": chart_bills, "sous-agent": lambda t: chart_subagent(t, round(begin, -2), 2, 20000, 1000, 150), "tests": lambda t: chart_tasks(cases, t), "longueur": chart_length, "vrai": chart_real}
     return {f"etude-{name}-{shade}": f(theme) for name, f in draw.items() for shade, theme in THEMES.items()}
 
 
