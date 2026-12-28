@@ -7,6 +7,9 @@ Chaque conversation : 14 demandes a la suite, dont 2 questions de memoire (« ra
   sans      Copilot tel quel, avec les serveurs utiles
   avec      la boite a outils
   resume    la boite a outils, et Copilot resume la conversation plus tot (--part de la fenetre du modele)
+
+  python essais/conversations.py --modele claude-sonnet-5.5 --seules Journal RegleDotnet --fois 2      des demandes seules, une par conversation
+
 Resultats : conversations.jsonl, une ligne par demande.
 """
 import argparse, json, os, random, shutil, sys, tempfile, time, uuid
@@ -39,12 +42,12 @@ class Talk(Bench):
         if self.kit:  # les trois serveurs, appeles depuis le terminal
             moteur.registry(self.folder, 0)
 
-    def copilot(self, text, talk, first, config):
+    def copilot(self, text, talk, first, config, agent="eco"):
         env = {**os.environ, "PYTHONUTF8": "1"}
         env.pop("COPILOT_BACKGROUND_COMPACTION_THRESHOLD", None)
         if self.side == "resume":
             env["COPILOT_BACKGROUND_COMPACTION_THRESHOLD"] = str(self.part)
-        args = [shutil.which("copilot"), "-p", text, "--model", self.model, "--allow-all-tools", "--allow-all-paths", *(["--session-id", talk] if first else [f"--resume={talk}"]), *(["--agent", "eco"] if self.kit else ["--additional-mcp-config", "@" + str(config)])]
+        args = [shutil.which("copilot"), "-p", text, "--model", self.model, "--allow-all-tools", "--allow-all-paths", *(["--session-id", talk] if first else [f"--resume={talk}"]), *(["--agent", agent] if self.kit else ["--additional-mcp-config", "@" + str(config)])]
         begin = time.time()
         try:
             done = moteur.subprocess.run(args, cwd=self.folder, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
@@ -52,8 +55,8 @@ class Talk(Bench):
         except moteur.subprocess.TimeoutExpired:
             return "", "trop long", 900
 
-    def talk(self, seed, save):
-        talk, done, said, turns = str(uuid.uuid4()), 0, {}, plan(seed)
+    def talk(self, seed, save, alone=""):
+        talk, done, said, turns = str(uuid.uuid4()), 0, {}, [alone] if alone else plan(seed)
         needed = sorted({TASKS[t].server for t in turns if isinstance(t, str) and TASKS[t].server})
         total = 0
         for number, turn in enumerate(turns, 1):
@@ -75,14 +78,15 @@ class Talk(Bench):
             for s in servers["mcpServers"].values():
                 s["args"].append(str(task.seed))
             config.write_text(json.dumps(servers), encoding="utf-8")
-            text, wrong, seconds = self.copilot(RECALL.format(task.question) if recall else task.question, talk, number == 1, config)
+            text, wrong, seconds = self.copilot(RECALL.format(task.question) if recall else task.question, talk, number == 1, config, task.agent if alone else "eco")
             path = SESSIONS / talk / "events.jsonl"
             read = (sessions.read_session(path) if path.exists() else None) or {"detail": [], "modeles": ""}
             new, done = read["detail"][done:], len(read["detail"])
             cuts = [json.loads(x)["data"] for x in path.read_text(encoding="utf-8", errors="replace").splitlines() if '"session.compaction_complete"' in x[:200]] if path.exists() else []
+            tools = next((len(json.loads(x)["data"].get("tools") or []) for x in path.read_text(encoding="utf-8", errors="replace").splitlines() if '"session.tool_baseline"' in x[:200]), 0) if path.exists() else 0
             bad = [wrong] if wrong else judge(task, text)
-            row = {"graine": seed, "bras": self.side, "part": self.part, "modele": self.model, "vrai_modele": read["modeles"], "tour": number, "demande": ("rappel " if recall else "") + name, "defauts": bad, "secondes": seconds,
-                   "appels": [[c["lus"], c["cache"], c["ecrits"], round(c["credits"], 4)] for c in new], "credits": round(sum(c["credits"] for c in new), 4), "resumes": len(cuts), "fenetre": cuts[-1].get("tokenLimit") if cuts else None, "reponse": text[-400:]}
+            row = {"sorte": "seule" if alone else "longue", "graine": seed, "bras": self.side, "part": self.part, "modele": self.model, "vrai_modele": read["modeles"], "tour": number, "demande": ("rappel " if recall else "") + name, "defauts": bad, "secondes": seconds,
+                   "appels": [[c["lus"], c["cache"], c["ecrits"], round(c["credits"], 4)] for c in new], "credits": round(sum(c["credits"] for c in new), 4), "resumes": len(cuts), "outils": tools, "fenetre": cuts[-1].get("tokenLimit") if cuts else None, "reponse": text[-400:]}
             save(row)
             total += row["credits"]
             print(f"{time.strftime('%H:%M')}  {self.model:<20}{seed} {self.side:<7}{number:>3}  {row['demande']:<24}{'juste' if not bad else 'RATE '} {row['credits']:.3f} credit, {total:.2f} depuis le debut, {len(cuts)} resume(s)  {'; '.join(bad)[:120]}", flush=True)
@@ -97,6 +101,7 @@ def main():
     p.add_argument("--fois", type=int, default=1, help="nombre de conversations, de chaque cote")
     p.add_argument("--debut", type=int, default=901)
     p.add_argument("--bras", nargs="+", default=["sans", "avec", "resume"], choices=["sans", "avec", "resume"])
+    p.add_argument("--seules", nargs="+", choices=list(TASKS), help="des demandes seules, au lieu de longues conversations")
     p.add_argument("--part", type=float, default=0.15)
     p.add_argument("--max-credits", type=float, default=20)
     p.add_argument("--sortie", default=HERE / "conversations.jsonl")
@@ -112,11 +117,12 @@ def main():
     def save(row):
         with open(p.sortie, "a", encoding="utf-8") as file:
             file.write(json.dumps(row, ensure_ascii=False) + "\n")
-    for i, seed in enumerate(range(p.debut, p.debut + p.fois)):
+    jobs = [(seed, name) for seed in range(p.debut, p.debut + p.fois) for name in p.seules or [""]]
+    for i, (seed, name) in enumerate(jobs):
         for side in p.bras[i % len(p.bras):] + p.bras[:i % len(p.bras)]:  # chacun passe en premier a son tour
             if spent >= p.max_credits:
                 return print(f"Limite de {p.max_credits} credits atteinte.")
-            spent += sides[side].talk(seed, save)
+            spent += sides[side].talk(seed, save, name)
     print(f"Termine. {spent:.1f} credits.")
 
 

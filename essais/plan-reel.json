@@ -1,0 +1,2 @@
+[{"nom": "essai haiku", "args": "--modele claude-haiku-5.5 --seules Journal RegleDotnet --bras sans avec --debut 801 --max-credits 5"},
+ {"nom": "essai sonnet", "args": "--modele claude-sonnet-5.5 --seules Journal --bras sans avec --debut 801 --max-credits 30"}]
