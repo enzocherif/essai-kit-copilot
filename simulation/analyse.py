@@ -418,23 +418,75 @@ def real_table():
     return table(["Demandes", "Cas", "Réponses justes", "Crédits par demande", "Écart", "Crédits par réponse juste"], rows)
 
 
-def chart_real(theme):
-    """Le vrai modele : reussite et prix, sur les memes cas."""
-    body = [text(24, 34, "Avec un vrai petit modèle", theme, 18, weight=600), text(24, 56, "Qwen3.5-4B, un modèle ouvert. Les mêmes cas des deux côtés, jamais vus pendant la mise au point.", theme, 13, True)]
-    for x, name, color in ((24, "Copilot bien réglé", theme["normal"]), (190, "Boîte à outils", theme["tool"])):
+def chart_pairs(theme, title, about, data, price):
+    """Reussite et prix, sur les memes cas. data : (famille, paires)."""
+    body = [text(24, 34, title, theme, 18, weight=600), text(24, 56, about, theme, 13, True)]
+    for x, name, color in ((24, "Sans la boîte à outils", theme["normal"]), (200, "Avec", theme["tool"])):
         body += [f'<rect x="{x}" y="72" width="12" height="12" rx="3" fill="{color}"/>', text(x + 18, 83, name, theme, 13, True)]
     x0, x1, wide = 160, 500, 210
-    data = [(label.strip("*"), real_pairs(names)) for label, names in FAMILIES]
-    price = lambda p, k: statistics.mean(real_cost(v[k]) for v in p)
-    most = max(price(p, 0) for _, p in data)
+    mean = lambda p, k: statistics.mean(price(v[k]) for v in p)
+    most = max(mean(p, k) for _, p in data for k in (0, 1))
     body += [text(x0, 112, "Réponses justes", theme, 13, weight=600), text(x1, 112, "Crédits par demande", theme, 13, weight=600)]
     for i, (label, both) in enumerate(data):
         y = 124 + 62 * i
         body += [text(x0 - 14, y + 22, label, theme, 13, weight=600, anchor="end"), text(x0 - 14, y + 39, f"{len(both)} cas", theme, 12, True, anchor="end")]
         for k, color in ((0, theme["normal"]), (1, theme["tool"])):
-            good, paid = sum(not p[k]["defauts"] for p in both) / len(both), price(both, k)
+            good, paid = sum(not p[k]["defauts"] for p in both) / len(both), mean(both, k)
             body += [bar(x0, y + 24 * k, good * wide, 21, color), text(x0 + good * wide + 7, y + 24 * k + 15, f"{round(100 * good)} %", theme, 13, weight=600), bar(x1, y + 24 * k, paid / most * wide, 21, color), text(x1 + paid / most * wide + 7, y + 24 * k + 15, number(paid), theme, 13, weight=600)]
-    return svg(800, 124 + 62 * len(data) + 6, theme, "Réponses justes et prix avec un vrai petit modèle", body)
+    return svg(800, 124 + 62 * len(data) + 6, theme, title, body)
+
+
+def chart_real(theme):
+    return chart_pairs(theme, "Avec un vrai petit modèle", "Qwen3.5-4B, un modèle ouvert, dans Copilot en ligne de commande. Les mêmes cas des deux côtés.", [(label.strip("*"), real_pairs(names)) for label, names in FAMILIES], real_cost)
+
+
+# ---------------------------------------------------------------- le vrai VS Code, un vrai compte
+
+def vscode_pairs(names=None, same=False):
+    """Les cas faits des deux cotes dans VS Code. same : seulement quand Copilot a choisi le meme modele."""
+    out = []
+    for (name, _), x in sorted(load("etude-vscode.json").items()):
+        if (names is None or name in names) and {"sans", "avec"} <= set(x) and not (same and x["sans"]["modele"] != x["avec"]["modele"]):
+            out.append((x["sans"], x["avec"]))
+    return out
+
+
+def paired_gain(both, price=lambda r: r["credits"], rounds=4000):
+    """Economie, et son intervalle a 95 % en retirant au sort des types de demandes, puis des cas dans chaque type."""
+    groups, dice = defaultdict(list), random.Random(1)
+    for a, b in both:
+        groups[a["demande"]].append((price(a), price(b)))
+    kinds, found = list(groups.values()), []
+    for _ in range(rounds):
+        some = [v[dice.randrange(len(v))] for v in (kinds[dice.randrange(len(kinds))] for _ in kinds) for _ in v]
+        found.append(gain(some))
+    found.sort()
+    return gain([v for k in kinds for v in k]), found[int(rounds * 0.025)], found[int(rounds * 0.975)]
+
+
+def vscode_table():
+    rows = []
+    for label, names in FAMILIES:
+        both = vscode_pairs(names)
+        g, low_, high = paired_gain(both)
+        good = [sum(not p[k]["defauts"] for p in both) for k in (0, 1)]
+        paid = [statistics.mean(p[k]["credits"] for p in both) for k in (0, 1)]
+        rows.append([label, len(both), f"{number(paid[0])} → **{number(paid[1])}**", f"{percent(g)} ({number(100 * low_, 0)} à {number(100 * high, 0)})", f"{good[0]} → {good[1]}", f"{sum(b['credits'] < a['credits'] for a, b in both)} sur {len(both)}"])
+    return table(["Demandes", "Cas", "Crédits par demande", "Écart (intervalle à 95 %)", "Réponses justes", "Cas moins chers"], rows)
+
+
+def vscode_detail():
+    rows = []
+    for n in TASKS:
+        both = vscode_pairs([n])
+        if both:
+            paid = [statistics.mean(p[k]["credits"] for p in both) for k in (0, 1)]
+            rows.append([TASKS[n].title, len(both), f"{number(paid[0])} → {number(paid[1])}", percent(1 - paid[1] / paid[0]), " → ".join(str(sum(not p[k]["defauts"] for p in both)) for k in (0, 1))])
+    return table(["Demande", "Cas", "Crédits par demande", "Écart", "Réponses justes"], rows)
+
+
+def chart_vscode(theme):
+    return chart_pairs(theme, "Dans le vrai VS Code, avec un vrai compte Copilot", "Les mêmes demandes des deux côtés, posées automatiquement pendant une nuit. Modèle choisi par Copilot.", [(label.strip("*"), vscode_pairs(names)) for label, names in FAMILIES], lambda r: r["credits"])
 
 
 # ---------------------------------------------------------------- tableaux

@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE / ".github" / "eco"))
 from eco import execute  # noqa: E402
-VERSION = "10.0"
+VERSION = "11.0"
 MANIFEST = Path(".github/eco/manifest.json")
 RULES = Path(".github/copilot-instructions.md")
 BLOCK = re.compile(r"<!-- eco -->\n.*?<!-- fin eco -->\n", re.S)

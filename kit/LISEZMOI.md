@@ -1,4 +1,4 @@
-# Notice, version 10
+# Notice, version 11
 
 **But : le même travail avec Copilot, pour moins de crédits.** Vous choisissez un agent dans la liste du chat, le reste est automatique.
 
@@ -20,7 +20,7 @@ python diagnostic.py --jours 30
 python installer.py CHEMIN_DU_PROJET
 ```
 
-Vers la fin, vous devez lire « Installe : version 10.0 ».
+Vers la fin, vous devez lire « Installe : version 11.0 ».
 
 **Si vous lisez aussi « Tests automatiques : DESACTIVES »**, vos tests n'ont pas été trouvés. Mettre leur commande dans `test_command`, dans `.github/eco/config.json` du projet. Sans elle, rien n'est contrôlé à la fin.
 

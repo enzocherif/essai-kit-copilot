@@ -20,7 +20,7 @@ SESSIONS = Path.home() / ".copilot/session-state"
 MODELS = {"haiku": ("Haiku", ["claude-haiku-5.5", "Claude Haiku 5.5 (copilot)"]), "sonnet": ("Sonnet", ["claude-sonnet-5.5", "Claude Sonnet 5.5 (copilot)"]), "auto": ("Auto", [])}
 CODE = shutil.which("code") or str(Path.home() / "AppData/Local/Programs/Microsoft VS Code/bin/code.cmd")
 RESULTS, ORDERS = HERE / "resultats.jsonl", HERE / "ordres.json"
-VERSION = 2
+VERSION = 5
 
 
 def say(text):
@@ -68,11 +68,38 @@ class Room(Bench):
             self.git("add", "-A")
             self.git("commit", "-qm", "essais")
             mark.write_text(self.git("rev-parse", "HEAD").stdout.strip(), encoding="utf-8")
-        self.start = mark.read_text(encoding="utf-8").strip()
+        self.starts = {"": mark.read_text(encoding="utf-8").strip()}
+        self.last = ""
+        trials = [t for t in sorted((ROOT / "variantes").glob("*")) if t.is_dir()] if kit else []  # versions candidates de la boite a outils
+        note = base / ("departs-" + "-".join(t.name for t in trials) + ".json")
+        if trials and not note.exists():
+            self.git("reset", "-q", "--hard", self.starts[""])
+            for trial in trials:  # tous les agents sont presents dans toutes les versions : VS Code met du temps a voir un nouveau fichier
+                for old, new in (("eco", "Eco"), ("donnees", "Donnees")):
+                    text = (trial / f"{old}.agent.md").read_text(encoding="utf-8")
+                    for label, ids in MODELS.values():
+                        line = f"model: {json.dumps(ids)}\n" if ids else ""
+                        (self.folder / f".github/agents/{old}-{trial.name}-{label.lower()}.agent.md").write_text(re.sub(r"\nname: .*\n", f"\nname: {new}{trial.name.upper()}{label}\n{line}", text, count=1), encoding="utf-8")
+            self.git("add", "-A")
+            self.git("commit", "-qm", "agents")
+            starts = {"": self.git("rev-parse", "HEAD").stdout.strip()}
+            for trial in trials:
+                self.git("reset", "-q", "--hard", starts[""])
+                rules = self.folder / ".github/copilot-instructions.md"
+                rules.write_text(re.sub(r"<!-- eco -->.*?<!-- fin eco -->\n", lambda m: (trial / "regles.md").read_text(encoding="utf-8"), rules.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
+                for tool in trial.glob("*.py"):
+                    shutil.copy(tool, self.folder / ".github/eco")
+                self.git("add", "-A")
+                self.git("commit", "-qm", trial.name)
+                starts[trial.name] = self.git("rev-parse", "HEAD").stdout.strip()
+            note.write_text(json.dumps(starts), encoding="utf-8")
+            self.last = None
+        if trials:
+            self.starts = json.loads(note.read_text(encoding="utf-8"))
 
-    def ask(self, name, seed, model):
+    def ask(self, name, seed, model, trial=""):
         """Pose la demande dans VS Code, attend la fin, controle la reponse."""
-        self.git("reset", "-q", "--hard", self.start)
+        self.git("reset", "-q", "--hard", self.starts[trial])
         self.git("clean", "-fdq")
         task = TASKS[name](seed, self.folder, False)
         self.seed_file.write_text(str(task.seed), encoding="utf-8")
@@ -80,13 +107,13 @@ class Room(Bench):
         if hasattr(task, "later"):
             self.put(task.later)
         label = MODELS[model][0]
-        agent = ("Donnees" if task.agent == "donnees" else "Eco") + label if self.kit else "Normal" + label
+        agent = ("Donnees" if task.agent == "donnees" else "Eco") + trial.upper() + label if self.kit else "Normal" + label
         subprocess.run([CODE, str(self.folder)], capture_output=True, timeout=120)
-        time.sleep(6 if getattr(self, "opened", False) else 35)
-        self.opened, begin = True, time.time()
+        time.sleep(35 if not getattr(self, "opened", False) else 6 if trial == self.last else 10 if self.last is not None else 60)
+        self.opened, self.last, begin = True, trial, time.time()
         subprocess.run([CODE, "chat", "-r", "-m", agent, task.question], cwd=self.folder, capture_output=True, timeout=120)
         path, state = self.wait(begin)
-        row = {"demande": name, "graine": seed, "bras": "avec" if self.kit else "sans", "modele": model, "heure": time.strftime("%Y-%m-%d %H:%M", time.localtime(begin)), "duree": round(time.time() - begin), "etat": state, "version": VERSION}
+        row = {"demande": name, "graine": seed, "bras": (trial or "avec") if self.kit else "sans", "modele": model, "heure": time.strftime("%Y-%m-%d %H:%M", time.localtime(begin)), "duree": round(time.time() - begin), "etat": state, "version": VERSION}
         if not path:
             return {**row, "defauts": [state], "credits": 0, "appels": []}
         items = events(path)
@@ -97,6 +124,10 @@ class Room(Bench):
         except Exception as exc:
             wrong = [f"controle impossible : {type(exc).__name__} {exc}"]
         tools = next((len(e["data"].get("tools") or []) for e in items if e.get("type") == "session.tool_baseline"), 0)
+        used = next((e["data"].get("agentDisplayName") for e in items if e.get("type") == "subagent.selected"), "")
+        row["agent"] = used
+        if used != agent:
+            row["etat"] = state = "agent non pris"  # VS Code n'avait pas encore lu les agents : essai a refaire
         return {**row, "defauts": wrong if state == "fini" else [state, *wrong], "credits": read["credits"], "vrai_modele": read["modeles"], "outils": tools, "session": path.parent.name,
                 "appels": [[c["lus"], c["cache"], c["ecrits"], round(c["credits"], 4)] for c in read["detail"]],
                 "gestes": [str(e["data"].get("toolName")) for e in items if e.get("type") == "tool.execution_start"], "reponse": said[-600:],
@@ -163,7 +194,8 @@ def todo(order, done):
     for s in order["series"]:
         for seed in range(s["de"], s["a"] + 1):
             for i, name in enumerate(s.get("demandes") or TASKS):
-                arms = s.get("bras") or (["sans", "avec"] if (seed + i) % 2 else ["avec", "sans"])
+                arms = s.get("bras") or ["sans", "avec"]
+                arms = arms if (seed + i) % 2 else arms[::-1]
                 for arm in arms:
                     key = (s["modele"], name, seed, arm)
                     if key not in made and tried.count(key) < 3:
@@ -183,7 +215,7 @@ def main():
     def go(model, name, seed, arm):
         server = TASKS[name].server if arm == "sans" else None
         try:
-            row = rooms[arm, server].ask(name, seed, model)
+            row = rooms["sans" if arm == "sans" else "avec", server].ask(name, seed, model, "" if arm in ("sans", "avec") else arm)
         except Exception as exc:
             traceback.print_exc()
             row = {"demande": name, "graine": seed, "bras": arm, "modele": model, "etat": f"panne : {type(exc).__name__} {exc}"[:300], "defauts": ["panne"], "credits": 0, "appels": [], "version": VERSION}
