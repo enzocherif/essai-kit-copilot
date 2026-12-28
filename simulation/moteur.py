@@ -245,7 +245,7 @@ def bill(calls):
         q = c["request"]
         parts = [json.dumps(q.get("tools") or [], ensure_ascii=False)] + [json.dumps(m, ensure_ascii=False) for m in q["messages"]]
         key = tuple(parts[:2] + [content(m)[:200] for m in q["messages"] if m["role"] == "user"][:2])
-        before = seen.get(key, [])
+        before = seen.get(key) or next((v for k, v in reversed(seen.items()) if k[:2] == key[:2]), [])  # conversation resumee : les outils et les consignes restent dans le cache
         same = 0
         while same < min(len(before), len(parts)) and before[same] == parts[same]:
             same += 1
