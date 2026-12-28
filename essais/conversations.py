@@ -44,6 +44,12 @@ class Talk(Bench):
     def __init__(self, base, side, model, part):
         self.side, self.model, self.part = side, model, part
         super().__init__(base / side, side != "sans")
+        self.effort, rules = ([*side.split("+"), "", ""][1:3] if "+" in side else ["", ""])  # mise au point : « essai+low+lot »
+        if rules:
+            page = self.folder / ".github/copilot-instructions.md"
+            page.write_text(re.sub(r"<!-- eco -->.*?<!-- fin eco -->\n", lambda m: (HERE / f"variantes/{rules}.md").read_text(encoding="utf-8"), page.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
+            self.git("commit", "-qam", rules)
+            self.start = self.git("rev-parse", "HEAD").stdout.strip()
         if self.kit:  # les trois serveurs, appeles depuis le terminal
             moteur.registry(self.folder, 0)
 
@@ -55,6 +61,8 @@ class Talk(Bench):
         args = [shutil.which("copilot"), "-p", text, "--model", self.model, "--allow-all-tools", "--allow-all-paths", *(["--session-id", talk] if first else [f"--resume={talk}"]), *(["--agent", agent] if self.kit else ["--additional-mcp-config", "@" + str(config)])]
         if self.side == "resume":
             args += ["--context", "default"]
+        if self.effort:
+            args += ["--reasoning-effort", self.effort]
         begin = time.time()
         try:
             done = moteur.subprocess.run(args, cwd=self.folder, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
@@ -107,7 +115,7 @@ def main():
     p.add_argument("--modele", required=True)
     p.add_argument("--fois", type=int, default=1, help="nombre de conversations, de chaque cote")
     p.add_argument("--debut", type=int, default=901)
-    p.add_argument("--bras", nargs="+", default=["sans", "avec", "resume"], choices=["sans", "avec", "resume"])
+    p.add_argument("--bras", nargs="+", default=["sans", "avec", "resume"])
     p.add_argument("--seules", nargs="+", choices=list(TASKS), help="des demandes seules, au lieu de longues conversations")
     p.add_argument("--part", type=float, default=0.4)
     p.add_argument("--longueur", type=int, default=28)

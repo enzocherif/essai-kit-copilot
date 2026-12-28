@@ -1,14 +1,18 @@
 [
  {
-  "nom": "haiku longue 0",
-  "args": "--modele claude-haiku-5.5 --debut 921 --fois 2 --max-credits 90"
+  "nom": "reglage 0",
+  "args": "--modele claude-haiku-5.5 --bras avec essai+low essai++lot essai+low+lot --debut 101 --fois 3 --max-credits 45 --seules RegleDotnet Deploiement MajDocument RevueCode CauseEchec"
  },
  {
-  "nom": "haiku longue 1",
-  "args": "--modele claude-haiku-5.5 --debut 923 --fois 2 --max-credits 90"
+  "nom": "reglage 1",
+  "args": "--modele claude-haiku-5.5 --bras avec essai+low essai++lot essai+low+lot --debut 101 --fois 3 --max-credits 45 --seules OutilPython Infrastructure EcartsConfig ChercherTicket ReparerCI"
  },
  {
-  "nom": "haiku longue 2",
-  "args": "--modele claude-haiku-5.5 --debut 925 --fois 2 --max-credits 90"
+  "nom": "reglage 2",
+  "args": "--modele claude-haiku-5.5 --bras avec essai+low essai++lot essai+low+lot --debut 101 --fois 3 --max-credits 45 --seules PageWeb ParametreSites Journal CompterTickets"
+ },
+ {
+  "nom": "reglage 3",
+  "args": "--modele claude-haiku-5.5 --bras avec essai+low essai++lot essai+low+lot --debut 101 --fois 3 --max-credits 45 --seules CodeEmbarque AjoutTests Exigences LireWiki"
  }
 ]
