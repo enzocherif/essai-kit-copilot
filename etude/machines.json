@@ -1,0 +1,3 @@
+[{"nom": "pilote-1", "serie": "pilote", "args": "--modele claude-haiku-5.5 --bras sans avec --graines 9001 --max-credits 14 --demandes RegleDotnet OutilPython PageWeb CodeEmbarque Deploiement Infrastructure ParametreSites AjoutTests MajDocument EcartsConfig"},
+ {"nom": "pilote-2", "serie": "pilote", "args": "--modele claude-haiku-5.5 --bras sans avec --graines 9001 --max-credits 14 --demandes Journal Exigences RelireDocument RevueCode Architecture ChercherTicket CompterTickets LireWiki CauseEchec ReparerCI"},
+ {"nom": "pilote-3", "serie": "pilote", "args": "--modele claude-haiku-5.5 --bras moins-liste moins-regles moins-controle moins-filtre avec-bas --graines 9002 --max-credits 8 --demandes RegleDotnet ChercherTicket ReparerCI AjoutTests"}]
