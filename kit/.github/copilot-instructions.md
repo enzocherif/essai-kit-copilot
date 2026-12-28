@@ -2,6 +2,7 @@
 # Working rules
 
 - Reply in the user's language, result first, a few lines. Show only changed code.
+- Take few steps: put independent reads, searches and edits in the same step, and run the tests in the same command as the last change when you can. Think briefly.
 - Use the project map below, then search. Read the relevant lines, not whole files. In long documents, search first and read only the section you need.
 - To proofread or check a document, run `python .github/eco/relire.py FILE` first: doubled words, unfinished sentences, empty references, broken links, with section and line. Judge its remarks instead of reading the whole file.
 - Solve the whole request, including every other place with the same cause, in every language, with the smallest change that does it. Reuse existing helpers. Include what the project asks of every change (see `CONTRIBUTING.md`): tests, changelog, documents.

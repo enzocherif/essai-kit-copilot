@@ -26,11 +26,12 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE / ".github" / "eco"))
 from eco import execute  # noqa: E402
-VERSION = "11.0"
+VERSION = "12.0"
 MANIFEST = Path(".github/eco/manifest.json")
 RULES = Path(".github/copilot-instructions.md")
 BLOCK = re.compile(r"<!-- eco -->\n.*?<!-- fin eco -->\n", re.S)
 CONFIG = Path(".github/eco/config.json")
+WINDOW = ".github/copilot/settings.json"  # contextTier : la fenetre au tarif normal. Haiku coute 5 fois plus au-dela de 100 000 tokens
 
 
 def content(path):
@@ -258,6 +259,13 @@ def remove(project, dry):
         path = home if key == "router" else project / key
         if not isinstance(value, str) or key in ("version", RULES.as_posix()) or not path.is_file():
             continue
+        if key == WINDOW and sha(content(path)) != value:
+            settings = read_json(path, {})
+            if value == "ajoute" and settings.pop("contextTier", None) == "default":
+                print(f"allege       {path}")
+                if not dry:
+                    path.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            continue
         (gone if sha(content(path)) == value else kept).append(path)
     gone += [p for p in (project / MANIFEST, project / CONFIG, *(project / ".github").rglob("*.eco-new")) if p.is_file()]
     for path in gone:
@@ -336,6 +344,21 @@ def main():
                 print(f"deja a jour  {target}")
             else:
                 writes.append((target, new.replace("\n", end).encode("utf-8"), "complete"))
+        elif key == WINDOW and target.exists() and content(target) != data:  # vos reglages : ajouter le notre, sans toucher aux autres
+            try:
+                yours = json.loads(target.read_text(encoding="utf-8-sig"))
+                assert isinstance(yours, dict)
+            except (ValueError, AssertionError):
+                print(f"a completer a la main  {target} : ajouter \"contextTier\": \"default\"")
+                manifest.pop(key)
+                continue
+            manifest[key] = known.get(key, "ajoute")
+            if "contextTier" in yours:
+                print(f"garde le votre  {target}")
+            elif key in known and "--remettre" not in options:
+                refused.append(key)
+            else:
+                writes.append((target, (json.dumps({**yours, "contextTier": "default"}, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), "complete"))
         elif not target.exists() and key in known and "--remettre" not in options:
             refused.append(key)
         elif not target.exists():

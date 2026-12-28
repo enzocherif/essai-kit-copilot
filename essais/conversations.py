@@ -6,7 +6,8 @@ Il faut Copilot en ligne de commande, connecte a votre compte (`copilot login`).
 Chaque conversation : 28 demandes a la suite, dont 4 questions de memoire (« rappelle-moi ta reponse a... »). Trois cotes :
   sans      Copilot tel quel, avec les serveurs utiles
   avec      la boite a outils
-  resume    la boite a outils, avec les deux reglages des longues conversations : la fenetre au tarif normal (contextTier), et un resume a --part de cette fenetre
+  resume    la boite a outils, et la conversation resumee plus tot, a --part de la fenetre (variable COPILOT_BACKGROUND_COMPACTION_THRESHOLD)
+  sans+fenetre   Copilot tel quel, avec la fenetre au tarif normal. +low : avec un effort de reflexion bas
 
   python essais/conversations.py --modele claude-sonnet-5.5 --seules Journal RegleDotnet --fois 2      des demandes seules, une par conversation
 
@@ -43,8 +44,9 @@ def plan(seed, length=28):
 class Talk(Bench):
     def __init__(self, base, side, model, part):
         self.side, self.model, self.part = side, model, part
-        super().__init__(base / side, side != "sans")
-        self.effort, rules = ([*side.split("+"), "", ""][1:3] if "+" in side else ["", ""])  # mise au point : « essai+low+lot »
+        super().__init__(base / side, not side.startswith("sans"))
+        self.effort = next((x for x in side.split("+")[1:] if x in ("low", "medium", "high")), "")
+        rules = side.split("+")[2] if side.count("+") == 2 else ""  # mise au point : « essai+low+lot »
         if rules:
             page = self.folder / ".github/copilot-instructions.md"
             page.write_text(re.sub(r"<!-- eco -->.*?<!-- fin eco -->\n", lambda m: (HERE / f"variantes/{rules}.md").read_text(encoding="utf-8"), page.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
@@ -59,7 +61,7 @@ class Talk(Bench):
         if self.side == "resume":
             env["COPILOT_BACKGROUND_COMPACTION_THRESHOLD"] = str(self.part)
         args = [shutil.which("copilot"), "-p", text, "--model", self.model, "--allow-all-tools", "--allow-all-paths", *(["--session-id", talk] if first else [f"--resume={talk}"]), *(["--agent", agent] if self.kit else ["--additional-mcp-config", "@" + str(config)])]
-        if self.side == "resume":
+        if "fenetre" in self.side:
             args += ["--context", "default"]
         if self.effort:
             args += ["--reasoning-effort", self.effort]
