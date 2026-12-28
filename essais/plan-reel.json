@@ -1,2 +1,22 @@
-[{"nom": "essai haiku", "args": "--modele claude-haiku-5.5 --seules Journal RegleDotnet --bras sans avec --debut 801 --max-credits 5"},
- {"nom": "essai sonnet", "args": "--modele claude-sonnet-5.5 --seules Journal --bras sans avec --debut 801 --max-credits 30"}]
+[
+ {
+  "nom": "haiku seules 0",
+  "args": "--modele claude-haiku-5.5 --bras sans avec --debut 811 --fois 6 --max-credits 40 --seules RegleDotnet Deploiement MajDocument RelireDocument CompterTickets"
+ },
+ {
+  "nom": "haiku seules 1",
+  "args": "--modele claude-haiku-5.5 --bras sans avec --debut 811 --fois 6 --max-credits 40 --seules OutilPython Infrastructure EcartsConfig RevueCode LireWiki"
+ },
+ {
+  "nom": "haiku seules 2",
+  "args": "--modele claude-haiku-5.5 --bras sans avec --debut 811 --fois 6 --max-credits 40 --seules PageWeb ParametreSites Journal Architecture CauseEchec"
+ },
+ {
+  "nom": "haiku seules 3",
+  "args": "--modele claude-haiku-5.5 --bras sans avec --debut 811 --fois 6 --max-credits 40 --seules CodeEmbarque AjoutTests Exigences ChercherTicket ReparerCI"
+ },
+ {
+  "nom": "haiku longue",
+  "args": "--modele claude-haiku-5.5 --debut 911 --fois 1 --part 0.2 --max-credits 30"
+ }
+]
