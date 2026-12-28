@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 378" width="800" height="378" role="img" aria-label="Dans le vrai VS Code, avec un vrai compte Copilot" font-family="-apple-system,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<rect width="800" height="378" rx="10" fill="#0d1117"/>
+<text x="24" y="34" font-size="18" font-weight="600" text-anchor="start" fill="#efefef">Dans le vrai VS Code, avec un vrai compte Copilot</text>
+<text x="24" y="56" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Les mêmes demandes des deux côtés, posées automatiquement pendant une nuit. Modèle choisi par Copilot.</text>
+<rect x="24" y="72" width="12" height="12" rx="3" fill="#e76624"/>
+<text x="42" y="83" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Sans la boîte à outils</text>
+<rect x="200" y="72" width="12" height="12" rx="3" fill="#338ced"/>
+<text x="218" y="83" font-size="13" font-weight="400" text-anchor="start" fill="#a3a3a3">Avec</text>
+<text x="160" y="112" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">Réponses justes</text>
+<text x="500" y="112" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">Crédits par demande</text>
+<text x="146" y="146" font-size="13" font-weight="600" text-anchor="end" fill="#efefef">Code et fichiers</text>
+<text x="146" y="163" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">56 cas</text>
+<path d="M160 124h206.0a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-206.0z" fill="#e76624"/>
+<text x="377" y="139" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">100 %</text>
+<path d="M500 124h75.3a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-75.3z" fill="#e76624"/>
+<text x="586.304" y="139" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">0,33</text>
+<path d="M160 148h206.0a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-206.0z" fill="#338ced"/>
+<text x="377" y="163" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">100 %</text>
+<path d="M500 148h57.1a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-57.1z" fill="#338ced"/>
+<text x="568.087" y="163" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">0,25</text>
+<text x="146" y="208" font-size="13" font-weight="600" text-anchor="end" fill="#efefef">Relire un document</text>
+<text x="146" y="225" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">4 cas</text>
+<path d="M160 186h206.0a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-206.0z" fill="#e76624"/>
+<text x="377" y="201" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">100 %</text>
+<path d="M500 186h206.0a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-206.0z" fill="#e76624"/>
+<text x="717" y="201" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">0,87</text>
+<path d="M160 210h206.0a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-206.0z" fill="#338ced"/>
+<text x="377" y="225" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">100 %</text>
+<path d="M500 210h12.1a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-12.1z" fill="#338ced"/>
+<text x="523.126" y="225" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">0,07</text>
+<text x="146" y="270" font-size="13" font-weight="600" text-anchor="end" fill="#efefef">Serveur MCP</text>
+<text x="146" y="287" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">20 cas</text>
+<path d="M160 248h164.0a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-164.0z" fill="#e76624"/>
+<text x="335" y="263" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">80 %</text>
+<path d="M500 248h154.1a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-154.1z" fill="#e76624"/>
+<text x="665.082" y="263" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">0,65</text>
+<path d="M160 272h185.0a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-185.0z" fill="#338ced"/>
+<text x="356" y="287" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">90 %</text>
+<path d="M500 272h43.6a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-43.6z" fill="#338ced"/>
+<text x="554.577" y="287" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">0,20</text>
+<text x="146" y="332" font-size="13" font-weight="600" text-anchor="end" fill="#efefef">Tout</text>
+<text x="146" y="349" font-size="12" font-weight="400" text-anchor="end" fill="#a3a3a3">80 cas</text>
+<path d="M160 310h195.5a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-195.5z" fill="#e76624"/>
+<text x="366.5" y="325" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">95 %</text>
+<path d="M500 310h101.5a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-101.5z" fill="#e76624"/>
+<text x="612.533" y="325" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">0,44</text>
+<path d="M160 334h200.8a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-200.8z" fill="#338ced"/>
+<text x="371.75" y="349" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">98 %</text>
+<path d="M500 334h51.5a4 4 0 0 1 4 4v13a4 4 0 0 1 -4 4h-51.5z" fill="#338ced"/>
+<text x="562.461" y="349" font-size="13" font-weight="600" text-anchor="start" fill="#efefef">0,23</text>
+</svg>

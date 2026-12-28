@@ -10,12 +10,88 @@
 
 ## 1. Le résultat
 
+### Dans le vrai VS Code, avec un vrai compte
+
+Pendant une nuit, un programme a posé les mêmes demandes à Copilot dans VS Code : une fois dans un projet normal, une fois dans un projet avec la boîte à outils. Il relève ensuite les crédits facturés et contrôle la réponse.
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-vscode-sombre.svg">
+<img alt="Réponses justes et crédits par demande dans VS Code, sans et avec la boîte à outils" src="mesures/images/etude-vscode-clair.svg" width="100%">
+</picture>
+
+**−45 % de crédits en moyenne, et 95 réponses justes contre 91, sur 97 cas.** Sur du code seul, compter plutôt **−18 %** : les serveurs et la relecture de documents tirent la moyenne vers le haut.
+
+<sub>**Crédit** : l'unité de facturation de Copilot, 0,01 $. **Serveur MCP** : un programme qui relie Copilot à vos tickets, votre wiki, vos pipelines. **CI** : la machine qui lance les tests à chaque changement.</sub>
+
+<!-- vscode -->
+| Demandes | Cas | Crédits par demande | Écart (intervalle à 95 %) | Réponses justes | Cas moins chers |
+|---|---|---|---|---|---|
+| Code et fichiers | 56 | 0,33 → **0,25** | -23 % (13 à 35) | 56 → 56 | 46 sur 56 |
+| Relire un document | 4 | 0,87 → **0,07** | -92 % (89 à 94) | 4 → 4 | 4 sur 4 |
+| Serveur MCP | 20 | 0,65 → **0,20** | -70 % (49 à 86) | 16 → 18 | 20 sur 20 |
+| **Tout** | 80 | 0,44 → **0,23** | -47 % (29 à 63) | 76 → 78 | 70 sur 80 |
+<!-- fin -->
+
+- **« Intervalle à 95 % »** : si l'on refaisait toute la série avec d'autres demandes du même genre, l'économie **moyenne** tomberait presque toujours dans cette fourchette. Une demande isolée peut s'en écarter beaucoup, et même coûter plus cher. Pour les serveurs, il n'y a que cinq types de demandes : la vraie fourchette est sans doute un peu plus large.
+- **« Sans la boîte à outils »** : tous les outils de VS Code et de ses extensions GitHub et Python (25 à 168 selon le modèle), plus le serveur utile à la demande. L'agent est neutre, avec une seule consigne : faire le travail demandé. **Avec** : 10 outils.
+- **Le modèle est choisi par Copilot**, car le compte est gratuit : MAI Code 2 Flash ou GPT-6 Luna. Ce sont des modèles rapides. Copilot a presque toujours pris le même des deux côtés (78 cas sur 97).
+
+<details>
+<summary>Le détail, demande par demande</summary>
+
+<!-- vscodedetail -->
+| Demande | Cas | Crédits par demande | Écart | Réponses justes |
+|---|---|---|---|---|
+| Règle métier en C# | 4 | 0,30 → 0,25 | -18 % | 4 → 4 |
+| Corriger un outil Python | 4 | 0,45 → 0,35 | -24 % | 4 → 4 |
+| Modifier une page web | 4 | 0,32 → 0,23 | -28 % | 4 → 4 |
+| Corriger du C embarqué | 4 | 0,32 → 0,30 | -6 % | 4 → 4 |
+| Changer un déploiement | 4 | 0,22 → 0,20 | -7 % | 4 → 4 |
+| Changer l'infrastructure Azure | 4 | 0,31 → 0,23 | -25 % | 4 → 4 |
+| Changer un paramètre sur plusieurs sites | 4 | 0,32 → 0,29 | -11 % | 4 → 4 |
+| Écrire des tests depuis une spécification | 4 | 0,36 → 0,24 | -33 % | 4 → 4 |
+| Mettre à jour un document | 4 | 0,24 → 0,21 | -13 % | 4 → 4 |
+| Comparer deux configurations | 4 | 0,25 → 0,17 | -30 % | 4 → 4 |
+| Compter dans un gros journal | 4 | 0,17 → 0,13 | -24 % | 4 → 4 |
+| Traçabilité des exigences | 4 | 0,22 → 0,17 | -24 % | 4 → 4 |
+| Relire un document | 4 | 0,87 → 0,07 | -92 % | 4 → 4 |
+| Relire un changement | 4 | 0,51 → 0,23 | -55 % | 4 → 4 |
+| Question d'architecture | 4 | 0,60 → 0,54 | -10 % | 4 → 4 |
+| Trouver un ticket par un mot | 4 | 0,85 → 0,09 | -90 % | 4 → 3 |
+| Compter des tickets | 4 | 0,38 → 0,10 | -73 % | 4 → 4 |
+| Lire une valeur dans un wiki | 4 | 0,78 → 0,14 | -82 % | 3 → 3 |
+| Trouver pourquoi la CI a échoué | 4 | 0,58 → 0,23 | -61 % | 3 → 4 |
+| Réparer la CI | 4 | 0,67 → 0,43 | -36 % | 2 → 4 |
+<!-- fin -->
+
+4 cas par ligne : assez pour voir une tendance, pas pour conclure sur une seule demande.
+
+</details>
+
+<details>
+<summary>Ce résultat tient-il si on regarde autrement ?</summary>
+
+<!-- vscoderobuste -->
+| On garde | Cas | Écart (intervalle à 95 %) | Réponses justes |
+|---|---|---|---|
+| Tous les cas | 80 | -47 % (29 à 63) | 76 → 78 |
+| Si le début n'était jamais déjà dans le cache | 80 | -46 % (33 à 58) | 76 → 78 |
+| Sans la relecture de document | 76 | -42 % (26 à 57) | 72 → 74 |
+| Code et fichiers, sans la relecture de document | 56 | -23 % (13 à 35) | 56 → 56 |
+| Seulement quand Copilot a pris GPT-6 Luna des deux côtés | 23 | -30 % (13 à 48) | 20 → 23 |
+| Seulement quand Copilot a pris MAI Code 2 Flash des deux côtés | 55 | -56 % (33 à 72) | 54 → 53 |
+<!-- fin -->
+
+</details>
+
+### En laboratoire, face à un Copilot déjà bien réglé
+
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-avant-apres-sombre.svg">
 <img alt="La même demande, avec Copilot bien réglé puis avec la boîte à outils" src="mesures/images/etude-avant-apres-clair.svg" width="100%">
 </picture>
 
-**La même demande coûte 33 % de moins.** Pour le même budget, on en fait 1,5 fois plus.
+Ici, 2 000 cas simulés et un adversaire plus sévère : seulement les outils de base et le seul serveur utile. Peu de gens ont ce réglage. **La même demande coûte encore 33 % de moins.** Pour le même budget, on en fait 1,5 fois plus.
 
 <!-- resultat -->
 | Demandes | Copilot bien réglé | Boîte à outils | Écart (intervalle à 95 %) | Demandes pour 1 $ | Cas moins chers |
@@ -25,8 +101,7 @@
 | **Tout** | 0,43 | 0,29 | -33 % (27 à 39) | 234 → **348** | 2 000 sur 2 000 |
 <!-- fin -->
 
-- **« Copilot bien réglé »** est un adversaire sévère : seulement les outils de base et le seul serveur utile. Peu de gens ont ce réglage. Face à un Copilot où tout est branché (185 outils), l'écart est de 73 %.
-- **« Intervalle à 95 % »** : avec d'autres types de demandes du même genre, l'économie tomberait presque toujours dans cette fourchette.
+Face à un Copilot où tout est branché (185 outils), l'écart est de 73 %.
 
 ## 2. Pourquoi Copilot coûte
 
@@ -62,7 +137,7 @@ La liste d'outils est la plus lourde, et elle repart même quand aucun de ces ou
 <img alt="Quatre niveaux de preuve, avec ce que chacun prouve et ne prouve pas" src="mesures/images/etude-preuves-clair.svg" width="100%">
 </picture>
 
-Un **faux modèle** est un programme qui joue le rôle de l'IA, à l'intérieur du vrai Copilot. Il fait toujours les mêmes gestes : on mesure donc le prix sans le hasard, et sans dépenser de crédits. En échange, il ne dit rien sur l'intelligence d'un vrai modèle. C'est pour cela qu'il y a un troisième niveau.
+Un **faux modèle** est un programme qui joue le rôle de l'IA, à l'intérieur du vrai Copilot. Il fait toujours les mêmes gestes : on mesure donc le prix sans le hasard, et sans dépenser de crédits. En échange, il ne dit rien sur l'intelligence d'un vrai modèle. C'est pour cela qu'il y a deux autres niveaux, avec de vrais modèles.
 
 ---
 
@@ -122,7 +197,9 @@ Les réponses fausses viennent d'erreurs glissées exprès, à un rythme que nou
 
 ## 5. La qualité
 
-Une économie avec une réponse fausse n'en est pas une. Nous avons donc fait tourner un **vrai petit modèle**, Qwen3.5-4B, gratuit et ouvert, dans le même Copilot. Vingt types de demandes, des cas jamais vus pendant la mise au point, et la boîte à outils figée avant l'essai.
+Une économie avec une réponse fausse n'en est pas une. Dans VS Code, le nombre de réponses justes est le même des deux côtés (partie 1) : 95 contre 91 sur 97.
+
+Mais ces modèles réussissent presque tout. Pour voir une baisse, il faut un modèle plus fragile. Nous avons donc aussi fait tourner un **vrai petit modèle**, Qwen3.5-4B, gratuit et ouvert, dans le même Copilot. Vingt types de demandes, des cas jamais vus pendant la mise au point, et la boîte à outils figée avant l'essai. C'était la version 10 ; la 11 a les mêmes pièces, avec des règles un peu plus longues.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-vrai-sombre.svg">
@@ -146,6 +223,19 @@ Une économie avec une réponse fausse n'en est pas une. Nous avons donc fait to
 **Un point faible : l'infrastructure Azure, aucune réponse juste sur treize, contre trois sans la boîte à outils.** Avec trois serveurs branchés, ce petit modèle est allé chercher dans les tickets et le wiki au lieu d'ouvrir les fichiers du projet. À retenir : ne brancher que les serveurs utiles au projet.
 
 **Non comptés** : 30 cas où la limite de 30 minutes a coupé l'un des deux essais (26 fois sans la boîte à outils, 4 fois avec). Un essai s'arrête aussi après vingt allers-retours : on juge alors le travail tel qu'il est.
+
+### Un second modèle, pour vérifier
+
+Même essai avec gpt-oss-20b, un modèle ouvert plus gros. Sur ces machines gratuites, il est très lent : près de la moitié des cas ont été coupés.
+
+<!-- vraideux -->
+| Modèle | Cas | Cas coupés, non comptés | Réponses justes | Écart en points | Écart de prix | Crédits par réponse juste |
+|---|---|---|---|---|---|---|
+| Qwen3.5-4B | 186 | 30 | 119 → 137 | +10 (+1 à +18) | -37 % (27 à 48) | 0,77 → **0,42** |
+| gpt-oss-20b | 63 | 54 | 38 → 43 | +8 (−3 à +20) | -16 % (0 à 27) | 0,52 → **0,39** |
+<!-- fin -->
+
+**Même sens, mais pas une preuve à lui seul.** L'économie est plus petite, et la fourchette touche presque zéro. Ce modèle abandonne parfois après trois appels sans la boîte à outils : c'est moins cher, mais faux. Rapporté aux réponses justes, l'écart est plus net.
 
 <details>
 <summary>Le détail, demande par demande</summary>
@@ -258,9 +348,10 @@ Nous l'avons appliquée aux tokens que Copilot a relevés dans 25 vraies convers
 - **Vingt types de demandes** : C#, Python, web, C embarqué, Azure, CI, documents, journaux, tickets, wiki… Le but et le critère de chacun sont dans [les fiches](simulation/FICHES.md).
 - **Cent cas par type**, tirés au sort : fichiers, valeurs, bonne réponse et erreurs changent.
 - **Les mêmes cas pour chaque réglage** : on compare cas par cas.
-- **Des cas neufs** : 1 à 500 ont servi à la mise au point et aux versions précédentes, 601 à 700 à ces résultats. Rien n'a été modifié dans la boîte à outils après.
+- **Des cas neufs** : 1 à 500 ont servi à la mise au point et aux versions précédentes, 601 à 700 à ces résultats. Ils étaient neufs pour la version 10. La version 11 a été passée sur les mêmes cas, après avoir été réglée sur d'autres.
 - **Des intervalles prudents.** Cent variantes d'une même demande se ressemblent. On tire donc au sort des *types* de demandes, pas des cas : la fourchette est plus large, et plus honnête.
-- **Avec le vrai modèle**, un essai coupé par la limite de temps (30 minutes) est retiré des deux côtés. Sinon, on mesurerait la lenteur de la machine. Ces essais tournent sous Linux, les autres sous Windows. Les demandes lentes ont moins de cas.
+- **Dans VS Code**, un programme ouvre le projet, pose la demande, attend la fin, lit les crédits facturés dans le journal de Copilot et contrôle la réponse. Chaque cas passe des deux côtés à une minute d'intervalle, dans un ordre qui alterne. La mise au point s'est faite sur d'autres cas, non publiés (graines 101 à 105 et 701), et les règles et les agents étaient figés avant ceux-ci (graines 721 et suivantes : le numéro qui fixe le tirage au sort d'un cas). Ensuite, seul le programme de relecture a changé, pour éviter de fausses alertes ; sur cent documents d'essai, il trouve exactement les mêmes défauts. Un essai en panne est refait (0 sans, 1 avec la boîte à outils). Il a choisi l'agent Données pour les demandes sur un journal, un tableau ou une liste, comme le demande la notice, et Eco pour le reste.
+- **Avec le petit modèle**, un essai coupé par la limite de temps (30 minutes) est retiré des deux côtés. Sinon, on mesurerait la lenteur de la machine. Ces essais tournent sous Linux, les autres sous Windows. Les demandes lentes ont moins de cas.
 
 ### Refaire l'étude
 
@@ -270,6 +361,8 @@ python simulation/etude.py --bras normal peu court filtre terminal sansconsigne 
 python simulation/etude.py --bras peu court terminal --suite 10 --debut 601 --fois 60 --sortie etude-suite.json
 python simulation/analyse.py
 ```
+
+Dans votre VS Code, avec votre compte (de vrais crédits sont dépensés) : [`essais/nuit.py`](essais/nuit.py).
 
 Avec un vrai modèle servi sur votre PC : ajouter `--vrai http://127.0.0.1:8080/v1`. Avec votre compte Copilot : [plan de test](PLAN-DE-TEST.md#niveau-4--essais-réels). Toutes les données : [`simulation`](simulation).
 
@@ -335,13 +428,16 @@ Il repaie un départ, et l'outil qui sert à l'appeler alourdit **chaque** deman
 
 **Des réponses perdues en silence.** Un autre relecteur a cherché à casser l'outil. Certaines réponses de serveur, rares, s'affichaient vides ou coupées sans le dire. C'est corrigé en version 10, avec un test pour chaque cas.
 
+**Un agent qui vérifiait trop.** Dans le vrai VS Code, l'agent Données de la version 10 coûtait plus cher que Copilot seul pendant la mise au point : il comptait, puis recomptait par une autre méthode, puis créait un fichier pour vérifier. Aucun faux modèle ne pouvait le montrer. La version 11 lui demande un seul script, puis la réponse. De même, relire un document prenait douze allers-retours : un petit programme sans IA trouve maintenant les mots en double et les liens cassés.
+
 ## 11. Limites
 
-- **Un seul vrai modèle, et petit.** Haiku ou Sonnet se perdraient sans doute moins, des deux côtés. À vérifier.
+- **Haiku et Sonnet n'ont pas été essayés.** L'offre gratuite de Copilot ne les ouvre pas. Le calcul donne presque la même économie en pourcentage (partie 6), mais un modèle plus fort ne fait pas forcément les mêmes gestes.
 - **Des demandes courtes**, d'environ cinq allers-retours. Plus elles sont longues, plus le gain baisse (partie 6).
 - **Vingt types de demandes, écrits par l'auteur de l'outil.** Les vôtres sont différentes.
-- **Copilot en ligne de commande, pas VS Code.** Même moteur, mais l'éditeur ajoute ses propres outils, et sait parfois ne pas tous les envoyer.
-- **Aucun essai de la version 10 avec un compte Copilot payant.**
+- **Des essais à la chaîne.** D'un essai à l'autre, une partie du début est déjà dans le cache. Quelqu'un qui pose une question toutes les heures part plus souvent de zéro : son prix est plus élevé des deux côtés, et l'économie est à peu près la même (partie 1, « Ce résultat tient-il »).
+- **Un seul ordinateur, un seul compte, une seule nuit.** Les projets d'essai sont petits à côté d'un vrai dépôt.
+- **La relecture de documents est très favorisée.** Un script y remplace le modèle, et nous l'avons écrit en connaissant ce type de demande. Le tableau de la partie 1 donne aussi le résultat sans elle.
 
 **Rien ne remplace un essai sur vos vraies tâches** : [plan de test, niveau 5](PLAN-DE-TEST.md#niveau-5--essai-au-travail).
 

@@ -1,5 +1,14 @@
 # Versions
 
+## 11.0 (28 décembre 2026)
+
+Corrigée d'après des essais dans le vrai VS Code, avec un vrai compte Copilot.
+
+- **Relire un document sans IA** : `python .github/eco/relire.py FICHIER.md` trouve les mots en double, les liens cassés, les titres en double ou vides et les restes de brouillon. L'agent le lance en premier.
+- **L'agent Données ne recompte plus** : un seul script, puis la réponse. Il coûtait plus cher que Copilot seul dans nos essais de mise au point.
+- **Les règles disent quand s'arrêter** : pour une question ou une relecture, répondre dès qu'un résultat suffit.
+- Commandes écrites pour Windows PowerShell, qui en faisait échouer une partie.
+
 ## 10.0 (27 décembre 2026)
 
 Relecture par trois testeurs extérieurs au projet, puis correction de ce qu'ils ont trouvé.

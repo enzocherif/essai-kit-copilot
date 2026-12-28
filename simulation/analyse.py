@@ -373,10 +373,10 @@ FAMILIES = (("Code et fichiers", CODE), ("Serveur MCP", MCP), ("**Tout**", CODE 
 CUT = "trop long"
 
 
-def real_pairs(names=None, a="peu", b="terminal", cut=False):
+def real_pairs(names=None, a="peu", b="terminal", cut=False, file="etude-vrai.json"):
     """Les cas faits avec les deux reglages. cut=False : sans ceux qu'une limite de temps a coupes, d'un cote ou de l'autre."""
     out = []
-    for (name, _), x in sorted(load("etude-vrai.json").items()):
+    for (name, _), x in sorted(load(file).items()):
         if (names is None or name in names) and a in x and b in x and (cut or not any(CUT in x[k]["defauts"] for k in (a, b))):
             out.append((x[a], x[b]))
     return out
@@ -416,6 +416,17 @@ def real_table():
         each = per_success(both)
         rows.append([label, len(both), f"{good[0]} → {good[1]}", f"{number(statistics.mean(a for a, _ in costs))} → {number(statistics.mean(b for _, b in costs))}", percent(gain(costs)), f"{number(each[0])} → **{number(each[1])}**"])
     return table(["Demandes", "Cas", "Réponses justes", "Crédits par demande", "Écart", "Crédits par réponse juste"], rows)
+
+
+def second_table():
+    """Les deux petits modeles, l'un sous l'autre."""
+    rows = []
+    for label, file in (("Qwen3.5-4B", "etude-vrai.json"), ("gpt-oss-20b", "etude-vrai2.json")):
+        both, every = real_pairs(file=file), real_pairs(file=file, cut=True)
+        g, low_, high = paired_gain(both, real_cost)
+        d, each = difference(both), per_success(both)
+        rows.append([label, len(both), len(every) - len(both), " → ".join(str(sum(not p[k]["defauts"] for p in both)) for k in (0, 1)), f"{d[0]:+.0f} ({d[1]:+.0f} à {d[2]:+.0f})".replace("-", "−"), f"{percent(g)} ({number(100 * low_, 0)} à {number(100 * high, 0)})".replace("(-0 ", "(0 "), f"{number(each[0])} → **{number(each[1])}**"])
+    return table(["Modèle", "Cas", "Cas coupés, non comptés", "Réponses justes", "Écart en points", "Écart de prix", "Crédits par réponse juste"], rows)
 
 
 def chart_pairs(theme, title, about, data, price):
@@ -464,9 +475,12 @@ def paired_gain(both, price=lambda r: r["credits"], rounds=4000):
     return gain([v for k in kinds for v in k]), found[int(rounds * 0.025)], found[int(rounds * 0.975)]
 
 
+SEEN = (("Code et fichiers", [n for n in CODE if n != "RelireDocument"]), ("Relire un document", ["RelireDocument"]), ("Serveur MCP", MCP), ("**Tout**", CODE + MCP))
+
+
 def vscode_table():
     rows = []
-    for label, names in FAMILIES:
+    for label, names in SEEN:
         both = vscode_pairs(names)
         g, low_, high = paired_gain(both)
         good = [sum(not p[k]["defauts"] for p in both) for k in (0, 1)]
@@ -485,8 +499,29 @@ def vscode_detail():
     return table(["Demande", "Cas", "Crédits par demande", "Écart", "Réponses justes"], rows)
 
 
+MODEL_NAMES = {"mai-code-2-flash": "MAI Code 2 Flash", "gpt-6-luna": "GPT-6 Luna"}
+
+
+def cold(row):
+    """Le meme essai, si rien n'avait ete dans le cache au premier envoi (ce que paie quelqu'un qui revient apres une pause)."""
+    full = 10 if row["modele"].startswith("mai") else PRICES["rapide"][0]  # tarif lu dans les vraies factures de chaque modele
+    return row["credits"] + row["appels"][0][1] * (full - PRICES["rapide"][1]) / 1e6
+
+
+def vscode_checks():
+    """Le meme resultat, regarde autrement."""
+    both, same = vscode_pairs(), vscode_pairs(same=True)
+    views = [("Tous les cas", both, None), ("Si le début n'était jamais déjà dans le cache", both, cold), ("Sans la relecture de document", [p for p in both if p[0]["demande"] != "RelireDocument"], None), ("Code et fichiers, sans la relecture de document", [p for p in vscode_pairs(CODE) if p[0]["demande"] != "RelireDocument"], None)]
+    views += [(f"Seulement quand Copilot a pris {MODEL_NAMES.get(m, m)} des deux côtés", v, None) for m in sorted({p[0]["modele"] for p in same}) if len(v := [p for p in same if p[0]["modele"] == m]) >= 5]
+    rows = []
+    for label, some, price in views:
+        g, low_, high = paired_gain(some, price or (lambda x: x["credits"]))
+        rows.append([label, len(some), f"{percent(g)} ({number(100 * low_, 0)} à {number(100 * high, 0)})", " → ".join(str(sum(not p[k]["defauts"] for p in some)) for k in (0, 1))])
+    return table(["On garde", "Cas", "Écart (intervalle à 95 %)", "Réponses justes"], rows)
+
+
 def chart_vscode(theme):
-    return chart_pairs(theme, "Dans le vrai VS Code, avec un vrai compte Copilot", "Les mêmes demandes des deux côtés, posées automatiquement pendant une nuit. Modèle choisi par Copilot.", [(label.strip("*"), vscode_pairs(names)) for label, names in FAMILIES], lambda r: r["credits"])
+    return chart_pairs(theme, "Dans le vrai VS Code, avec un vrai compte Copilot", "Les mêmes demandes des deux côtés, posées automatiquement pendant une nuit. Modèle choisi par Copilot.", [(label.strip("*"), vscode_pairs(names)) for label, names in SEEN], lambda r: r["credits"])
 
 
 # ---------------------------------------------------------------- tableaux
@@ -530,6 +565,9 @@ def tables(cases):
                 paid = [statistics.mean(real_cost(p[k]) for p in both) for k in (0, 1)]
                 rows.append([TASKS[n].title, len(both), f"{good[0]} → {good[1]}", f"{number(paid[0])} → {number(paid[1])}", percent(1 - paid[1] / paid[0])])
         out["vraidetail"] = table(["Demande", "Cas", "Réponses justes", "Crédits par demande", "Écart"], rows)
+    out["vraideux"] = second_table()
+    if (HERE / "etude-vscode.json").exists():
+        out.update(vscode=vscode_table(), vscodedetail=vscode_detail(), vscoderobuste=vscode_checks())
     out["idees"] = table(["Idée", "Ce que l'on suppose", "Sur Copilot bien réglé", "Sur la boîte à outils"], [[n, s, percent(a, 1), percent(b, 1)] for n, s, a, b in ideas(cases)])
     return out
 
@@ -549,8 +587,8 @@ def steps(cases):
 def rungs(cases):
     return [("Vraies factures", "25 conversations dans VS Code", ["Le calcul du prix", "est juste, au total"], ["Que la boîte à outils", "coûte moins"]),
             ("Faux modèle, vrai Copilot", f"{whole(len(cases))} cas, 7 réglages", ["Le prix de chaque pièce,", "à gestes égaux"], ["Qu'un vrai modèle fait", "ces gestes-là"]),
-            ("Vrai petit modèle, vrai Copilot", f"{len(real_pairs())} cas jamais vus", ["Un vrai modèle s'en sert,", "et le prix baisse"], ["Que ce soit pareil avec", "Haiku ou Sonnet"]),
-            ("Vrai modèle, dans VS Code", "26 conversations, versions 6 à 8", ["Tout marche ensemble,", "les crédits baissent"], ["Un pourcentage : trop", "peu d'essais, pas la v10"])]
+            ("Vrai petit modèle, vrai Copilot", f"{len(real_pairs())} cas jamais vus", ["Un vrai modèle s'en sert,", "et le prix baisse"], ["Que ce soit pareil avec", "un modèle plus fort"]),
+            ("Vrais modèles, vrai VS Code", f"{len(vscode_pairs())} cas, avec un vrai compte", ["Les crédits facturés", "baissent, sans perte visible"], ["Que ce soit pareil avec", "Sonnet, ou chez vous"])]
 
 
 def pictures(cases):
@@ -561,7 +599,7 @@ def pictures(cases):
     real = whole(2 * len(real_pairs()))
     person, bars = metiers.levers()
     draw = {"avant-apres": lambda t: dessins.before_after(t, figures(cases)), "mots": dessins.words, "preuves": lambda t: dessins.ladder(t, rungs(cases)), "leviers": lambda t: dessins.levers(t, person, bars), "cascade": lambda t: dessins.waterfall(t, steps(cases)),
-            "appels": lambda t: picture_calls(t, cases), "methode": lambda t: picture_method(t, (talks, real)), "factures": chart_bills, "sous-agent": lambda t: chart_subagent(t, round(begin, -2), 2, 20000, 1000, 150), "tests": lambda t: chart_tasks(cases, t), "longueur": chart_length, "vrai": chart_real}
+            "appels": lambda t: picture_calls(t, cases), "methode": lambda t: picture_method(t, (talks, real)), "factures": chart_bills, "sous-agent": lambda t: chart_subagent(t, round(begin, -2), 2, 20000, 1000, 150), "tests": lambda t: chart_tasks(cases, t), "longueur": chart_length, "vrai": chart_real, "vscode": chart_vscode}
     return {f"etude-{name}-{shade}": f(theme) for name, f in draw.items() for shade, theme in THEMES.items()}
 
 

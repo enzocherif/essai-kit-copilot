@@ -4,3 +4,9 @@ resultat*.txt
 essai-*-[0-9]*/
 v6/
 v6-verif.py
+essais/projets/
+essais/ordres.json
+essais/resultats.jsonl
+essais/journal.txt
+essais/pret.txt
+essais/STOP
