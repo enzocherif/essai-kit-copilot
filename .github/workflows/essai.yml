@@ -21,4 +21,4 @@ jobs:
       - run: python -X utf8 -m pytest -q tests
       - run: python -X utf8 essais/essai_vscode.py --preparer
       - if: always()
-        run: python -X utf8 -c "import sys; t=open('essais/resultat-v6.txt',encoding='utf-8').read(); print(t); sys.exit('ECHEC' in t or 'TERMINE' not in t or 'Tout repond' not in t)"
+        run: python -X utf8 -c "import sys; t=open('essais/resultat-v6.txt',encoding='utf-8').read(); print(t); sys.exit('ECHEC' in t or 'TERMINE' not in t or 'Le controle final repond' not in t)"

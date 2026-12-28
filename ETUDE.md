@@ -77,7 +77,7 @@ Les mêmes 2 000 cas, en ajoutant une pièce à la fois.
 
 - **La liste d'outils courte aide partout.** C'est la pièce principale.
 - **Le filtre aide les serveurs.** Il divise presque par deux ce qu'il reste à payer.
-- **Les règles et le contrôle final coûtent un peu.** Sur du code, la boîte à outils complète est 6 % plus chère que la seule liste courte. C'est le prix de la relance des tests à la fin.
+- **Les règles et le contrôle final coûtent un peu.** Sur du code, la boîte à outils complète est 6 % plus chère que la seule liste courte. C'est le prix de ses consignes et de la relance des tests à la fin.
 
 Que se passe-t-il si on retire ces deux pièces ?
 
