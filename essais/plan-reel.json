@@ -1,46 +1,22 @@
 [
  {
-  "nom": "haiku seules 0",
-  "args": "--modele claude-haiku-5.5 --bras sans avec avec+low sans+low --debut 821 --fois 3 --max-credits 40 --seules RegleDotnet Deploiement MajDocument RelireDocument CompterTickets"
- },
- {
-  "nom": "haiku seules 1",
-  "args": "--modele claude-haiku-5.5 --bras sans avec avec+low sans+low --debut 821 --fois 3 --max-credits 40 --seules OutilPython Infrastructure EcartsConfig RevueCode LireWiki"
- },
- {
-  "nom": "haiku seules 2",
-  "args": "--modele claude-haiku-5.5 --bras sans avec avec+low sans+low --debut 821 --fois 3 --max-credits 40 --seules PageWeb ParametreSites Journal Architecture CauseEchec"
- },
- {
-  "nom": "haiku seules 3",
-  "args": "--modele claude-haiku-5.5 --bras sans avec avec+low sans+low --debut 821 --fois 3 --max-credits 40 --seules CodeEmbarque AjoutTests Exigences ChercherTicket ReparerCI"
- },
- {
   "nom": "sonnet seules 0",
-  "args": "--modele claude-sonnet-5.5 --bras sans avec --debut 821 --fois 1 --max-credits 80 --seules RegleDotnet Deploiement MajDocument RelireDocument CompterTickets"
+  "args": "--modele claude-sonnet-5.5 --bras sans avec --debut 822 --fois 1 --max-credits 70 --seules RegleDotnet Deploiement MajDocument RelireDocument CompterTickets"
  },
  {
   "nom": "sonnet seules 1",
-  "args": "--modele claude-sonnet-5.5 --bras sans avec --debut 821 --fois 1 --max-credits 80 --seules OutilPython Infrastructure EcartsConfig RevueCode LireWiki"
+  "args": "--modele claude-sonnet-5.5 --bras sans avec --debut 822 --fois 1 --max-credits 70 --seules OutilPython Infrastructure EcartsConfig RevueCode LireWiki"
  },
  {
   "nom": "sonnet seules 2",
-  "args": "--modele claude-sonnet-5.5 --bras sans avec --debut 821 --fois 1 --max-credits 80 --seules PageWeb ParametreSites Journal Architecture CauseEchec"
+  "args": "--modele claude-sonnet-5.5 --bras sans avec --debut 822 --fois 1 --max-credits 70 --seules PageWeb ParametreSites Journal Architecture CauseEchec"
  },
  {
   "nom": "sonnet seules 3",
-  "args": "--modele claude-sonnet-5.5 --bras sans avec --debut 821 --fois 1 --max-credits 80 --seules CodeEmbarque AjoutTests Exigences ChercherTicket ReparerCI"
+  "args": "--modele claude-sonnet-5.5 --bras sans avec --debut 822 --fois 1 --max-credits 70 --seules CodeEmbarque AjoutTests Exigences ChercherTicket ReparerCI"
  },
  {
-  "nom": "haiku longue 0",
-  "args": "--modele claude-haiku-5.5 --bras sans+fenetre avec resume --debut 931 --fois 1 --max-credits 60"
- },
- {
-  "nom": "haiku longue 1",
-  "args": "--modele claude-haiku-5.5 --bras sans+fenetre avec resume --debut 932 --fois 1 --max-credits 60"
- },
- {
-  "nom": "haiku longue 2",
-  "args": "--modele claude-haiku-5.5 --bras sans+fenetre avec resume --debut 933 --fois 1 --max-credits 60"
+  "nom": "sonnet longue",
+  "args": "--modele claude-sonnet-5.5 --bras sans avec --debut 941 --fois 1 --max-credits 170"
  }
 ]

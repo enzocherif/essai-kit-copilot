@@ -89,7 +89,7 @@ def test_install(P):
     p,h=P;(p/".github").mkdir();(p/".github/copilot-instructions.md").write_text("mine")
     assert "Simulation" in inst(p,h,"--dry-run").stdout and not (p/".github/eco").exists()
     o=inst(p,h);assert o.returncode==0,o.stderr
-    t=(p/".github/copilot-instructions.md").read_text();assert t.startswith("mine\n\n<!-- eco -->\n# Working rules") and t.count("# Project map")==1 and "version 11.0" in o.stdout
+    t=(p/".github/copilot-instructions.md").read_text();assert t.startswith("mine\n\n<!-- eco -->\n# Working rules") and t.count("# Project map")==1 and "version 12.0" in o.stdout
     assert "pytest" in json.loads((p/".github/eco/config.json").read_text())["test_command"] and (h/".agents/model-routers/eco.model-router.yaml").exists()
     s={f:f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f)};assert inst(p,h).returncode==0;assert all(f.read_bytes()==b for f,b in s.items())
 def test_upgrade(P):
