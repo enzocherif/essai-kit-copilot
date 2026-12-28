@@ -48,9 +48,8 @@ flowchart LR
     V([Votre demande]) --> E["<b>Agent Eco</b><br>11 outils au lieu de 19 à 185"]
     E <-->|une commande| F["<b>Filtre</b><br>ne garde que l'utile"]
     F <--> M[("Tickets, wiki,<br>pipelines")]
-    E --> T{"<b>Vos tests</b><br>à la fin"}
+    E -->|j'ai fini| T["<b>Vos tests</b><br>réussis : réponse"]
     T -->|échec : il corrige| E
-    T -->|réussite| R([Réponse])
 ```
 
 | Pièce | Le gaspillage qu'elle évite |
