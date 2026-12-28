@@ -524,6 +524,86 @@ def chart_vscode(theme):
     return chart_pairs(theme, "Dans le vrai VS Code, avec un vrai compte Copilot", "Les mêmes demandes des deux côtés, posées automatiquement pendant une nuit. Modèle choisi par Copilot.", [(label.strip("*"), vscode_pairs(names)) for label, names in SEEN], lambda r: r["credits"])
 
 
+# ---------------------------------------------------------------- Haiku et Sonnet, un vrai compte Pro, Copilot en ligne de commande
+
+NAMES = {"claude-haiku-5.5": "Haiku 5.5", "claude-sonnet-5.5": "Sonnet 5.5"}
+
+
+def paid_rows(kind, version=12):
+    path = HERE / "etude-reel.json"
+    return [r for r in json.loads(path.read_text(encoding="utf-8")) if r["sorte"] == kind and r["version"] == version] if path.exists() else []
+
+
+def paid_pairs(model, names=None, a="sans", b="avec", version=12):
+    cases = defaultdict(dict)
+    for r in paid_rows("seule", version):
+        if r["modele"] == model and (names is None or r["demande"] in names):
+            cases[r["demande"], r["graine"]][r["bras"]] = r
+    return [(x[a], x[b]) for _, x in sorted(cases.items()) if a in x and b in x]
+
+
+def paid_line(label, both):
+    g, low_, high = paired_gain(both)
+    paid = [statistics.mean(p[k]["credits"] for p in both) for k in (0, 1)]
+    good = [sum(not p[k]["defauts"] for p in both) for k in (0, 1)]
+    return [label, len(both), f"{number(paid[0])} → **{number(paid[1])}**", f"{percent(g)} ({number(100 * low_, 0)} à {number(100 * high, 0)})", f"{good[0]} → {good[1]}"]
+
+
+def paid_table():
+    rows = [paid_line(f"**{name}** : {label.strip("*").replace("Code", "code").replace("Tout", "tout")}", paid_pairs(model, names)) for model, name in NAMES.items() for label, names in SEEN if label != "Relire un document"]
+    return table(["Modèle et demandes", "Cas", "Crédits par demande", "Écart (intervalle à 95 %)", "Réponses justes"], rows)
+
+
+def paid_effort():
+    haiku = "claude-haiku-5.5"
+    return table(["Haiku, sur les mêmes cas", "Cas", "Crédits par demande", "Écart (intervalle à 95 %)", "Réponses justes"],
+                 [paid_line("Réflexion basse, sans la boîte à outils", paid_pairs(haiku, b="sans+low")), paid_line("La boîte à outils", paid_pairs(haiku)), paid_line("La boîte à outils et réflexion basse", paid_pairs(haiku, b="avec+low"))])
+
+
+TALKS = [("sans", 11, "Copilot, tel quel", "normal"), ("sans+fenetre", 12, "Copilot, fenêtre au tarif normal", "soft"), ("avec", 12, "Boîte à outils", "tool"), ("resume", 12, "Boîte à outils, résumé plus tôt", "ink")]
+
+
+def talk_costs(arm, version, model="claude-haiku-5.5"):
+    """Les conversations d'un reglage : {graine: [credits depenses apres chaque demande]}, et ses reponses."""
+    rows = [r for r in paid_rows("longue", version) if r["bras"] == arm and r["modele"] == model]
+    talks = defaultdict(dict)
+    for r in rows:
+        talks[r["graine"]][r["tour"]] = r["credits"]
+    return {g: [sum(v[i] for i in range(1, n + 1)) for n in range(1, 29)] for g, v in talks.items() if len(v) == 28}, rows
+
+
+def talk_table():
+    out = []
+    for arm, version, name, _ in TALKS:
+        costs, rows = talk_costs(arm, version)
+        rows = [r for r in rows if r["graine"] in costs]
+        mean = lambda n: number(statistics.mean(v[n - 1] for v in costs.values()), 1)
+        memory = [r for r in rows if r["demande"].startswith("rappel")]
+        out.append([name, len(costs), mean(7), mean(14), f"**{mean(28)}**", f"{sum(not r['defauts'] for r in rows)} sur {len(rows)}", f"{sum(not r['defauts'] for r in memory)} sur {len(memory)}"])
+    return table(["Haiku, une seule conversation", "Conversations", "Crédits après 7 demandes", "après 14", "après 28", "Réponses justes", "dont questions de mémoire"], out)
+
+
+def chart_talks(theme):
+    """Ce que coute une conversation de 28 demandes, demande apres demande."""
+    x0, y0, wide, high, most = 70, 350, 450, 250, 45
+    body = [text(24, 34, "Une longue conversation avec Haiku, demande après demande", theme, 18, weight=600), text(24, 56, "Crédits dépensés depuis le début. Vrai compte Copilot, vrai modèle, moyenne de plusieurs conversations.", theme, 13, True)]
+    X, Y = lambda n: x0 + (n - 1) / 27 * wide, lambda v: y0 - v / most * high
+    for v in range(0, most + 1, 10):
+        body += [f'<line x1="{x0}" x2="{x0 + wide}" y1="{Y(v):.0f}" y2="{Y(v):.0f}" stroke="{theme["grid"]}"/>', text(x0 - 10, Y(v) + 4, str(v), theme, 12, True, anchor="end")]
+    for n in (1, 7, 14, 21, 28):
+        body.append(text(X(n), y0 + 20, str(n), theme, 12, True, anchor="middle"))
+    body.append(text(x0 + wide / 2, y0 + 42, "demandes dans la même conversation", theme, 12.5, True, anchor="middle"))
+    last = 1e9
+    for arm, version, name, color in TALKS:
+        costs, _ = talk_costs(arm, version)
+        means = [statistics.mean(v[n] for v in costs.values()) for n in range(28)]
+        body.append(curve([(X(n + 1), Y(m)) for n, m in enumerate(means)], theme[color]))
+        y = max(Y(means[-1]), 90 if last > 1e8 else last + 36)
+        last = y
+        body += [text(X(28) + 12, y, f"{number(means[-1], 1)}", theme, 15, weight=600), text(X(28) + 12, y + 16, name, theme, 12, True)]
+    return svg(800, y0 + 58, theme, "Le prix d'une longue conversation avec Haiku", body)
+
+
 # ---------------------------------------------------------------- tableaux
 
 def percent(v, digits=0):
@@ -568,6 +648,8 @@ def tables(cases):
     out["vraideux"] = second_table()
     if (HERE / "etude-vscode.json").exists():
         out.update(vscode=vscode_table(), vscodedetail=vscode_detail(), vscoderobuste=vscode_checks())
+    if (HERE / "etude-reel.json").exists():
+        out.update(reel=paid_table(), reeleffort=paid_effort(), reellongues=talk_table())
     out["idees"] = table(["Idée", "Ce que l'on suppose", "Sur Copilot bien réglé", "Sur la boîte à outils"], [[n, s, percent(a, 1), percent(b, 1)] for n, s, a, b in ideas(cases)])
     return out
 
@@ -588,7 +670,8 @@ def rungs(cases):
     return [("Vraies factures", "25 conversations dans VS Code", ["Le calcul du prix", "est juste, au total"], ["Que la boîte à outils", "coûte moins"]),
             ("Faux modèle, vrai Copilot", f"{whole(len(cases))} cas, 7 réglages", ["Le prix de chaque pièce,", "à gestes égaux"], ["Qu'un vrai modèle fait", "ces gestes-là"]),
             ("Vrai petit modèle, vrai Copilot", f"{len(real_pairs())} cas jamais vus", ["Un vrai modèle s'en sert,", "et le prix baisse"], ["Que ce soit pareil avec", "un modèle plus fort"]),
-            ("Vrais modèles, vrai VS Code", f"{len(vscode_pairs())} cas, avec un vrai compte", ["Les crédits facturés", "baissent, sans perte visible"], ["Que ce soit pareil avec", "Sonnet, ou chez vous"])]
+            ("Vrais modèles, vrai VS Code", f"{len(vscode_pairs())} cas, avec un vrai compte", ["Les crédits facturés", "baissent, sans perte visible"], ["Que ce soit pareil avec", "Sonnet, ou chez vous"]),
+            ("Haiku et Sonnet, vrai compte", f"{len(paid_pairs('claude-haiku-5.5')) + len(paid_pairs('claude-sonnet-5.5'))} cas, 23 conversations", ["Le prix baisse aussi", "avec ces modèles"], ["Le même chiffre dans", "VS Code, ou avec Opus"])]
 
 
 def pictures(cases):
@@ -599,7 +682,7 @@ def pictures(cases):
     real = whole(2 * len(real_pairs()))
     person, bars = metiers.levers()
     draw = {"avant-apres": lambda t: dessins.before_after(t, figures(cases)), "mots": dessins.words, "preuves": lambda t: dessins.ladder(t, rungs(cases)), "leviers": lambda t: dessins.levers(t, person, bars), "cascade": lambda t: dessins.waterfall(t, steps(cases)),
-            "appels": lambda t: picture_calls(t, cases), "methode": lambda t: picture_method(t, (talks, real)), "factures": chart_bills, "sous-agent": lambda t: chart_subagent(t, round(begin, -2), 2, 20000, 1000, 150), "tests": lambda t: chart_tasks(cases, t), "longueur": chart_length, "vrai": chart_real, "vscode": chart_vscode}
+            "appels": lambda t: picture_calls(t, cases), "methode": lambda t: picture_method(t, (talks, real)), "factures": chart_bills, "sous-agent": lambda t: chart_subagent(t, round(begin, -2), 2, 20000, 1000, 150), "tests": lambda t: chart_tasks(cases, t), "longueur": chart_length, "vrai": chart_real, "vscode": chart_vscode, "conversations": chart_talks}
     return {f"etude-{name}-{shade}": f(theme) for name, f in draw.items() for shade, theme in THEMES.items()}
 
 

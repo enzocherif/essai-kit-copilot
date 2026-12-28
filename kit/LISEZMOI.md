@@ -24,11 +24,11 @@ Vers la fin, vous devez lire « Installe : version 12.0 ».
 
 **Si vous lisez aussi « Tests automatiques : DESACTIVES »**, vos tests n'ont pas été trouvés. Mettre leur commande dans `test_command`, dans `.github/eco/config.json` du projet. Sans elle, rien n'est contrôlé à la fin.
 
-**3. Dans VS Code** : ouvrir la **racine** du projet et l'approuver. Nouveau chat, puis en bas de la fenêtre : cible **Copilot** (pas Local), agent **Eco**, modèle **Haiku**.
+**3. Dans VS Code** : ouvrir la **racine** du projet et l'approuver. Nouveau chat, puis en bas de la fenêtre : cible **Copilot** (pas Local), agent **Eco**, modèle **Haiku**. Si la liste des modèles propose une taille de contexte et un effort de réflexion, choisir **100K** et **bas** (Low).
 
 **4. Taper `/carte-projet`** une fois. Copilot écrit une carte de 30 lignes de votre projet. La relire : elle évite de chercher à chaque demande.
 
-> **Ce que l'installateur touche.** Il ajoute des fichiers dans `.github`, et un bloc bien délimité à la fin de vos consignes si vous en avez déjà. Il n'écrase rien. Il ajoute aussi un petit fichier dans votre dossier personnel (`.agents/model-routers`), pour le choix automatique du modèle. Le dossier `.github` peut être partagé avec l'équipe par Git.
+> **Ce que l'installateur touche.** Il ajoute des fichiers dans `.github`, et un bloc bien délimité à la fin de vos consignes si vous en avez déjà. Il n'écrase rien. Il ajoute aussi un petit fichier dans votre dossier personnel (`.agents/model-routers`), pour le choix automatique du modèle, et une ligne dans vos réglages Copilot (`.copilot/settings.json`), pour ne jamais payer Haiku cinq fois plus cher. Cette ligne vaut pour tous vos projets. Le dossier `.github` peut être partagé avec l'équipe par Git.
 
 ## Utiliser
 
@@ -70,7 +70,8 @@ Pour en créer un : copier un fichier de `.github/agents`, garder moins de 15 li
 | Règles et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
 | Relecture sans IA | Un programme trouve les liens cassés, mots en double et restes de brouillon d'un document Markdown. Le modèle ne relit que le reste |
 | Contrôle final | Lance vos tests une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. S'ils passent, aucun crédit |
-| Alerte de longueur | Une fois, à 50 000 tokens : la conversation devient chère |
+| Alerte de longueur | À 50 000 tokens, puis à 90 000 : la conversation devient chère |
+| Fenêtre au tarif normal | En ligne de commande, Copilot résume la conversation avant 100 000 tokens, où Haiku devient cinq fois plus cher |
 
 ## Vérifier, mettre à jour, retirer
 
@@ -102,6 +103,8 @@ Dans `.github/eco/config.json` :
 - `tests` : une commande par dossier, `[{"paths": ["src/Api"], "command": "dotnet test ..."}]`. Seuls les dossiers modifiés sont testés.
 - `test_timeout_seconds` : 270 au plus.
 - `long_chat_tokens` : 0 pour ne jamais être prévenu.
+
+**Résumer la conversation encore plus tôt** (Copilot en ligne de commande) : `setx COPILOT_BACKGROUND_COMPACTION_THRESHOLD 0.4`, puis rouvrir le terminal. Dans nos essais, une conversation de 28 demandes coûte environ un cinquième de moins. Ne pas descendre plus bas : avec beaucoup d'outils branchés, Copilot résume alors sans arrêt. Pour revenir en arrière : `reg delete HKCU\Environment /v COPILOT_BACKGROUND_COMPACTION_THRESHOLD`.
 
 **Choix automatique du modèle** (expérimental) : activer `chat.copilot.modelRouter.enabled`, puis modèle > **Routers** > **Eco**.
 

@@ -85,6 +85,35 @@ Pendant une nuit, un programme a posé les mêmes demandes à Copilot dans VS Co
 
 </details>
 
+### Avec Haiku et Sonnet
+
+L'offre gratuite ne donne pas accès à ces modèles. Nous avons donc pris une offre payante, et lancé les mêmes demandes dans Copilot en ligne de commande, sur des cas neufs.
+
+<!-- reel -->
+| Modèle et demandes | Cas | Crédits par demande | Écart (intervalle à 95 %) | Réponses justes |
+|---|---|---|---|---|
+| **Haiku 5.5** : code et fichiers | 42 | 0,46 → **0,40** | -12 % (-1 à 25) | 42 → 42 |
+| **Haiku 5.5** : Serveur MCP | 15 | 0,53 → **0,28** | -48 % (38 à 53) | 15 → 14 |
+| **Haiku 5.5** : tout | 60 | 0,50 → **0,36** | -27 % (11 à 42) | 60 → 59 |
+| **Sonnet 5.5** : code et fichiers | 28 | 5,38 → **4,44** | -18 % (6 à 27) | 28 → 28 |
+| **Sonnet 5.5** : Serveur MCP | 10 | 5,90 → **3,70** | -37 % (23 à 52) | 9 → 8 |
+| **Sonnet 5.5** : tout | 40 | 5,56 → **4,17** | -25 % (15 à 34) | 39 → 38 |
+<!-- fin -->
+
+- **Le gain est réel, mais plus petit que dans VS Code**, surtout sur du code avec Haiku : la fourchette touche zéro. Deux raisons. Copilot en ligne de commande charge moins d'outils que VS Code. Et nos essais se suivent de près : la liste d'outils est souvent déjà dans le cache, où elle ne coûte presque rien.
+- **Première tentative ratée** : avec la version 11, Haiku ne gagnait que 3 % sur du code. Il faisait plus d'allers-retours qu'avec Copilot seul. La version 12 lui demande de les grouper. Ce tableau vient de cas que nous n'avions pas utilisés pour cette correction.
+- **Les réponses « fausses »** sont toutes des réparations de CI, où le modèle a choisi une autre version que celle attendue. Un choix parfois défendable, compté faux des deux côtés.
+
+Un réglage de plus, sans rien installer : un **effort de réflexion bas**. Il se choisit à côté du modèle.
+
+<!-- reeleffort -->
+| Haiku, sur les mêmes cas | Cas | Crédits par demande | Écart (intervalle à 95 %) | Réponses justes |
+|---|---|---|---|---|
+| Réflexion basse, sans la boîte à outils | 60 | 0,50 → **0,46** | -7 % (-2 à 14) | 60 → 58 |
+| La boîte à outils | 60 | 0,50 → **0,36** | -27 % (11 à 42) | 60 → 59 |
+| La boîte à outils et réflexion basse | 60 | 0,50 → **0,31** | -38 % (27 à 49) | 60 → 59 |
+<!-- fin -->
+
 ### En laboratoire, face à un Copilot déjà bien réglé
 
 <picture>
@@ -272,7 +301,31 @@ Trop peu de cas par ligne pour conclure sur une seule demande.
 
 ## 6. Quand le gain baisse
 
-### Dans une longue conversation
+### Dans une longue conversation, avec Haiku
+
+Haiku a deux tarifs. **Au-delà de 100 000 tokens, tout coûte cinq fois plus cher.** Copilot en ligne de commande accepte jusqu'à 872 000 tokens avec Haiku, et ne prévient pas. Voici de vraies conversations de 28 demandes, avec un vrai compte :
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-conversations-sombre.svg">
+<img alt="Crédits dépensés dans une conversation de 28 demandes avec Haiku" src="mesures/images/etude-conversations-clair.svg" width="100%">
+</picture>
+
+<!-- reellongues -->
+| Haiku, une seule conversation | Conversations | Crédits après 7 demandes | après 14 | après 28 | Réponses justes | dont questions de mémoire |
+|---|---|---|---|---|---|---|
+| Copilot, tel quel | 6 | 3,2 | 8,7 | **40,6** | 165 sur 168 | 23 sur 24 |
+| Copilot, fenêtre au tarif normal | 5 | 3,4 | 6,0 | **10,1** | 135 sur 140 | 19 sur 20 |
+| Boîte à outils | 5 | 2,3 | 4,1 | **7,6** | 131 sur 140 | 16 sur 20 |
+| Boîte à outils, résumé plus tôt | 5 | 2,0 | 3,3 | **5,9** | 136 sur 140 | 17 sur 20 |
+<!-- fin -->
+
+- **Comment lire ce tableau** : la première ligne vient d'autres conversations que les trois suivantes, tirées au sort de la même façon. L'écart est si grand que cela ne change pas la conclusion.
+- **Le réglage qui compte s'appelle `contextTier: default`.** Copilot résume alors la conversation avant la limite. L'installateur le pose, mais n'importe qui peut le faire : à lui seul, il divise le prix par quatre. La boîte à outils enlève encore un quart, et un résumé plus tôt un cinquième de plus.
+- **Résumer fait parfois oublier.** Sur les questions de mémoire (« rappelle-moi ta réponse à… »), il y a un peu plus d'erreurs une fois la conversation résumée. Trop peu de questions pour donner un chiffre sûr. Pour un sujet nouveau, un nouveau chat reste le meilleur choix.
+- **Dans VS Code**, la taille se choisit dans la liste des modèles. Prendre 100K. Nous n'avons pas mesuré ces longues conversations dans VS Code même. La première ligne du tableau ne vaut donc que pour la ligne de commande.
+- **Avec Sonnet**, pas de saut de prix. Une conversation de 28 demandes : 83 crédits sans la boîte à outils, 60 avec, soit −28 %. Une seule conversation de chaque côté : c'est une indication.
+
+### Dans une longue conversation, en simulation
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="mesures/images/etude-longueur-sombre.svg">
@@ -433,7 +486,8 @@ Il repaie un départ, et l'outil qui sert à l'appeler alourdit **chaque** deman
 
 ## 11. Limites
 
-- **Haiku et Sonnet n'ont pas été essayés.** L'offre gratuite de Copilot ne les ouvre pas. Le calcul donne presque la même économie en pourcentage (partie 6), mais un modèle plus fort ne fait pas forcément les mêmes gestes.
+- **Haiku et Sonnet ont été essayés en ligne de commande, pas dans VS Code.** Même moteur, mais moins d'outils au départ. Opus n'a pas été essayé.
+- **Trois versions dans cette étude.** Le petit modèle gratuit a tourné avec la version 10, VS Code et la simulation avec la 11, Haiku et Sonnet avec la 12. D'une version à l'autre, les pièces sont les mêmes et les règles changent de quelques lignes.
 - **Des demandes courtes**, d'environ cinq allers-retours. Plus elles sont longues, plus le gain baisse (partie 6).
 - **Vingt types de demandes, écrits par l'auteur de l'outil.** Les vôtres sont différentes.
 - **Des essais à la chaîne.** D'un essai à l'autre, une partie du début est déjà dans le cache. Quelqu'un qui pose une question toutes les heures part plus souvent de zéro : son prix est plus élevé des deux côtés, et l'économie est à peu près la même (partie 1, « Ce résultat tient-il »).

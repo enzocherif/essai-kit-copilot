@@ -36,8 +36,6 @@ def summing(play):
     asked = []
 
     def answer(request, number):
-        if os.environ.get("SONDE") and number < 40:
-            print("      >", number, len(request["messages"]), len(json.dumps(request)) // 4, json.dumps(request["messages"][-1])[:160], flush=True)
         if "summary of the conversation" in json.dumps(request["messages"][-1])[:3000]:
             asked.append(number)
             return {"text": "<overview>Resume de la conversation.</overview> " + "fait " * SUMMARY, "out": SUMMARY}
