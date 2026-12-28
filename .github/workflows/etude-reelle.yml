@@ -1,8 +1,7 @@
 name: Etude, vrais modeles
-# Le secret COPILOT_GITHUB_TOKEN est un jeton limite au droit « Copilot Requests ». Chaque ligne de etude/machines.json est une machine.
+# Le secret COPILOT_GITHUB_TOKEN est un jeton limite au droit « Copilot Requests ». Chaque ligne de etude/plan.json est une machine.
 on:
-  push:
-    branches: ["reel*"]
+  workflow_dispatch:
   schedule:  # les credits du mois arrivent le 1er janvier a 0 h UTC. Si un depart est oublie par GitHub ou tombe en panne avant les essais, le suivant prend le relais
     - cron: "11 2 1 1 *"
     - cron: "41 5 1 1 *"
@@ -17,25 +16,29 @@ jobs:
       machines: ${{ steps.lire.outputs.machines }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - run: npm install -g @github/copilot@1.0.129
-      - name: Une question, pour verifier le compte avant tout
-        run: copilot -p "Reponds OK." --model claude-haiku-5.5 --allow-all-tools
-        env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
       - id: lire
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           N=0
           if [ "${{ github.event_name }}" = schedule ]; then
+            if [ "$(date +%Y)" != 2027 ]; then N=1; fi  # une seule fois, pas chaque annee
             for ID in $(gh api "repos/${{ github.repository }}/actions/workflows/etude-reelle.yml/runs?event=schedule&per_page=20" -q ".workflow_runs[]|select(.id<${{ github.run_id }} and .created_at>\"2026-12-31\")|.id"); do
               N=$((N + $(gh api "repos/${{ github.repository }}/actions/runs/$ID/jobs?per_page=100" -q '[.jobs[]|select(.name!="plan" and .conclusion!="skipped")]|length')))
             done
           fi
-          if [ "$N" -gt 0 ]; then echo 'machines=[]' >> "$GITHUB_OUTPUT"; echo "Deja lancee."; else echo "machines=$(python3 -c "import json;print(json.dumps(json.load(open('etude/machines.json'))))")" >> "$GITHUB_OUTPUT"; fi
+          if [ "$N" -gt 0 ]; then echo 'machines=[]' >> "$GITHUB_OUTPUT"; echo "Deja lancee."; else echo "machines=$(python3 -c "import json;print(json.dumps(json.load(open('etude/plan.json'))))")" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.lire.outputs.machines != '[]'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - if: steps.lire.outputs.machines != '[]'
+        run: npm install -g @github/copilot@1.0.129
+      - name: Une question, pour verifier le compte avant tout
+        if: steps.lire.outputs.machines != '[]'
+        run: copilot -p "Reponds OK." --model claude-haiku-5.5 --allow-all-tools
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
   essais:
     needs: plan
     if: needs.plan.outputs.machines != '[]'

@@ -55,7 +55,7 @@ Un critère non rempli sera écrit tel quel, en haut de la page.
 Vingt types : dix modifient du code ou un document, cinq portent sur des fichiers, cinq sur des serveurs. Le projet contient une vraie application .NET ([eShop](https://github.com/dotnet/eShop), 22 Mo), un petit projet Python et web, et un journal de 40 000 lignes. Les tickets, le wiki et les pipelines sont de vrais serveurs MCP, avec des données inventées et un catalogue de 22 à 46 outils.
 
 - **Un cas** : un type et un numéro. Le numéro tire au sort les valeurs, les noms, la taille des fichiers. La bonne réponse est donc connue d'avance.
-- **Des cas neufs** : les numéros prévus ici n'ont servi à aucun essai précédent.
+- **Des cas neufs** : les numéros prévus ici n'ont servi à aucun essai précédent. La mise au point du programme a utilisé les numéros 9001 à 9005, qui ne comptent pas.
 - **Une réponse juste** : toutes les valeurs attendues, aucune en trop, et un code qui passe des tests que Copilot n'a pas pu modifier. Un programme décide, jamais une personne ni une IA. Il juge le dernier message de Copilot, et les fichiers.
 - **Deux demandes imposent la forme de la fin** (« Termine par une ligne… ») : relire un document, compter dans un journal. Sinon, citer toutes les sections suffirait à avoir juste.
 - **Une longue conversation** : 24 demandes, et 4 questions du type « quelle était ta réponse tout à l'heure ? ».
@@ -87,6 +87,10 @@ Le programme [`etude/analyse.py`](etude/analyse.py) est écrit et publié avant 
 - **Demandes gâtées** : borne haute exacte de Clopper-Pearson, à 97,5 %.
 - **Longues conversations** : chaque total est donné, sans intervalle. Cinq conversations ne suffisent pas.
 - **Quatre vérifications** : le même calcul si rien n'était déjà en mémoire chez le fournisseur ; sans la relecture de document ; la moyenne géométrique, moins sensible aux cas très chers ; l'effet de passer en premier ou en second.
+
+## Relu avant les essais
+
+Un agent extérieur, qui n'avait pas écrit l'étude, a relu ce protocole et essayé de casser le programme avant sa publication. Il a trouvé douze défauts sérieux : des réponses fausses acceptées, un délai qui n'arrêtait pas Copilot sous Windows, un « prouvé » possible avec un seul cas. Ils sont corrigés, avec des tests.
 
 ## Limites connues d'avance
 
