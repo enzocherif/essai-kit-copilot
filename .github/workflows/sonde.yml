@@ -7,7 +7,7 @@ permissions:
 jobs:
   sonde:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: npm install -g @github/copilot
@@ -15,21 +15,12 @@ jobs:
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
         run: |
-          mkdir -p /tmp/x && cd /tmp/x && git init -q .
-          python -c "open('gros.txt','w').write('\n'.join(f'ligne {i} : le module {i%23} repond en {i*7%97} ms' for i in range(1500)))"
-          for m in claude-haiku-5.5 gpt-6-luna; do
-            for r in 0.05; do
-              S=$(python -c "import uuid;print(uuid.uuid4())")
-              [ -n "$r" ] && export COPILOT_BACKGROUND_COMPACTION_THRESHOLD=$r || unset COPILOT_BACKGROUND_COMPACTION_THRESHOLD
-              copilot -p "Reponds seulement : ok" --model $m --allow-all-tools --context default --session-id $S 2>&1 | tail -3
-              if [ "$m" = claude-haiku-5.5 ] || [ "$m" = gpt-6-luna ]; then copilot -p "Lis gros.txt en entier avec l'outil view, en plusieurs fois s'il le faut, puis dis combien de lignes tu as lues." --model $m --allow-all-tools --context default --resume=$S 2>&1 | tail -3; copilot -p "Merci. Quel etait le nom du fichier ?" --model $m --allow-all-tools --context default --resume=$S 2>&1 | tail -3; fi
-              echo "== $m [$r]"; grep -ohE '"(tokenLimit|contextWindow|maxPromptTokens|promptTokenLimit|currentTokens|preCompactionTokens|postCompactionTokens|contextTier)":[^,}]*' ~/.copilot/session-state/$S/events.jsonl | sort | uniq -c | tail -12; grep -ohE '"type":"session\.[a-z_]*"' ~/.copilot/session-state/$S/events.jsonl | sort | uniq -c
-            done
-          done
-          python - <<'P'
-          import pathlib,json
-          for f in pathlib.Path.home().glob('.copilot/session-state/*/events.jsonl'):
-              for l in f.read_text(encoding='utf-8').splitlines():
-                  e=json.loads(l)
-                  if 'compact' in e['type'] or 'context' in e['type'] or 'usage_info' in e['type']: print(e['type'],json.dumps(e['data'])[:600])
-          P
+          mkdir -p /c/x && cd /c/x && git init -q .
+          copilot --version; copilot config --help | cat
+          copilot config contextTier default --repo; copilot config --repo contextTier default; find . -name "settings*.json" -not -path "./.git/*" -exec cat {} +
+          essai() { S=$(python -c "import uuid;print(uuid.uuid4())"); copilot -p "Reponds seulement : ok" --model claude-haiku-5.5 --allow-all-tools --session-id $S 2>&1 | grep -v "^$" | head -4; echo "== $1"; grep -ohE '"(maxPromptTokens|contextTier)":[^,}]*' ~/.copilot/session-state/$S/events.jsonl | sort | uniq -c; }
+          essai "depot"
+          ls ~/.copilot; cat ~/.copilot/config.json ~/.copilot/settings.json 2>/dev/null | head -40
+          echo '{"trustedFolders":["C:\\x"]}' > ~/.copilot/settings.json; essai "depot, approuve dans settings"
+          echo '{"trustedFolders":["C:\\x","C:\\x\\","c:\\x","C:/x"]}' > ~/.copilot/config.json; rm ~/.copilot/settings.json; essai "depot, approuve dans config"
+          rm -rf .github; copilot config contextTier default; cat ~/.copilot/settings.json; essai "utilisateur"
