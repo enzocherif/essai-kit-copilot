@@ -43,6 +43,8 @@ jobs:
               if [ "$N" -gt 0 ]; then MODE=rien; echo "Deja lancee : $ID"; fi
             done
           fi
+          # tant que le fichier etude/PRET n'existe pas, rien ne part : le plan est en revision
+          if [ $MODE = vrai ] && [ ! -f etude/PRET ]; then MODE=rien; echo "Plan en revision : rien n'est lance"; fi
           echo "mode : $MODE"
           python3 -c "
           import json

@@ -27,7 +27,7 @@ Première mesure dans VS Code, sur 198 demandes posées deux fois, avec un compt
 - **Crédit** : l'unité de facturation de Copilot, 0,01 $.
 - **En moyenne, −47 %** sur nos vingt types de demandes. Cette moyenne est tirée vers le haut par les serveurs, et par la relecture de documents qu'un petit programme fait maintenant sans IA (−92 %). Une demande isolée peut s'en écarter, et parfois coûter plus cher.
 - **Avec Haiku et Sonnet** aussi : −27 % avec Haiku, −25 % avec Sonnet, sur 100 demandes dans Copilot en ligne de commande. Sur du code seul, −12 % et −18 %.
-- **Une étude plus complète démarre le 1er janvier 2027**, avec Haiku, Sonnet et GPT-6 Luna. Les règles sont publiées avant les essais : [protocole](PROTOCOLE.md).
+- **Une étude plus complète est en préparation**, avec des tâches longues et complexes. Les règles seront publiées avant les essais : [protocole, en révision](PROTOCOLE.md).
 - **Pas encore prouvé** : Haiku et Sonnet dans VS Code même, et Opus. L'essai dans VS Code utilisait l'offre gratuite, où Copilot choisit un modèle rapide (MAI Code 2 Flash ou GPT-6 Luna). [Les limites](ETUDE.md#6-limites).
 
 ## Le problème
