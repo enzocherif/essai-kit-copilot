@@ -54,7 +54,7 @@ def company(folder, kit, old=False):
     if kit:
         (folder / ".github/eco").mkdir(parents=True)
         (folder / ".github/eco/config.json").write_text(json.dumps({"tests": [{"paths": ["boutique", "tests"], "command": "python -m unittest -q"}]}), encoding="utf-8")
-        done = run([PY, "-X", "utf8", str(ROOT / "kit/installer.py"), str(folder)])
+        done = run([PY, "-X", "utf8", str(ROOT / "kit/installer.py"), str(folder)], env={**os.environ, "HOME": str(folder.parent), "USERPROFILE": str(folder.parent)})  # vos propres reglages Copilot ne changent pas
         assert (folder / ".github/agents/eco.agent.md").exists(), done.stdout + done.stderr
         if old:
             for agent in (HERE / "v86").glob("*.agent.md"):

@@ -52,11 +52,6 @@ class Talk(Bench):
             page.write_text(re.sub(r"<!-- eco -->.*?<!-- fin eco -->\n", lambda m: (HERE / f"variantes/{rules}.md").read_text(encoding="utf-8"), page.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
             self.git("commit", "-qam", rules)
             self.start = self.git("rev-parse", "HEAD").stdout.strip()
-        if os.environ.get("CI"):  # sur une machine jetable : dossier approuve, comme dans VS Code. Sinon les reglages du depot sont ignores
-            home = SESSIONS.parent
-            home.mkdir(parents=True, exist_ok=True)
-            known = json.loads((home / "config.json").read_text(encoding="utf-8")) if (home / "config.json").exists() else {}
-            (home / "config.json").write_text(json.dumps({**known, "trustedFolders": [*known.get("trustedFolders", []), str(self.folder)]}), encoding="utf-8")
         if self.kit:  # les trois serveurs, appeles depuis le terminal
             moteur.registry(self.folder, 0)
 
@@ -66,7 +61,7 @@ class Talk(Bench):
         if self.side == "resume":
             env["COPILOT_BACKGROUND_COMPACTION_THRESHOLD"] = str(self.part)
         args = [shutil.which("copilot"), "-p", text, "--model", self.model, "--allow-all-tools", "--allow-all-paths", *(["--session-id", talk] if first else [f"--resume={talk}"]), *(["--agent", agent] if self.kit else ["--additional-mcp-config", "@" + str(config)])]
-        if "fenetre" in self.side:
+        if "fenetre" in self.side or self.kit:  # le reglage que l'installateur ecrit dans ~/.copilot/settings.json
             args += ["--context", "default"]
         if self.effort:
             args += ["--reasoning-effort", self.effort]

@@ -143,13 +143,17 @@ def test_input(raw):
     for c in("stop","start"): run(S,c,None,raw=raw)
 def test_small_text(): assert sum(len((K/f).read_text()) for f in("copilot-instructions.md",))<2000
 RULES=".github/copilot-instructions.md"
-WINDOW=".github/copilot/settings.json"
+def window(h,text=None):
+    f=h/".copilot/settings.json"
+    if text is not None: f.parent.mkdir(exist_ok=True);f.write_text(text)
+    return f
 def test_window_setting_joins_yours_and_leaves(P):
-    p,h=P;f=p/WINDOW;f.parent.mkdir(parents=True);f.write_text('{"model": "auto"}');inst(p,h);assert json.loads(f.read_text())=={"model":"auto","contextTier":"default"}
+    p,h=P;f=window(h,'{"model": "auto"}');inst(p,h);assert json.loads(f.read_text())=={"model":"auto","contextTier":"default"}
     inst(p,h);assert json.loads(f.read_text())["model"]=="auto";inst(p,h,"--desinstaller");assert json.loads(f.read_text())=={"model":"auto"}
 @pytest.mark.parametrize("mine",['{"contextTier": "long_context"}','{ // note\n "model": "auto" }'])
-def test_window_setting_respects_yours(P,mine):
-    p,h=P;f=p/WINDOW;f.parent.mkdir(parents=True);f.write_text(mine);inst(p,h);assert f.read_text()==mine;inst(p,h,"--desinstaller");assert f.read_text()==mine
+def test_window_setting_respects_yours(P,mine): p,h=P;f=window(h,mine);inst(p,h);assert f.read_text()==mine;inst(p,h,"--desinstaller");assert f.read_text()==mine
+def test_window_setting_you_removed_stays_removed(P): p,h=P;inst(p,h);f=window(h);assert "default" in f.read_text();f.write_text("{}");inst(p,h);assert f.read_text()=="{}";inst(p,h,"--remettre");assert "default" in f.read_text();inst(p,h,"--desinstaller");assert not f.exists()
+def test_window_dry_run(P): p,h=P;inst(p,h,"--dry-run");assert not window(h).exists()
 def test_uninstall_leaves_nothing_of_ours(P):
     p,h=P;(p/".github").mkdir();(p/RULES).write_bytes(b"# A moi\r\n\r\nUne regle.\r\n");before={str(f.relative_to(p)):f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f)}
     inst(p,h);assert inst(p,h,"--desinstaller","--dry-run").returncode==0 and (p/".github/eco/eco.py").exists()
