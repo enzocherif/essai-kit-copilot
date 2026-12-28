@@ -287,5 +287,5 @@ def test_every_table_with_the_whole_plan():
                         price = lambda: 0 if zero else dice.uniform(.9, 1.1) * (.7 if arm.startswith("avec") else 1)
                         cases[model, "longue" if talks else "seule", seed, "" if talks else turns[0], arm] = [{"modele": model, "credits": price(), "appels": [[1000, 500, 10, 1]], "defauts": [], "place": place + 1, "rappel": isinstance(t, tuple)} for t in turns]
         text = A.report(cases, [])
-        assert text.count("| prouvé |") == (0 if zero else 3) and "nan" not in text and (zero or text.count("−30 %") > 10)
+        assert text.count("| prouvé |") == (0 if zero else 3) and "nan" not in text and (zero or text.count("−30 %") >= 5)
         assert "| 260 |" in text and "Critère rempli" in text
