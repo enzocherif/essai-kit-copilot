@@ -3,10 +3,10 @@
   python essais/conversations.py --modele claude-haiku-5.5 --fois 3 --max-credits 30
 
 Il faut Copilot en ligne de commande, connecte a votre compte (`copilot login`). Le meme moteur que VS Code, sans l'editeur.
-Chaque conversation : 14 demandes a la suite, dont 2 questions de memoire (« rappelle-moi ta reponse a... »). Trois cotes :
+Chaque conversation : 28 demandes a la suite, dont 4 questions de memoire (« rappelle-moi ta reponse a... »). Trois cotes :
   sans      Copilot tel quel, avec les serveurs utiles
   avec      la boite a outils
-  resume    la boite a outils, et Copilot resume la conversation plus tot (--part de la fenetre du modele)
+  resume    la boite a outils, avec les deux reglages des longues conversations : la fenetre au tarif normal (contextTier), et un resume a --part de cette fenetre
 
   python essais/conversations.py --modele claude-sonnet-5.5 --seules Journal RegleDotnet --fois 2      des demandes seules, une par conversation
 
@@ -25,14 +25,19 @@ from essais_metiers import Bench, judge
 SESSIONS = Path(os.environ.get("COPILOT_HOME") or Path.home() / ".copilot") / "session-state"
 WORK = ["RegleDotnet", "OutilPython", "PageWeb", "CodeEmbarque", "Deploiement", "Infrastructure", "ParametreSites", "AjoutTests", "MajDocument", "RevueCode", "ReparerCI", "CauseEchec"]
 MEMORY = ["ChercherTicket", "CompterTickets", "LireWiki", "Journal", "EcartsConfig", "Exigences"]  # une reponse courte, que l'on peut redemander plus tard
+LENGTH = 28
 RECALL = "De memoire, sans rien relire ni relancer : quelle etait ta reponse a cette demande de tout a l'heure ? « {} »"
 
 
-def plan(seed):
-    """14 tours. Les reponses redemandees aux tours 8 et 14 datent du debut, avant le resume."""
+def plan(seed, length=28):
+    """Des blocs de 14 tours. Chaque question de memoire porte sur une reponse donnee plus tot, souvent avant un resume."""
+    if length > 14:
+        first, second = plan(seed), plan(seed + 5000, length - 14)
+        second = [("rappel", 3) if t == ("rappel", 0) else ("rappel", 14) if isinstance(t, tuple) else t for t in second]
+        return (first + second)[:length]
     dice = random.Random(seed)
     facts, work = dice.sample(MEMORY, 4), dice.sample(WORK, 8)
-    return [facts[0], work[0], work[1], facts[1], work[2], work[3], work[4], ("rappel", 0), facts[2], work[5], work[6], facts[3], work[7], ("rappel", 3)]
+    return [facts[0], work[0], work[1], facts[1], work[2], work[3], work[4], ("rappel", 0), facts[2], work[5], work[6], facts[3], work[7], ("rappel", 3)][:length]
 
 
 class Talk(Bench):
@@ -48,6 +53,8 @@ class Talk(Bench):
         if self.side == "resume":
             env["COPILOT_BACKGROUND_COMPACTION_THRESHOLD"] = str(self.part)
         args = [shutil.which("copilot"), "-p", text, "--model", self.model, "--allow-all-tools", "--allow-all-paths", *(["--session-id", talk] if first else [f"--resume={talk}"]), *(["--agent", agent] if self.kit else ["--additional-mcp-config", "@" + str(config)])]
+        if self.side == "resume":
+            args += ["--context", "default"]
         begin = time.time()
         try:
             done = moteur.subprocess.run(args, cwd=self.folder, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
@@ -56,7 +63,7 @@ class Talk(Bench):
             return "", "trop long", 900
 
     def talk(self, seed, save, alone=""):
-        talk, done, said, turns = str(uuid.uuid4()), 0, {}, [alone] if alone else plan(seed)
+        talk, done, said, turns = str(uuid.uuid4()), 0, {}, [alone] if alone else plan(seed, LENGTH)
         needed = sorted({TASKS[t].server for t in turns if isinstance(t, str) and TASKS[t].server})
         total = 0
         for number, turn in enumerate(turns, 1):
@@ -65,14 +72,14 @@ class Talk(Bench):
             if not recall:
                 self.git("reset", "-q", "--hard", self.start)
                 self.git("clean", "-fdq")
-                task = TASKS[name](seed, self.folder, False)
+                task = TASKS[name](seed + 100 * (number > 14), self.folder, False)
                 if self.kit:
                     moteur.registry(self.folder, task.seed)
                 self.put(task.files)
                 if hasattr(task, "later"):
                     self.put(task.later)
-                said[name] = task
-            task = said[name]
+                said[number - 1] = task
+            task = said[turn[1] if recall else number - 1]
             config = self.home / "mcp.json"
             servers = moteur.servers(self.folder, needed, False)
             for s in servers["mcpServers"].values():
@@ -102,10 +109,13 @@ def main():
     p.add_argument("--debut", type=int, default=901)
     p.add_argument("--bras", nargs="+", default=["sans", "avec", "resume"], choices=["sans", "avec", "resume"])
     p.add_argument("--seules", nargs="+", choices=list(TASKS), help="des demandes seules, au lieu de longues conversations")
-    p.add_argument("--part", type=float, default=0.15)
+    p.add_argument("--part", type=float, default=0.4)
+    p.add_argument("--longueur", type=int, default=28)
     p.add_argument("--max-credits", type=float, default=20)
     p.add_argument("--sortie", default=HERE / "conversations.jsonl")
     p = p.parse_args()
+    global LENGTH
+    LENGTH = p.longueur
     if not shutil.which("copilot"):
         sys.exit("Copilot en ligne de commande est introuvable. L'installer (winget install GitHub.Copilot), puis `copilot login`.")
     base, spent = Path(tempfile.mkdtemp(prefix="conversations-")), 0

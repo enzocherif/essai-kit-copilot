@@ -194,13 +194,13 @@ def talks():
 
 
 def next_talk(order, tried):
-    """La conversation suivante, pas encore finie (14 tours), essayee deux fois au plus."""
-    ended = {(r["modele"], r["graine"], r["bras"], r.get("part")) for r in talks() if r["tour"] == 14}
+    """La conversation suivante, pas encore finie (28 tours), essayee deux fois au plus."""
+    ended = {(r["modele"], r["graine"], r["bras"], r.get("part")) for r in talks() if r["tour"] == 28}
     for c in order.get("conversations", []):
         for seed in range(c["de"], c["a"] + 1):
             sides = c.get("bras") or ["sans", "avec", "resume"]
             for side in sides[seed % len(sides):] + sides[:seed % len(sides)]:
-                key = (c["modele"], seed, side, c.get("part", 0.15))
+                key = (c["modele"], seed, side, c.get("part", 0.4))
                 if key not in ended and tried.count(key) < 2:
                     return key
     return None

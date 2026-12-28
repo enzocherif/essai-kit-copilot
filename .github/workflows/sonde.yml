@@ -17,12 +17,12 @@ jobs:
         run: |
           mkdir -p /tmp/x && cd /tmp/x && git init -q .
           python -c "open('gros.txt','w').write('\n'.join(f'ligne {i} : le module {i%23} repond en {i*7%97} ms' for i in range(1500)))"
-          for m in claude-haiku-5.5 gpt-6-luna gpt-6.1-terra claude-sonnet-5.5; do
-            for r in "" 0.05; do
+          for m in claude-haiku-5.5 gpt-6-luna; do
+            for r in 0.05; do
               S=$(python -c "import uuid;print(uuid.uuid4())")
               [ -n "$r" ] && export COPILOT_BACKGROUND_COMPACTION_THRESHOLD=$r || unset COPILOT_BACKGROUND_COMPACTION_THRESHOLD
-              copilot -p "Reponds seulement : ok" --model $m --allow-all-tools --session-id $S 2>&1 | tail -3
-              if [ "$m" = claude-haiku-5.5 ] || [ "$m" = gpt-6-luna ]; then copilot -p "Lis gros.txt en entier avec l'outil view, en plusieurs fois s'il le faut, puis dis combien de lignes tu as lues." --model $m --allow-all-tools --resume=$S 2>&1 | tail -3; copilot -p "Merci. Quel etait le nom du fichier ?" --model $m --allow-all-tools --resume=$S 2>&1 | tail -3; fi
+              copilot -p "Reponds seulement : ok" --model $m --allow-all-tools --context default --session-id $S 2>&1 | tail -3
+              if [ "$m" = claude-haiku-5.5 ] || [ "$m" = gpt-6-luna ]; then copilot -p "Lis gros.txt en entier avec l'outil view, en plusieurs fois s'il le faut, puis dis combien de lignes tu as lues." --model $m --allow-all-tools --context default --resume=$S 2>&1 | tail -3; copilot -p "Merci. Quel etait le nom du fichier ?" --model $m --allow-all-tools --context default --resume=$S 2>&1 | tail -3; fi
               echo "== $m [$r]"; grep -ohE '"(tokenLimit|contextWindow|maxPromptTokens|promptTokenLimit|currentTokens|preCompactionTokens|postCompactionTokens|contextTier)":[^,}]*' ~/.copilot/session-state/$S/events.jsonl | sort | uniq -c | tail -12; grep -ohE '"type":"session\.[a-z_]*"' ~/.copilot/session-state/$S/events.jsonl | sort | uniq -c
             done
           done
