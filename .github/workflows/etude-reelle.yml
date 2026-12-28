@@ -10,10 +10,8 @@ on:
   push:
     branches: ["blanc*"]  # repetition a blanc : tout, sauf l'appel a Copilot. Aucun credit
   schedule:  # les credits du mois arrivent le 1er janvier a 0 h UTC. Si un depart est oublie par GitHub ou tombe en panne avant les essais, le suivant prend le relais
-    - cron: "11 2 1 1 *"
-    - cron: "41 5 1 1 *"
-    - cron: "17 9 1 1 *"
-    - cron: "37 */2 28-31 12 *"  # avant le jour dit : verifie seulement que l'horloge de GitHub marche, sans rien lancer
+    - cron: "11 2-22/2 1 1 *"  # un seul de ces departs lance l'etude, les autres voient qu'elle est partie
+    - cron: "43 * 28-31 12 *"  # avant le jour dit : verifie seulement que l'horloge de GitHub marche, sans rien lancer
 permissions:
   contents: read
   actions: read
@@ -39,7 +37,7 @@ jobs:
           if [ "$EVENT" = schedule ]; then
             if [ "$(date -u +%F)" = 2027-01-01 ]; then MODE=vrai; fi
             # une erreur ici arrete tout, pour ne jamais lancer deux fois
-            IDS=$(gh api "$RUNS/workflows/etude-reelle.yml/runs?event=schedule&per_page=50" -q ".workflow_runs[]|select(.id<$GITHUB_RUN_ID)|.id")
+            IDS=$(gh api "$RUNS/workflows/etude-reelle.yml/runs?event=schedule&per_page=100" -q ".workflow_runs[]|select(.id<$GITHUB_RUN_ID)|.id")
             for ID in $IDS; do
               N=$(gh api "$RUNS/runs/$ID/jobs?per_page=100" -q '[.jobs[]|select(.name!="plan" and .conclusion!="skipped")]|length')
               if [ "$N" -gt 0 ]; then MODE=rien; echo "Deja lancee : $ID"; fi
