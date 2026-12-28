@@ -121,6 +121,7 @@ class Arm(Bench):
             row = self.one(name, seed, follow=i > 0)
             calls += self.last_calls
             marks.append(len(calls))
+            print(f"      {seed} {self.arm} {i + 1} {name} : {len(self.last_calls)} appels, {row.get('credits')}, {row['defauts'][:1]}", flush=True)
             wrong += [f"{name} : {d}" for d in row["defauts"]]
         done, _, rows = compact(calls)
         spent = [round(sum(r["credits"] for r in rows[:m]), 4) for m in marks]
