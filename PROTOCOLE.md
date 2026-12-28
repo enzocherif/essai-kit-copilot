@@ -1,5 +1,7 @@
 # Protocole de l'étude
 
+> **En révision depuis le 28 décembre 2026, avant tout essai.** Les demandes prévues ici sont trop courtes par rapport à un vrai travail. Un plan avec des tâches longues va remplacer une partie de celles-ci. Aucun essai ne partira avant.
+
 **La question : avec la boîte à outils, Copilot coûte-t-il moins, sans répondre moins bien ?**
 
 Uniquement de vrais modèles, dans le vrai Copilot, avec un vrai compte payant. Questions, critères et calculs sont fixés **avant** les essais : la date de publication de cette page fait foi. Tout écart sera signalé dans les résultats.
