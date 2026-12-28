@@ -1,7 +1,7 @@
 <h1 align="center">Boîte à outils Copilot économe</h1>
 
-<p align="center"><b>Des demandes moins chères dans le chat de GitHub Copilot : −23 % sur du code, −67 % avec des tickets, un wiki ou un pipeline.</b><br>
-Mesuré dans le vrai VS Code, sur 118 demandes posées deux fois. Vous changez une seule chose : l'agent choisi dans la liste du chat de VS Code.</p>
+<p align="center"><b>Des demandes moins chères dans le chat de GitHub Copilot : −24 % sur du code, −66 % avec des tickets, un wiki ou un pipeline.</b><br>
+Mesuré dans le vrai VS Code, sur 198 demandes posées deux fois. Vous changez une seule chose : l'agent choisi dans la liste du chat de VS Code.</p>
 
 <p align="center">
 <a href="https://github.com/enzocherif/essai-kit-copilot/actions/workflows/essai.yml"><img alt="Tests Windows" src="https://github.com/enzocherif/essai-kit-copilot/actions/workflows/essai.yml/badge.svg"></a>
@@ -20,12 +20,12 @@ Mesuré dans le vrai VS Code, sur 118 demandes posées deux fois. Vous changez u
 
 | | | Comment on le sait |
 |---|---|---|
-| **−23 %** | de crédits sur du code et des fichiers | 82 demandes dans le vrai VS Code, posées sans puis avec la boîte à outils |
-| **−67 %** | quand Copilot lit des tickets, un wiki ou un pipeline | 30 demandes, même essai |
-| **116 contre 111** | réponses justes sur 118, avec puis sans : pas de perte visible | les réponses sont contrôlées par un programme |
+| **−24 %** | de crédits sur du code et des fichiers | 138 demandes dans le vrai VS Code, posées sans puis avec la boîte à outils |
+| **−66 %** | quand Copilot lit des tickets, un wiki ou un pipeline | 50 demandes, même essai |
+| **194 contre 187** | réponses justes sur 198, avec puis sans : pas de perte visible | les réponses sont contrôlées par un programme |
 
 - **Crédit** : l'unité de facturation de Copilot, 0,01 $.
-- **En moyenne, −48 %** sur nos vingt types de demandes. Cette moyenne est tirée vers le haut par les serveurs, et par la relecture de documents qu'un petit programme fait maintenant sans IA (−93 %). Une demande isolée peut s'en écarter, et parfois coûter plus cher.
+- **En moyenne, −47 %** sur nos vingt types de demandes. Cette moyenne est tirée vers le haut par les serveurs, et par la relecture de documents qu'un petit programme fait maintenant sans IA (−92 %). Une demande isolée peut s'en écarter, et parfois coûter plus cher.
 - **Face à un Copilot déjà bien réglé**, avec très peu d'outils : −32 %, sur 2 000 cas simulés.
 - **Pas encore prouvé** : le même gain avec Haiku ou Sonnet. L'essai utilise l'offre gratuite, où Copilot choisit lui-même un modèle rapide (MAI Code 2 Flash ou GPT-6 Luna). [Ce qui est prouvé, et ce qui ne l'est pas](ETUDE.md#3-ce-qui-est-prouvé-et-ce-qui-ne-lest-pas).
 
