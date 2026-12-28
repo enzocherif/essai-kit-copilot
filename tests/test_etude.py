@@ -8,7 +8,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "etude"), str(ROOT / "kit")]
-import analyse as A, banc, projet, serveur
+import analyse as A, banc, projet, serveur, verifier
 from demandes import TASKS
 
 PLAN = json.loads((ROOT / "etude/plan.json").read_text(encoding="utf-8"))
@@ -242,7 +242,7 @@ class Fake:
     """Un faux bras, pour verifier l'arret au plafond et la reprise apres une panne."""
     calls = 0
 
-    def __init__(self, *_):
+    def __init__(self, *_, **__):
         pass
 
     def one(self, turns, seed, about):
@@ -260,3 +260,16 @@ def test_the_cap_stops_a_long_conversation(tmp_path, monkeypatch):
     banc.main()
     lines = [json.loads(x) for x in (tmp_path / "r").read_text(encoding="utf-8").split("\n") if x]
     assert [x["credits"] for x in lines] == [0, 5, 5, 5, 5] and lines[0]["panne"] and lines[1]["tentative"] == 2
+
+
+def first(**change):
+    kinds = [(a, n) for a in options(PLAN[0])[1] for n in TASKS if banc.useful(a, n)]
+    return [{"graine": 1, "demande": n, "bras": a, "tour": 1, "panne": "", "defauts": [], "modele": "m", "vrai_modele": "m", "credits": .4, "outils": 29 if a.startswith("sans") or a in ("moins-liste", "moins-filtre") else 11,
+             "fenetre": 872000 if a.startswith("sans") else 100000, **change} for a, n in kinds]
+
+
+def test_the_rest_starts_only_after_a_normal_first_machine():
+    assert len(first()) == 135 and not verifier.problems(first())
+    for change in ({"panne": "x"}, {"credits": 0}, {"vrai_modele": "autre"}, {"outils": 3}, {"outils": 40}, {"fenetre": 200000}, {"defauts": ["faux"]}, {"defauts": ["controle impossible : x"]}, {"credits": 1}):
+        assert verifier.problems(first(**change)), change
+    assert verifier.problems([]) and verifier.problems(first()[:100])

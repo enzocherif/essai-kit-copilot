@@ -48,7 +48,8 @@ def plan(seed):
 class Side:
     """Un bras : son projet, et la facon d'appeler Copilot."""
 
-    def __init__(self, base, arm, model):
+    def __init__(self, base, arm, model, blank=False):
+        self.blank = blank
         kit, without, self.effort, self.window, self.part = ARMS[arm]
         self.arm, self.model, self.base = arm, model, Path(base)
         self.project = projet.Project(base, arm, kit, without)
@@ -68,8 +69,21 @@ class Side:
         args += ["--context", self.window] if self.window else []
         args += ["--reasoning-effort", self.effort] if self.effort else []
         begin = time.time()
+        if self.blank:
+            return self.rehearse(agent, servers), 0
         code, out, err = projet.bounded(args, LIMIT, cwd=self.project.folder, env=env)
         return "trop long" if code is None else f"copilot : code {code}, {(err or out)[-300:]}" if code else "", round(time.time() - begin)
+
+    def rehearse(self, agent, servers):
+        """A blanc : tout est pret, sauf l'appel a Copilot. Rend ce qui manque."""
+        if self.project.kit and not (self.project.folder / f".github/agents/{agent}.agent.md").exists():
+            return f"a blanc : agent {agent} absent"
+        for name, server in servers["mcpServers"].items():
+            hello = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+            done = projet.run([server["command"], *server["args"]], input=json.dumps(hello) + "\n", timeout=60)
+            if '"tools"' not in done.stdout:
+                return f"a blanc : serveur {name} muet, {done.stderr[-200:]}"
+        return ""
 
     def one(self, turns, seed, about):
         """Une conversation, d'un ou de plusieurs tours. Rend une ligne par tour."""
@@ -90,7 +104,7 @@ class Side:
             lines_before = raw.count("\n")
             said = [e["data"]["content"] for e in events if e["type"] == "assistant.message" and not e.get("agentId") and (e["data"].get("content") or "").strip()]
             final, spent = said[-1] if said else "", round(sum(c["credits"] for c in calls), 5)  # la reponse est le dernier message
-            if not broken and not spent:
+            if not broken and not spent and not self.blank:
                 broken = "copilot : aucun credit enregistre"
             changes = "" if recall else self.project.changes()
             listed = ([len(e["data"].get("tools") or []) for e in events if e["type"] == "session.tool_baseline"] or [listed])[-1]
@@ -134,6 +148,7 @@ def main():
     p.add_argument("--graines", nargs="+", type=int, required=True)
     p.add_argument("--longues", action="store_true", help="des conversations de 28 demandes, au lieu de demandes seules")
     p.add_argument("--max-credits", type=float, default=10, help="une fois depasse, plus rien n'est lance")
+    p.add_argument("--a-blanc", action="store_true", help="tout preparer et tout controler, sans appeler Copilot ni depenser")
     p.add_argument("--serie", default="essai")
     p.add_argument("--sortie", default="resultats.jsonl")
     p = p.parse_args()
@@ -141,7 +156,7 @@ def main():
         sys.exit("Copilot en ligne de commande est introuvable : npm install -g @github/copilot, puis copilot login.")
     base, spent = Path(tempfile.mkdtemp(prefix="etude-")), 0.0
     failed = 0
-    sides = {arm: Side(base, arm, p.modele) for arm in p.bras}
+    sides = {arm: Side(base, arm, p.modele, p.a_blanc) for arm in p.bras}
     cases = [(s, plan(s)) for s in p.graines] if p.longues else [(s, [n]) for s in p.graines for n in p.demandes]
     random.Random(f"cas-{p.graines}-{p.demandes}").shuffle(cases)
     for seed, turns in cases:
