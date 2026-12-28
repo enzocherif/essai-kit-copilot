@@ -15,8 +15,8 @@ jobs:
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
         run: |
-          mkdir -p /c/x && cd /c/x && git init -q .
-          copilot --version; copilot config --help | cat
+          set +e; mkdir -p /c/x && cd /c/x && git init -q .
+          copilot --version
           copilot config contextTier default --repo; copilot config --repo contextTier default; find . -name "settings*.json" -not -path "./.git/*" -exec cat {} +
           essai() { S=$(python -c "import uuid;print(uuid.uuid4())"); copilot -p "Reponds seulement : ok" --model claude-haiku-5.5 --allow-all-tools --session-id $S 2>&1 | grep -v "^$" | head -4; echo "== $1"; grep -ohE '"(maxPromptTokens|contextTier)":[^,}]*' ~/.copilot/session-state/$S/events.jsonl | sort | uniq -c; }
           essai "depot"
