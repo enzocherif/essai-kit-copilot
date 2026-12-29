@@ -54,5 +54,19 @@ def test_requirement_tables(tmp_path):
     assert last[-1][2] == "c suite" and len(last) == 3
 
 
+def test_requirements_by_identifier():
+    """Une exigence deplacee dans une section renommee reste la meme ; ajouts, retraits et majuscules sont vus."""
+    import documents
+    row = lambda *r: "| " + " | ".join(r) + " |"
+    head = [row("ID", "Type", "Requirement"), "|---|---|---|"]
+    many = [row(f"X.{n}", "Req", f"texte {n}") for n in range(10, 20)]
+    a = "\n".join(["# 1 Ancien titre", "", *head, *many, row("X.1", "Req", "le champ cpuLoad vaut 0x01"), row("X.2", "Req", "retiree")])
+    b = "\n".join(["# 4 Nouveau titre", "", *head, *many, row("X.1", "Req", "le champ CpuLoad vaut 0x02"), row("X.3", "Req", "nouvelle")])
+    out = documents.compare(a, b)
+    lines = [x for x in out.split("\n") if x.startswith("  - ")]
+    assert len([x for x in lines if "X.1 |" in x and "0x01" in x and "0x02" in x and "cpuLoad -> CpuLoad" in x]) == 1, out
+    assert any("AJOUTE   X.3" in x for x in lines) and any("RETIRE   X.2" in x for x in lines) and "X.12" not in out, out
+
+
 def test_waiting_for_gitlab():
     run("essai_attendre.py")

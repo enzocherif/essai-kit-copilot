@@ -19,10 +19,18 @@ Ces documents ont montré des défauts que nos faux documents ne montraient pas 
 
 ## Essai sur EULYNX
 
-- **Rien ne se perd à la conversion** : dans les 15 interfaces de 2025 et 2026 et une de 2023, les 2 777 exigences lues par un autre outil (`pdftotext`) se retrouvent toutes, chacune sur sa ligne.
-- **Comparaison de SCI-LC (passage à niveau), 2023 contre 2025** : 53 tableaux comparés, aucun sans équivalent. Une lecture indépendante, exigence par exigence, n'a trouvé aucun changement manqué. Exemples trouvés : la valeur `0x01` supprimée, `0x06` et `0x07` ajoutées, la version du protocole qui passe de `0x03` à `0x04`.
-- **Taille** : les deux documents font environ 23 000 tokens, le rapport des changements environ 2 500.
+Quinze interfaces ferroviaires, version de 2023 contre version de 2025 ou 2026. La vérité vient d'une lecture séparée, avec un autre outil (`pdftotext`), exigence par exigence.
 
-Pour y arriver, il a fallu corriger trois choses : les titres placés dans les tableaux, les tableaux placés dans une cellule, et des exigences collées ensemble au changement de page (16 cas).
+| Mesure | Résultat |
+|---|---|
+| Exigences changées, ajoutées ou retirées, selon l'autre lecture | 1 403 |
+| Signalées par `documents.py` sous leur identifiant | 1 373 |
+| Écarts restants, regardés un par un | 30 |
 
-**Limites.** Une seule paire EULYNX a été comparée. Pour l'ICD GPS, personne n'a relevé à la main tous les changements de ces trois versions : on ne sait donc pas combien ont pu être manqués. Un tableau sans traits verticaux est lu comme du texte, pas comme un tableau. ERTMS et le radar n'ont pas encore été essayés.
+Ces 30 écarts : 12 changements dans un tableau interne, signalés avec ce tableau ; 10 titres dont seul le numéro change, ignorés exprès ; 8 défauts de la lecture de contrôle. **Aucun changement de contenu manqué n'a été trouvé.** Dans l'autre sens, 5 exigences étaient signalées en plus : 3 sont de vrais changements de version, et 2 un indice (« N diag ») lu dans un autre ordre.
+
+Exemples trouvés : dans le passage à niveau, la valeur `0x01` supprimée, `0x06` et `0x07` ajoutées, la version du protocole qui passe de `0x03` à `0x04`.
+
+Ce qu'il a fallu corriger : les titres placés dans les tableaux, les tableaux placés dans une cellule, des exigences collées ensemble au changement de page, les exigences déplacées dans une section renommée (suivies maintenant par leur identifiant), et les noms dont seules les majuscules changent.
+
+**Limites.** L'outil a été corrigé sur ces mêmes quinze paires : le résultat sera sans doute un peu moins bon sur des documents jamais vus. Les schémas ne sont pas comparés. Pour l'ICD GPS, personne n'a relevé à la main tous les changements de ces trois versions : on ne sait donc pas combien ont pu être manqués. Un tableau sans traits verticaux est lu comme du texte, pas comme un tableau. ERTMS et le radar n'ont pas encore été essayés.

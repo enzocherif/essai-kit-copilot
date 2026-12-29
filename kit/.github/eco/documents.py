@@ -17,7 +17,7 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 UNREAD = {".doc": "l'enregistrer en .docx avec Word", ".xls": "l'enregistrer en .xlsx avec Excel", ".xlsb": "l'enregistrer en .xlsx avec Excel", ".rtf": "l'enregistrer en .docx avec Word", ".odt": "l'enregistrer en .docx", ".ods": "l'enregistrer en .xlsx", ".pptx": "l'exporter en PDF", ".ppt": "l'exporter en PDF", ".vsd": "schema, a regarder a la main", ".vsdx": "schema, a regarder a la main"}
 KINDS = {".docx", ".docm", ".xlsx", ".xlsm", ".pdf", ".md", ".txt", ".csv"}
 TWINS = [".docx", ".docm", ".pdf", ".md", ".txt"]  # meme nom : le Word d'abord, car ses tableaux sont exacts
-FORMAT = 5
+FORMAT = 6
 MONTHS = r"(?:jan|feb|f[ée]v|mar|a[pv]r|ma[iy]|ju[inl]|a[uo][gu]|sep|oct|nov|d[ée]c)[a-zéû]*\.? (?:19|20)\d\d"
 
 
@@ -655,6 +655,69 @@ def compare_rows(a, b):
     return lines, reworded, bands
 
 
+def requirements(found):
+    """{identifiant: (section, {colonne: valeur})} pour les tableaux d'exigences, et les autres tableaux. Un identifiant suit l'exigence meme si sa section change."""
+    out, rest, last = {}, [], None
+    shape = lambda x: re.sub(r"\d+", "#", x)
+    whole = lambda head, rows: flat(head[0]) in ("id", "identifiant", "identifier", "req id", "requirement id", "object id", "object identifier") and all(re.fullmatch(r"(?=\S*[A-Za-z])\S*\d\S*", r[0]) for r in rows if r[0])
+    heads = {len(head): head for _, head, rows in found if whole(head, rows)}
+    shapes = {shape(r[0]) for _, head, rows in found if whole(head, rows) for r in rows if r[0]}
+    for title, head, rows in found:
+        if not whole(head, rows):
+            first = next((n for n, r in enumerate(rows) if shape(r[0]) in shapes), None)
+            if first is None or len(head) not in heads:
+                rest.append((title, head, rows))
+                continue
+            if first:  # des exigences collees au bout d'un autre tableau par un saut de page
+                rest.append((title, head, rows[:first]))
+            head, rows = heads[len(head)], rows[first:]
+        name = re.sub(r"^\d+(?:\.\d+)*\.? ", "", title.split(" > ")[-1])
+        for row in rows:
+            values = {h or f"colonne {k + 1}": name if v == "(titre)" else v for k, (h, v) in enumerate(zip(head, row)) if k and v}
+            if row[0] and row[0] not in out:
+                last = row[0]
+                out[last] = (title, values)
+            elif (row[0] or last) in out:  # la suite, apres un tableau pose dans la cellule
+                for h, v in values.items():
+                    kept = out[row[0] or last][1]
+                    kept[h] = f"{kept[h]} {v}" if h in kept else v
+            else:
+                rest.append((title, head, [row]))
+    return out, rest
+
+
+def compare_requirements(a, b, everything):
+    """Les exigences changees, ajoutees et retirees, rangees par section."""
+    out, where = [], {}
+    say = lambda title, line: where.setdefault(title, []).append(line)
+    for key, (title, values) in b.items():
+        if key not in a:
+            say(title, f"  - AJOUTE   {key} : " + " | ".join(values.values()))
+            continue
+        old = a[key][1]
+        names = {concept(h): h for h in old}
+        both = [(h, old[names[concept(h)]], v) for h, v in values.items() if concept(h) in names]
+        alone = " ".join(v for h, v in old.items() if concept(h) not in map(concept, values)), " ".join(v for h, v in values.items() if concept(h) not in names)
+        lines = [f"{h} : {x} -> {y}" for h, p, q in both for x, y in changed(p, q)]
+        lines += [f"colonnes differentes : {x or '(vide)'} -> {y or '(vide)'}" for x, y in changed(*alone)]
+        for h, p, q in both:  # un nom qui ne change que par ses majuscules compte dans du code
+            x, y = Counter(re.findall(r"\w+", p)), Counter(re.findall(r"\w+", q))
+            pairs = [(v, w) for v in x - y for w in y - x if v != w and v.lower() == w.lower()]
+            lines += [f"{h}, majuscules : {', '.join(f'{v} -> {w}' for v, w in pairs)}"] if pairs else []
+        if lines:
+            say(title, f"  - CHANGE   {key} | " + " ; ".join(lines))
+    for key, (title, values) in a.items():
+        if key not in b:
+            say(title + " (section de A)", f"  - RETIRE   {key} : " + " | ".join(values.values()))
+    for title, lines in where.items():
+        shown = [x if everything or len(x) <= 700 else f"{x[:700]} [... {len(x) - 700} caracteres de plus : ajouter --tout]" for x in lines]
+        plenty = [x for x in shown if not x.startswith("  - CHANGE")]
+        if not everything and len(plenty) > 15:  # une section entiere nouvelle ou retiree
+            shown = [x for x in shown if x.startswith("  - CHANGE")] + plenty[:3] + [f"  - et {len(plenty) - 3} autres : " + ", ".join(re.sub(r" :.*", "", x[4:]) for x in plenty[3:]) + ". Texte : ajouter --tout"]
+        out.append(f"\n[{title}] exigences\n" + "\n".join(shown))
+    return out
+
+
 def loose(lines):
     """Le texte d'une section, avec les lignes en « | » qui ne forment pas un tableau : elles ne doivent pas disparaitre."""
     out, inside = [], False
@@ -686,6 +749,11 @@ def changed(x, y, around=6):
 
 def compare(old_text, new_text, everything=False):
     old, new, out = tables(old_text), tables(new_text), []
+    (a, others), (b, more) = requirements(old), requirements(new)
+    counted = ""
+    if len(a.keys() & b.keys()) >= max(5, .2 * min(len(a), len(b))):
+        old, new, out = others, more, compare_requirements(a, b, everything)
+        counted = f"\nExigences suivies par identifiant : {len(a)} dans A, {len(b)} dans B."
     before, after = sections(old_text), sections(new_text)
     deep = depth([p for p, _ in before], [p for p, _ in after])
     pairs, gone, fresh = pair_tables(old, new, deep)
@@ -746,7 +814,7 @@ def compare(old_text, new_text, everything=False):
         out.append(f"\nDescriptions reformulees, sans autre changement : {len(reworded)}\n" + "\n".join(f"  - {t}" for t in some) + ("" if len(some) == len(reworded) else "\n  - pour les voir toutes : ajouter --tout"))
     if bands:
         out.append("\nIntertitres dans les tableaux\n" + "\n".join(f"  - {t}{f' ({n} fois)' if n > 1 else ''}" for t, n in bands.most_common()))
-    total = f"\nCompares : {len(pairs)} tableaux. Sans equivalent dans l'autre document : {len(gone)} de A, {len(fresh)} de B."
+    total = f"{counted}\nCompares : {len(pairs)} tableaux. Sans equivalent dans l'autre document : {len(gone)} de A, {len(fresh)} de B."
     return ("\n".join(out).strip() or "Aucune difference dans les textes ni dans les tableaux.") + "\n" + total
 
 
