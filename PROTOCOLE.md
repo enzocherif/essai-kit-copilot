@@ -57,6 +57,10 @@ Le programme [`etude/analyse_taches.py`](etude/analyse_taches.py) est publié av
 
 Pour chaque tâche, une bonne solution et trois ou quatre mauvaises, écrites à la main, passent dans la correction : la bonne doit être acceptée, les autres refusées. `python etude/banc_long.py --verifier` le refait, sans Copilot.
 
+## Relu avant les essais
+
+Un agent d'IA séparé, qui n'avait pas écrit l'étude, a relu les tâches et le programme. Il a trouvé quatre défauts bloquants, dont une tâche qui ne démarrait pas, et neuf importants, comme de bonnes réponses refusées. Ils sont corrigés. Tout le déroulement a ensuite été répété sous Windows avec une bonne solution toute faite, sans appeler Copilot.
+
 ## Limites connues d'avance
 
 - **Quelques dizaines de tâches, pas des centaines.** On verra un gros écart, pas un petit, et rien de sûr pour une tâche isolée.
