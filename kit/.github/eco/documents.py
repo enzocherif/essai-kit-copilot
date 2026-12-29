@@ -17,7 +17,7 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 UNREAD = {".doc": "l'enregistrer en .docx avec Word", ".xls": "l'enregistrer en .xlsx avec Excel", ".xlsb": "l'enregistrer en .xlsx avec Excel", ".rtf": "l'enregistrer en .docx avec Word", ".odt": "l'enregistrer en .docx", ".ods": "l'enregistrer en .xlsx", ".pptx": "l'exporter en PDF", ".ppt": "l'exporter en PDF", ".vsd": "schema, a regarder a la main", ".vsdx": "schema, a regarder a la main"}
 KINDS = {".docx", ".docm", ".xlsx", ".xlsm", ".pdf", ".md", ".txt", ".csv"}
 TWINS = [".docx", ".docm", ".pdf", ".md", ".txt"]  # meme nom : le Word d'abord, car ses tableaux sont exacts
-FORMAT = 4
+FORMAT = 5
 MONTHS = r"(?:jan|feb|f[ée]v|mar|a[pv]r|ma[iy]|ju[inl]|a[uo][gu]|sep|oct|nov|d[ée]c)[a-zéû]*\.? (?:19|20)\d\d"
 
 
@@ -26,7 +26,20 @@ def cell(text):
 
 
 def grid(rows):
-    """Un tableau Markdown."""
+    """Un tableau Markdown. Une ligne « Head | 3.4.1 Command » d'un tableau d'exigences devient un vrai titre."""
+    out, part = [], []
+    for row in rows:
+        title = next((c for c in map(cell, row) if re.match(r"\d+(?:\.\d+)* \S.{0,150}$", c)), None) if any(cell(c).lower() in ("head", "heading", "header", "titre", "title") for c in row) else None
+        if title and part:
+            out += [part] if len(part) > 1 else []
+            out.append("#" * min(6, title.split()[0].count(".") + 1) + " " + title.replace("\\|", "|"))
+            part = [rows[0], [c if cell(c).replace("\\|", "|") != title.replace("\\|", "|") else "(titre)" for c in row]]
+        else:
+            part.append(row)
+    return "\n\n".join(x if isinstance(x, str) else one_grid(x) for x in [*out, part]) if out else one_grid(rows)
+
+
+def one_grid(rows):
     wide = max(map(len, rows))
     rows = [[cell(c) for c in r] + [""] * (wide - len(r)) for r in rows]
     line = lambda r: "| " + " | ".join(r) + " |"
@@ -199,6 +212,25 @@ def excel(path, notes):
     return "\n\n".join(out)
 
 
+def pdf_table(page, table, every):
+    """[(hauteur, lignes)] : un tableau. Un tableau pose dans une cellule est sorti juste apres sa ligne."""
+    within = lambda a, b: a is not b and b[0] - 1 <= a[0] and b[1] - 1 <= a[1] and a[2] <= b[2] + 1 and a[3] <= b[3] + 1 and (a[2] - a[0]) * (a[3] - a[1]) < .95 * (b[2] - b[0]) * (b[3] - b[1])
+    if any(within(table.bbox, t.bbox) for t in every):
+        return []
+    inner = [t for t in every if within(t.bbox, table.bbox) and len(t.rows) > 1 and max(len(r.cells) for r in t.rows) > 1]
+    plain_page = page.filter(lambda o: o["object_type"] != "char" or not any(t.bbox[0] <= (o["x0"] + o["x1"]) / 2 <= t.bbox[2] and t.bbox[1] <= (o["top"] + o["bottom"]) / 2 <= t.bbox[3] for t in inner)) if inner else page
+    out, part = [], []
+    for row in table.rows:
+        values = [pdf_cell(plain_page, c) for c in row.cells]
+        part += [values] if any(values) or not part else []
+        for t in sorted((t for t in inner if row.bbox[1] <= (t.bbox[1] + t.bbox[3]) / 2 <= row.bbox[3]), key=lambda t: t.bbox[1]):
+            out += [part, [[pdf_cell(page, c) for c in x.cells] for x in t.rows]]
+            part = [list(out[0][0])]
+    if len(part) > 1 or not out:
+        out.append(part)
+    return [(table.bbox[1] + n * .001, x) for n, x in enumerate(out)]
+
+
 def pdf_cell(page, box):
     """Le texte d'une cellule. Un mot trop long pour la colonne est coupe par le PDF : on le recolle, sans coller deux mots."""
     if not box:
@@ -224,7 +256,9 @@ def joined(last, piece):
         last[0], piece = [a + b for a, b in zip(last[0], piece[0])], piece[1:]  # l'en-tete elle-meme est coupee
     if piece and len(last) > 1:
         filled = [k for k, x in enumerate(piece[0]) if x]
-        if filled and filled != [0] and len(filled) <= len(piece[0]) // 2 and all(last[-1][k] for k in filled):
+        shape = lambda x: re.sub(r"\d+", "#", x)
+        fresh = bool(re.search(r"\d", piece[0][0])) and shape(piece[0][0]) == shape(last[-1][0])  # « Eu.X.12 » apres « Eu.X.11 » : une nouvelle ligne
+        if not fresh and filled and filled != [0] and len(filled) <= len(piece[0]) // 2 and all(last[-1][k] for k in filled):
             for k in filled:
                 last[-1][k] += ("" if re.search(r"_\w*$", last[-1][k]) else " ") + piece[0][k]
             piece = piece[1:]
@@ -257,15 +291,20 @@ def pdf(path, notes):
             boxes = [t.bbox for t in tables]
             inside = lambda o: any(b[0] <= (o["x0"] + o["x1"]) / 2 <= b[2] and b[1] <= (o["top"] + o["bottom"]) / 2 <= b[3] for b in boxes)
             pieces = [(line["top"], line) for line in page.filter(lambda o: o["object_type"] != "char" or not inside(o)).extract_text_lines(x_tolerance_ratio=.15)]
-            pieces += [(t.bbox[1], [[pdf_cell(page, c) for c in row.cells] for row in t.rows]) for t in tables]
+            ends = {}
+            for t in tables:
+                found = pdf_table(page, t, tables)
+                ends.update((top, t.bbox[3]) for top, _ in found)
+                pieces += found
             empty += not pieces
-            ends = {t.bbox[1]: t.bbox[3] for t in tables}
             if aside > 30:
                 turned.append(page.page_number)
                 pieces.append((page.height / 2, {"text": f"[page {page.page_number} du PDF : texte ou tableau couche, NON LU, a lire a la main]", "bottom": page.height / 2, "chars": []}))
             pages.append([(piece, edge_of(page, top, ends[top] if isinstance(piece, list) else piece["bottom"], " ".join(c for r in piece for c in r) if isinstance(piece, list) else piece["text"])) for top, piece in sorted(pieces, key=lambda p: p[0])])
         often, seen = Counter(e for page in pages for e in set().union(*(e for _, e in page))), {}
         for page in pages:
+            entries = [bool(re.search(r"[^\d.] +\d+$", p["text"])) for p, _ in page if not isinstance(p, list) and re.match(r"\d+(\.\d+)* +\D", p["text"])]
+            summary = len(entries) >= 5 and sum(entries) >= .8 * len(entries)  # une table des matieres
             for piece, edge in page:
                 edge = max(edge, key=lambda e: often[e], default=None)
                 if edge and often[edge] >= max(3, len(pages) * (.5 if isinstance(piece, list) else .2)):  # en-tete ou pied de page : note une fois, a la fin
@@ -283,6 +322,9 @@ def pdf(path, notes):
                         last = piece
                         out.append(piece)
                 else:
+                    if summary and re.search(r"\D +\d+$", piece["text"]):
+                        out.append(re.sub(r" +(\d+)$", r" ........ \1", piece["text"]))
+                        continue
                     strong = piece["chars"] and all(c["size"] > usual + .4 or bold(c) for c in piece["chars"] if c["text"].strip())  # un titre est plus gros ou en gras
                     piece = piece["text"]
                     m = re.match(r"(\d+(?:\.\d+)*)\.? +[A-Za-zÀ-ÿ].{0,90}$", piece)
