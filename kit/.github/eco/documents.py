@@ -198,6 +198,38 @@ def excel(path, notes):
     return "\n\n".join(out)
 
 
+def pdf_cell(page, box):
+    """Le texte d'une cellule. Un mot trop long pour la colonne est coupe par le PDF : on le recolle, sans coller deux mots."""
+    if not box:
+        return ""
+    part = page.within_bbox((max(box[0], page.bbox[0]), max(box[1], page.bbox[1]), min(box[2], page.bbox[2]), min(box[3], page.bbox[3])), strict=False)
+    lines = part.extract_text_lines(strip=True, return_chars=True)
+    if not lines:
+        return ""
+    edge, out = min(x["x0"] for x in lines) - box[0], lines[0]["text"]
+    for before, line in zip(lines, lines[1:]):
+        letter = line["chars"][0]["x1"] - line["chars"][0]["x0"]
+        full = " " not in before["text"].strip() and before["x1"] + letter > box[2] - max(edge, 1) - .5
+        out += line["text"] if full else " " + line["text"]
+    return out
+
+
+def joined(last, piece):
+    """Ajoute a un tableau sa suite, sur la page d'apres : en-tete repetee et ligne coupee par le saut de page."""
+    same = lambda a, b: [plain_value(x) for x in a] == [plain_value(x) for x in b]
+    while piece and any(same(piece[0], x) for x in last[:2]):
+        piece = piece[1:]
+    if piece and len(last) == 1 and 0 < len([x for x in piece[0] if x]) <= len(piece[0]) // 2 and not any(re.search(r"\d", x) for x in piece[0]):
+        last[0], piece = [a + b for a, b in zip(last[0], piece[0])], piece[1:]  # l'en-tete elle-meme est coupee
+    if piece and len(last) > 1:
+        filled = [k for k, x in enumerate(piece[0]) if x]
+        if filled and filled != [0] and len(filled) <= len(piece[0]) // 2 and all(last[-1][k] for k in filled):
+            for k in filled:
+                last[-1][k] += ("" if re.search(r"_\w*$", last[-1][k]) else " ") + piece[0][k]
+            piece = piece[1:]
+    last += piece
+
+
 def pdf(path, notes):
     try:
         import pdfplumber
@@ -212,12 +244,17 @@ def pdf(path, notes):
             boxes = [t.bbox for t in tables]
             inside = lambda o: any(b[0] <= (o["x0"] + o["x1"]) / 2 <= b[2] and b[1] <= (o["top"] + o["bottom"]) / 2 <= b[3] for b in boxes)
             pieces = [(line["top"], line) for line in page.filter(lambda o: o["object_type"] != "char" or not inside(o)).extract_text_lines()]
-            pieces += [(t.bbox[1], [[c or "" for c in r] for r in t.extract()]) for t in tables]
+            pieces += [(t.bbox[1], [[pdf_cell(page, c) for c in row.cells] for row in t.rows]) for t in tables]
             empty += not pieces
             for _, piece in sorted(pieces, key=lambda p: p[0]):
                 if isinstance(piece, list):
                     if last and out and out[-1] is last and len(last[0]) == len(piece[0]):  # suite du tableau de la page d'avant
-                        last += piece[1:] if piece[0] == last[0] else piece
+                        joined(last, piece)
+                    elif last and out and out[-1] is last and len(last) == 1 and len(piece[0]) > len(last[0]) and any(piece[0]):  # la page coupe une en-tete sur deux lignes
+                        lead, span = next(k for k, x in enumerate(piece[0]) if x), len(piece[0]) - len(last[0])
+                        up = [last[0][k] if k < lead else "" if k <= lead + span else last[0][k - span] for k in range(len(piece[0]))]
+                        piece[0] = [a + b for a, b in zip(up, piece[0])]
+                        out[-1] = last = piece
                     else:
                         last = piece
                         out.append(piece)
@@ -227,6 +264,8 @@ def pdf(path, notes):
                     m = re.match(r"(\d+(?:\.\d+)*)\.? +[A-Za-zÀ-ÿ].{0,90}$", piece)
                     title = m and not re.search(r"\.{4}|[.;,]$", piece) and (strong or m[1].count("."))
                     out.append("#" * min(6, m[1].count(".") + 1) + " " + piece if title else piece)
+    if any(isinstance(x, list) for x in out):
+        notes.append("tableaux reconstruits depuis un PDF, moins surs que dans un Word")
     if empty:
         notes.append(f"{empty} pages sans texte (images scannees ?)")
     return "\n\n".join(grid(x) if isinstance(x, list) else x for x in out)
@@ -331,21 +370,23 @@ def group(folder, name):
     texts, start = load(folder), name.replace("\\", "/").strip("/") + "/"
     inside = {n: t for n, t in texts.items() if n.startswith(start)}
     if not inside:
-        return next(iter(load(folder, name).items()))
+        found = next(iter(load(folder, name).items()))
+        return (*found, [found[0]])
     old = [n for n in inside if re.search(r"archive|ancien|obsolete|perime|\bold\b|backup", flat(n[len(start):]))]
     kept = {n: t for n, t in inside.items() if n not in old or len(old) == len(inside)}
     label = f"{start} ({len(kept)} documents)" + (f", sans les archives : {', '.join(old)}" if len(kept) < len(inside) else "")
-    return label, "\n\n".join(kept.values())
+    return label, "\n\n".join(kept.values()), [n for n in kept]
 
 
 def sections(text):
-    """[(titre, [lignes])]. Les lignes d'un tableau restent telles quelles."""
-    out, fence = [("(debut)", [])], False
+    """[(chemin des titres, [lignes])]. Les lignes d'un tableau restent telles quelles."""
+    out, fence, stack = [("(debut)", [])], False, []
     for line in text.split("\n"):
         fence ^= line.startswith("```")
-        m = None if fence else re.match(r"#{1,6} +(.+)", line)
+        m = None if fence else re.match(r"(#{1,6}) +(.+)", line)
         if m:
-            out.append((m[1].strip(), []))
+            stack = [x for x in stack if x[0] < len(m[1])] + [(len(m[1]), m[2].strip())]
+            out.append((" > ".join(x[1] for x in stack), []))
         elif line.strip() or out[-1][1] and out[-1][1][-1]:
             out[-1][1].append(line.strip())  # une ligne vide separe deux tableaux qui se suivent
     return out
@@ -355,25 +396,104 @@ def cells(line):
     return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
 
 
+RULE = r"\|(?:\s*:?-+:?\s*\|)+"
+
+
 def tables(text):
-    """[(section, entete, lignes)]"""
+    """[(section, entete, lignes)]. Remet d'aplomb : entete sur deux lignes, entete repetee, intertitres, tableau continue plus loin."""
     out = []
     for title, lines in sections(text):
-        i = 0
+        i, first = 0, len(out)
         while i < len(lines) - 1:
-            if lines[i].startswith("|") and re.fullmatch(r"\|(?:\s*:?-+:?\s*\|)+", lines[i + 1]):
+            if lines[i].startswith("|") and re.fullmatch(RULE, lines[i + 1]):
                 j = i + 2
                 while j < len(lines) and lines[j].startswith("|"):
                     j += 1
-                out.append((title, cells(lines[i]), [cells(x) for x in lines[i + 2:j]]))
+                head, rows = cells(lines[i]), [cells(x) for x in lines[i + 2:j]]
+                rows = [r + [""] * (len(head) - len(r)) for r in rows]
+                twice = [k for k, h in enumerate(head) if head.count(h) > 1]
+                if rows and twice and all(rows[0][k] == h or k in twice for k, h in enumerate(head)) and len({rows[0][k] for k in twice}) == len(twice):
+                    head = [rows[0][k] or h for k, h in enumerate(head)]  # « Position » au-dessus de « Octet » et « Bit »
+                    rows = rows[1:]
+                elif rows and "" in head and not any(re.search(r"\d", x) for x in rows[0]) and sum(concept(x) in WORDS for x in rows[0]) >= 2:
+                    head, rows = [x or h for h, x in zip(head, rows[0])], rows[1:]  # la meme chose dans un PDF, ou une cellule fusionnee est vide a droite
+                rows = [r for r in rows if r != head and any(r) and not (sum(concept(x) in WORDS for x in r) >= 3 and not any(re.search(r"\d", x) for x in r))]
+                near = out[-1] if len(out) > first else None
+                if near and len(head) > 2 and len(near[1]) == len(head) and sum(concept(p) == concept(q) for p, q in zip(near[1], head)) >= .8 * len(head):
+                    near[2].extend(rows)  # le meme tableau, coupe en deux
+                else:
+                    out.append((title, head, rows))
                 i = j
             else:
                 i += 1
     return out
 
 
+def subtitle(row):
+    """Une ligne d'intertitre : une seule cellule, fusionnee sur toute la largeur."""
+    return len(row) > 2 and len(set(row)) == 1 or len(row) > 2 and row[0] and not any(row[1:])
+
+
+WORDS = {"octet": "octet octets byte bytes offset|byte offset|byte no|n octet|numero octet|octet debut|start byte|byte position|position octet|decalage",
+         "bit": "bit bits|bit no|bit number|numero bit|n bit|start bit|bit debut|bit position|position bit|bit offset",
+         "longueur": "longueur length size taille width largeur|nb bits|nombre de bits|number of bits|bit length|length bits|size bits|taille bits|longueur bits",
+         "champ": "champ signal field name nom parametre parameter variable|signal name|field name|nom du champ|nom du signal|nom signal|parameter name|element",
+         "type": "type format|data type|type de donnee", "echelle": "echelle scale resolution lsb factor facteur|scale factor|facteur d echelle",
+         "unite": "unite unit units", "valeur": "valeur value valeurs values", "propriete": "propriete property attribut attribute",
+         "description": "description comment comments commentaire commentaires remarque remarques remark remarks note notes meaning signification libelle"}
+CONCEPTS = {w: k for k, v in WORDS.items() for n, part in enumerate(v.split("|")) for w in (part.split() if n == 0 else [part])}  # les mots seuls d'abord, puis les expressions
+
+
+def concept(title):
+    """« Byte offset », « Octet » et « Offset » sont la meme colonne."""
+    t = re.sub(r"[^a-z0-9 ]+", " ", flat(title))
+    t = re.sub(r"\s+", " ", t).strip()
+    return CONCEPTS.get(t, t)
+
+
+def plain_value(text):
+    """Deux ecritures d'une meme valeur : 0x0A et 10, 0,1 et 0.10, 3..5 et 3-5."""
+    t = flat(text).replace("’", "'")
+    if t in ("-", "–", "n/a", "na", "none", "neant", "sans objet", "s.o."):
+        return ""
+    if t in ("reserve", "reserves", "reserved", "spare", "spares", "unused", "not used", "non utilise", "inutilise", "libre", "n/u", "rfu"):
+        return "reserve"
+    t = re.sub(r"\b0x([0-9a-f]+)\b|\b([0-9][0-9a-f]*)h\b", lambda m: str(int(m[1] or m[2], 16)), t)
+    t = re.sub(r"(?<=\d),(?=\d)", ".", t)
+    t = re.sub(r"\d+\.\d+", lambda m: m[0].rstrip("0").rstrip("."), t)
+    t = re.sub(r"(?<=\d)\s*(?:\.{2,3}|…|–|—|-|:| to | a )\s*(?=\d)", "-", t) if re.fullmatch(r"\d+\s*(?:\.{2,3}|…|–|—|-|:| to | a )\s*\d+", t) else t
+    t = re.sub(r"(?<=\d) (?=[a-z%])", "", t)
+    return re.sub(r"(?<=_) (?=\w)|(?<=[a-z]) (?=[a-z_])", "", t)  # « l'equipemen t » dans un PDF
+
+
 def bare(title):
-    return flat(re.sub(r"^[\d.]+\s*", "", title))
+    """Un titre sans son numero, ni le mot « message », ni l'identifiant qui le precede."""
+    t = re.sub(r"^[\d.]+\s*", "", flat(title))
+    t = re.sub(r"^(?:message|msg|trame|frame|telegramme|telegram)\b[\s:]*", "", t)
+    return re.sub(r"^(?:0x[0-9a-f]+|[0-9a-f]+h)\b[\s:–-]*", "", t).strip(" :-–") or flat(title)
+
+
+def short(path, deep):
+    return " > ".join(bare(x) for x in path.split(" > ")[-deep:])
+
+
+def depth(old, new):
+    """Combien de niveaux de titre il faut pour ne pas confondre deux « Format des donnees »."""
+    for deep in (1, 2, 3):
+        if all(max(Counter(short(p, deep) for p in doc).values(), default=1) == 1 for doc in (old, new)):
+            return deep
+    return 3
+
+
+def common(a, b):
+    """{colonne de a: colonne de b}, par leur titre, ou par leur sens."""
+    x, y = [flat(h) for h in a[1]], [flat(h) for h in b[1]]
+    out = {i: y.index(h) for i, h in enumerate(x) if h and y.count(h) == 1 and x.count(h) == 1}
+    p, q = [concept(h) for h in a[1]], [concept(h) for h in b[1]]
+    for i, h in enumerate(p):
+        if i not in out and h and p.count(h) == 1 and q.count(h) == 1 and q.index(h) not in out.values():
+            out[i] = q.index(h)
+    return out
 
 
 def key_column(a, b):
@@ -383,101 +503,150 @@ def key_column(a, b):
     def score(c):
         if c not in columns:
             return -1
-        x, y = ([flat(r[p]) for r in t[2] if p < len(r)] for t, p in ((a, c), (b, columns[c])))
+        x, y = ([plain_value(r[p]) for r in t[2] if not subtitle(r)] for t, p in ((a, c), (b, columns[c])))
         if not x or not y:
             return -1
         same = len(set(x) & set(y)) / max(len(set(x)), len(set(y)))
-        return min(len(set(x)) / len(x), len(set(y)) / len(y)) * (.2 + same) + (.3 if re.search(r"name|nom|signal|field|champ|variable|param", flat(a[1][c])) else 0)
+        return min(len(set(x)) / len(x), len(set(y)) / len(y)) * (.2 + same) + (.3 if concept(a[1][c]) == "champ" else 0) - (.3 if concept(a[1][c]) == "description" else 0)
     return max(range(len(a[1])), key=score)
 
 
-def common(a, b):
-    """{colonne de a: colonne de b}, par leur titre."""
-    names = [flat(x) for x in b[1]]
-    return {i: names.index(flat(x)) for i, x in enumerate(a[1]) if flat(x) in names}
+def names(table):
+    """Les noms des lignes d'un tableau, pour reconnaitre un message renomme."""
+    c = next((i for i, h in enumerate(table[1]) if concept(h) == "champ"), 0)
+    return {plain_value(r[c]) for r in table[2] if not subtitle(r)} - {"", "reserve"}
 
 
-def pair_tables(old, new):
-    pairs, left = [], list(range(len(new)))
-    ranked = []
+def pair_tables(old, new, deep):
+    """[(i, j, renomme)] : meme titre d'abord, puis meme contenu sous un autre titre."""
+    ranked, pairs, left, done = [], [], set(range(len(new))), set()
     for i, a in enumerate(old):
         for j, b in enumerate(new):
-            head = len(common(a, b)) / max(len(a[1]), len(b[1]))
-            alike = SequenceMatcher(None, bare(a[0]), bare(b[0])).ratio()
-            if head >= .5 and alike >= .9:  # un titre seulement voisin est un autre message
-                ranked.append((alike * 2 + head - abs(i - j) * .001, i, j))
-    done = set()
-    for score, i, j in sorted(ranked, reverse=True):
+            columns = common(a, b)
+            head = len(columns) / max(1, min(len(a[1]), len(b[1])))
+            if len(columns) < 2 or head < .5:
+                continue
+            alike = SequenceMatcher(None, short(a[0], deep), short(b[0], deep)).ratio()
+            x, y = names(a), names(b)
+            same = len(x & y) / max(1, len(x | y))
+            if alike >= .9:
+                ranked.append((2 + alike + head + same - abs(i - j) * .001, i, j, False))
+            elif same >= .6 and len(x & y) >= 3:
+                ranked.append((same, i, j, True))
+    for _, i, j, renamed in sorted(ranked, reverse=True):
         if i not in done and j in left:
-            pairs.append((i, j))
+            pairs.append((i, j, renamed))
             done.add(i)
-            left.remove(j)
-    return sorted(pairs), [i for i in range(len(old)) if i not in done], left
+            left.discard(j)
+    return sorted(pairs), [i for i in range(len(old)) if i not in done], sorted(left)
 
 
-def compare(old_text, new_text):
+def compare_rows(a, b):
+    """Les lignes a afficher pour deux tableaux qui se correspondent, et le nombre de descriptions reformulees."""
+    columns, lines, k = common(a, b), [], key_column(a, b)
+    other = columns.get(k, 0)
+    old, new = [r for r in a[2] if not subtitle(r)], [r for r in b[2] if not subtitle(r)]
+    at = lambda r, c: r[c] if c < len(r) else ""
+    spots = [c for c in columns if concept(a[1][c]) in ("octet", "bit") or re.search(r"\bword\b|\bmot\b|position", flat(a[1][c]))]
+    notes = [c for c in columns if concept(a[1][c]) == "description"]
+    count = [Counter(plain_value(at(r, c)) for r in rows) for rows, c in ((old, k), (new, other))]
+    x, y, match = list(old), list(new), []
+    # 1. par nom, quand il est unique des deux cotes ; 2. par position : un bit reserve qui recoit un nom ; 3. les lignes repetees, dans l'ordre
+    for sign in (lambda r, on: (n := plain_value(at(r, other if on else k))) and count[0][n] == count[1][n] == 1 and n,
+                 lambda r, on: spots and any(at(r, columns[c] if on else c) for c in spots) and tuple(plain_value(at(r, columns[c] if on else c)) for c in spots),
+                 lambda r, on: plain_value(at(r, other if on else k))):
+        waiting = {}
+        for row in y:
+            if sign(row, True):
+                waiting.setdefault(sign(row, True), []).append(row)
+        for row in list(x):
+            rows = waiting.get(sign(row, False)) if sign(row, False) else None
+            if rows:
+                match.append((row, rows.pop(0)))
+                x = [z for z in x if z is not row]
+                y = [z for z in y if z is not match[-1][1]]
+    show = lambda head, r: ", ".join(f"{h}={v}" for h, v in zip(head, r) if v)
+    order, reworded = {id(row): n for n, row in enumerate(old)}, []
+    for row, new_row in sorted(match, key=lambda m: order[id(m[0])]):
+        changes = {p: f"{a[1][p]} : {at(row, p) or '(vide)'} -> {at(new_row, q) or '(vide)'}" for p, q in columns.items() if plain_value(at(row, p)) != plain_value(at(new_row, q))}
+        where = "".join(f", {a[1][c]} {at(row, c)}" for c in spots)
+        if set(changes) - set(notes):
+            lines.append(f"  - CHANGE   {at(row, k)}{where} | " + " ; ".join(changes.values()))
+        elif changes:
+            reworded.append(f"  - TEXTE    {at(row, k)}{where} | " + " ; ".join(changes.values()))
+    lines += [f"  - RETIRE   {show(a[1], row)}" for row in x] + [f"  - AJOUTE   {show(b[1], row)}" for row in y]
+    extra = [h for q, h in enumerate(b[1]) if q not in columns.values() and h] + [f"-{h}" for p, h in enumerate(a[1]) if p not in columns and h]
+    if extra:
+        lines.append(f"  - COLONNES sans equivalent, NON COMPAREES : {', '.join(extra)}")
+    p, q = ([r[0] for r in t[2] if subtitle(r)] for t in (a, b))
+    bands = [f"retire : {t}" for t in p if plain_value(t) not in map(plain_value, q)] + [f"ajoute : {t}" for t in q if plain_value(t) not in map(plain_value, p)]
+    return lines, reworded, bands
+
+
+def compare(old_text, new_text, everything=False):
     old, new, out = tables(old_text), tables(new_text), []
-    pairs, gone, fresh = pair_tables(old, new)
-    for i, j in pairs:
+    before, after = sections(old_text), sections(new_text)
+    deep = depth([p for p, _ in before], [p for p, _ in after])
+    pairs, gone, fresh = pair_tables(old, new, deep)
+    renamed, reworded, bands = {}, [], Counter()
+    for i, j, other_title in pairs:
         a, b = old[i], new[j]
-        columns, lines = common(a, b), []
-        k = key_column(a, b)
-        other = columns.get(k, 0)
-
-        at = lambda r, c: r[c] if c < len(r) else ""
-        spots = [c for c in columns if re.search(r"byte|octet|bit|offset|position|start|word|mot\b", flat(a[1][c])) and not re.search(r"length|size|longueur|taille|nb|number|nombre", flat(a[1][c]))]
-        count = [Counter(flat(at(r, c)) for r in rows) for rows, c in ((a[2], k), (b[2], other))]
-        x, y, match = list(a[2]), list(b[2]), []
-        # 1. par nom, quand il est unique des deux cotes ; 2. par position : un bit reserve qui recoit un nom ; 3. les lignes repetees, dans l'ordre
-        for sign in (lambda r, new: (n := flat(at(r, other if new else k))) and count[0][n] == count[1][n] == 1 and n,
-                     lambda r, new: spots and tuple(flat(at(r, columns[c] if new else c)) for c in spots),
-                     lambda r, new: flat(at(r, other if new else k))):
-            waiting = {}
-            for row in y:
-                if sign(row, True):
-                    waiting.setdefault(sign(row, True), []).append(row)
-            for row in list(x):
-                rows = waiting.get(sign(row, False)) if sign(row, False) else None
-                if rows:
-                    match.append((row, rows.pop(0)))
-                    x = [z for z in x if z is not row]
-                    y = [z for z in y if z is not match[-1][1]]
-        show = lambda head, r: ", ".join(f"{h}={v}" for h, v in zip(head, r) if v)
-        order = {id(row): n for n, row in enumerate(a[2])}
-        for row, new_row in sorted(match, key=lambda m: order[id(m[0])]):
-            changes = [f"{a[1][p]} : {at(row, p) or '(vide)'} -> {at(new_row, q) or '(vide)'}" for p, q in columns.items() if flat(at(row, p)) != flat(at(new_row, q))]
-            if changes:
-                where = "".join(f", {a[1][c]} {at(row, c)}" for c in spots)
-                lines.append(f"  - CHANGE   {at(row, k)}{where} | " + " ; ".join(changes))
-        lines += [f"  - RETIRE   {show(a[1], row)}" for row in x] + [f"  - AJOUTE   {show(b[1], row)}" for row in y]
-        extra = [h for q, h in enumerate(b[1]) if q not in columns.values()] + [f"-{h}" for p, h in enumerate(a[1]) if p not in columns]
-        if extra:
-            lines.append(f"  - COLONNES differentes : {', '.join(extra)}")
+        lines, texts, more = compare_rows(a, b)
+        bands.update(more)
+        reworded += [f"[{b[0]}] {t.strip()[2:]}" for t in texts]
+        if other_title:
+            x, y = a[0].split(" > "), b[0].split(" > ")
+            for up in range(len(x) if len(x) == len(y) else 1):  # le tableau, et les titres au-dessus
+                p, q = " > ".join(x[:len(x) - up]), " > ".join(y[:len(y) - up])
+                if short(p, deep) != short(q, deep):
+                    renamed[short(q, deep)] = short(p, deep)
+            lines.insert(0, f"  - RENOMME ? « {a[0].split(' > ')[-1]} » dans A a presque les memes lignes. A confirmer")
         if lines:
             out.append(f"\n[{b[0]}] tableau « {', '.join(b[1][:5])} »\n" + "\n".join(lines))
-    first, second = {bare(t): (t, b) for t, b in sections(old_text)}, {bare(t): (t, b) for t, b in sections(new_text)}
+
+    def merge(parts):
+        found = {}
+        for path, body in parts:
+            title, lines = found.setdefault(short(path, deep), (path, []))
+            lines.extend(body)
+        return found
+    first, second = merge(before), merge(after)
+    twin = {k: renamed.get(k, k) for k in second}
+    known = set(twin.values())
     for i in gone:
-        if bare(old[i][0]) in second:
-            out.append(f"\n[{old[i][0]}] tableau absent de B : « {', '.join(old[i][1][:5])} », {len(old[i][2])} lignes")
+        if short(old[i][0], deep) in known:
+            out.append(f"\n[{old[i][0]}] tableau de A SANS EQUIVALENT dans B, NON COMPARE : « {', '.join(old[i][1][:5])} », {len(old[i][2])} lignes")
     for j in fresh:
-        if bare(new[j][0]) in first:
-            out.append(f"\n[{new[j][0]}] tableau nouveau dans B : « {', '.join(new[j][1][:5])} », {len(new[j][2])} lignes")
-    lost, added = [t for k, (t, _) in first.items() if k not in second], [t for k, (t, _) in second.items() if k not in first]
+        if twin[short(new[j][0], deep)] in first:
+            out.append(f"\n[{new[j][0]}] tableau de B SANS EQUIVALENT dans A, NON COMPARE, a lire : « {', '.join(new[j][1][:5])} », {len(new[j][2])} lignes")
+    leaf = lambda t: t.split(" > ")[-1]
+    lost, added = [leaf(t) for k, (t, b) in first.items() if k not in known and any(b)], [t for k, (t, b) in second.items() if twin[k] not in first and any(b)]
     if lost:
         out.append("\nSections de A absentes de B (non detaillees : verifier si le generique s'applique) : " + " ; ".join(lost[:60]) + (f" ; et {len(lost) - 60} autres" if len(lost) > 60 else ""))
     if added:
         out.append("\nSections nouvelles dans B, a lire en entier\n" + "\n".join(f"  - {t}" for t in added))
-    words = []
+    words, prose = [], lambda b: [z for z in b if z and not z.startswith("|") and not re.fullmatch(r"\W*(suite|continued|cont)\W*", z, re.I)]
     for k, (title, body) in second.items():
-        if k in first:
-            x, y = ([flat(z) for z in b if z and not z.startswith("|")] for b in (first[k][1], body))
-            for op, i1, i2, j1, j2 in SequenceMatcher(None, x, y, autojunk=False).get_opcodes():
+        if twin[k] in first:
+            p, q = prose(first[twin[k]][1]), prose(body)
+            for op, i1, i2, j1, j2 in SequenceMatcher(None, [plain_value(z) for z in p], [plain_value(z) for z in q], autojunk=False).get_opcodes():
                 if op != "equal":
-                    p, q = ([z for z in b if z and not z.startswith("|")] for b in (first[k][1], body))
-                    words.append(f"  - [{title}] « {' '.join(p[i1:i2])[:160] or '(rien)'} » -> « {' '.join(q[j1:j2])[:160] or '(rien)'} »")
-    if words:
-        out.append("\nPhrases modifiees\n" + "\n".join(words[:25] + ([f"  - et {len(words) - 25} autres : comparer document par document"] if len(words) > 25 else [])))
-    return "\n".join(out).strip() or "Aucune difference dans les textes ni dans les tableaux."
+                    x, y = " ".join(p[i1:i2]), " ".join(q[j1:j2])
+                    number = lambda t: re.findall(r"0x[0-9a-fA-F]+|\d+(?:[.,]\d+)?", t)
+                    words.append((number(x) != number(y), f"  - [{leaf(title)}] « {x[:160] or '(rien)'} » -> « {y[:160] or '(rien)'} »"))
+    limit = 10 ** 9 if everything else 25
+    figures, others = [w for n, w in words if n], [w for n, w in words if not n]
+    if figures:
+        out.append("\nPhrases ou un nombre a change\n" + "\n".join(figures[:limit * 2]) + (f"\n  - et {len(figures) - limit * 2} autres : ajouter --tout" if len(figures) > limit * 2 else ""))
+    if others:
+        out.append("\nPhrases modifiees\n" + "\n".join(others[:limit]) + (f"\n  - et {len(others) - limit} autres : ajouter --tout" if len(others) > limit else ""))
+    if reworded:
+        some = reworded if everything or len(reworded) <= 12 else reworded[:3]
+        out.append(f"\nDescriptions reformulees, sans autre changement : {len(reworded)}\n" + "\n".join(f"  - {t}" for t in some) + ("" if len(some) == len(reworded) else "\n  - pour les voir toutes : ajouter --tout"))
+    if bands:
+        out.append("\nIntertitres dans les tableaux\n" + "\n".join(f"  - {t}{f' ({n} fois)' if n > 1 else ''}" for t, n in bands.most_common()))
+    total = f"\nCompares : {len(pairs)} tableaux. Sans equivalent dans l'autre document : {len(gone)} de A, {len(fresh)} de B."
+    return ("\n".join(out).strip() or "Aucune difference dans les textes ni dans les tableaux.") + "\n" + total
 
 
 def search(folder, words, limit=40):
@@ -486,7 +655,7 @@ def search(folder, words, limit=40):
         for title, lines in sections(text):
             head = None
             for n, line in enumerate(lines):
-                if line.startswith("|") and n + 1 < len(lines) and re.fullmatch(r"\|(?:\s*:?-+:?\s*\|)+", lines[n + 1]):
+                if line.startswith("|") and n + 1 < len(lines) and re.fullmatch(RULE, lines[n + 1]):
                     head = cells(line)
                 if not line.startswith("|"):
                     head = None
@@ -503,6 +672,7 @@ def main():
     p.add_argument("action", choices=["preparer", "chercher", "lire", "comparer"])
     p.add_argument("dossier", type=Path)
     p.add_argument("mots", nargs="*")
+    p.add_argument("--tout", action="store_true", help="comparer : ne rien abreger")
     a = p.parse_args()
     if not a.dossier.is_dir():
         sys.exit(f"Dossier introuvable : {a.dossier}")
@@ -513,11 +683,16 @@ def main():
     elif a.action == "lire" and len(a.mots) >= 2:
         (name, text), wanted = next(iter(load(a.dossier, a.mots[0]).items())), " ".join(a.mots[1:])
         parts = sections(text)
-        hit = [(t, b) for t, b in parts if t == wanted or t.split(" ")[0].rstrip(".") == wanted] or [(t, b) for t, b in parts if flat(wanted) in flat(t)]
-        print("\n\n".join(f"## {t}\n" + "\n".join(b) for t, b in hit[:5]) or "Section introuvable. Sections :\n" + "\n".join(t for t, _ in parts))
+        leaf = lambda t: t.split(" > ")[-1]
+        hit = [(t, b) for t, b in parts if t == wanted or leaf(t) == wanted or leaf(t).split(" ")[0].rstrip(".") == wanted] or [(t, b) for t, b in parts if flat(wanted) in flat(leaf(t))] or [(t, b) for t, b in parts if flat(wanted) in flat(t)]
+        print("\n\n".join(f"## {t}\n" + "\n".join(b) for t, b in hit[:5]) + (f"\n\n[{len(hit)} sections correspondent, 5 affichees : preciser le titre]" if len(hit) > 5 else "") or "Section introuvable. Sections :\n" + "\n".join(leaf(t) for t, _ in parts))
     elif a.action == "comparer" and len(a.mots) == 2:
         x, y = (group(a.dossier, m) for m in a.mots)
-        print(f"De A = {x[0]}\na  B = {y[0]}\n\n{compare(x[1], y[1])}")
+        print(f"De A = {x[0]}\na  B = {y[0]}\n\n{compare(x[1], y[1], a.tout)}")
+        index = json.loads((a.dossier / ".documents/index.json").read_text(encoding="utf-8"))
+        for name in x[2] + y[2]:
+            if index[name]["notes"]:
+                print(f"ATTENTION, {name} : {', '.join(index[name]['notes'])}")
     else:
         p.error("il manque des mots, une section ou un document")
 

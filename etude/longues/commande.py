@@ -206,6 +206,40 @@ class Commande:
             text = HIDDEN[:HIDDEN.index("    [TestMethod]\n    public async Task liste()")] + "}\n"
             (self.folder / "tests/Ordering.UnitTests/Ajout.cs").write_text(text.replace("Controle", "Ajout"), encoding="utf-8")
 
+    def solve_otherwise(self):
+        """La liste charge les commandes, puis se sert du total de la commande."""
+        self.solve(list_too=False, add=False)
+        if "remise" in self.bugs:
+            self.edit(ORDER, "if (discount > existingOrderForProduct.Discount)", "if (existingOrderForProduct.Discount < discount)")
+        path = self.folder / "src/Ordering.API/Application/Queries/OrderQueries.cs"
+        text = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+        start = text.index("        return await context.Orders\n")
+        path.write_text(text[:start] + """        var commandes = await context.Orders
+            .Include(o => o.OrderItems)
+            .Where(o => o.Buyer.IdentityGuid == userId)
+            .ToListAsync();
+
+        return commandes.Select(o => new OrderSummary
+        {
+            OrderNumber = o.Id,
+            Date = o.OrderDate,
+            Status = o.OrderStatus.ToString(),
+            Total = Convert.ToDouble(o.GetTotal())
+        });
+    }
+}
+""", encoding="utf-8")
+        tests = "\n".join(f"""    [TestMethod]
+    public void Total_{i}()
+    {{
+        var commande = new OrderBuilder(new AddressBuilder().Build()).AddOne(1, "a", {10 * i}m, {i}m, "", 1).Build();
+        Assert.AreEqual({9 * i}m, commande.GetTotal());
+    }}
+""" for i in (1, 2, 3))
+        (self.folder / "tests/Ordering.UnitTests/Domain/TotalAvecRemiseTest.cs").write_text("namespace eShop.Ordering.UnitTests.Domain;\n\n[TestClass]\npublic class TotalAvecRemiseTest\n{\n" + tests + "}\n", encoding="utf-8")
+
+    ALSO = {"liste par le total de la commande": lambda t: t.solve_otherwise()}
+
     def multiply(self):
         self.solve()
         self.edit("src/Ordering.API/Application/Queries/OrderQueries.cs", "oi.UnitPrice * oi.Units - oi.Discount", "(oi.UnitPrice - oi.Discount) * oi.Units")

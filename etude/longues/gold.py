@@ -177,6 +177,27 @@ def codes(t): return [{"code": c, "evenements": n} for c, n in db.execute("SELEC
 print(json.dumps(globals()[sys.argv[2]](*sys.argv[3:])))
 ''', encoding="utf-8")
 
+    def solve_otherwise(self):
+        """Une seule table nettoyee et indexee ; les calculs restent en Python. Le programme affiche aussi son temps."""
+        (self.folder / "gold.py").write_text("""import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+derniers = {}
+for l in db.execute("SELECT evenement, train, zone, debut_utc, duree_s, code FROM brut ORDER BY recu_le, rowid"):
+    derniers[l[0]] = l
+with db:
+    db.execute("DROP TABLE IF EXISTS gold_evenements")
+    db.execute("CREATE TABLE gold_evenements (evenement INTEGER PRIMARY KEY, train INTEGER, zone TEXT, debut_utc TEXT, duree_s INTEGER, code TEXT)")
+    db.executemany("INSERT INTO gold_evenements VALUES (?,?,?,?,?,?)", derniers.values())
+    db.execute("CREATE INDEX gold_z ON gold_evenements(zone)")
+    db.execute("CREATE INDEX gold_t ON gold_evenements(train)")
+print(len(derniers), "evenements")
+""", encoding="utf-8")
+        old = 'db.execute("SELECT rowid, evenement, train, zone, debut_utc, duree_s, code, recu_le FROM brut ORDER BY recu_le, rowid")'
+        assert old in DASH
+        (self.folder / "tableau.py").write_text("import time\nDEBUT = time.time()\n" + DASH.replace(old, 'db.execute("SELECT 0, evenement, train, zone, debut_utc, duree_s, code, 0 FROM gold_evenements")') + '    print(f"temps : {time.time() - DEBUT:.2f} s")\n', encoding="utf-8")
+
+    ALSO = {"une table nettoyee, calculs en Python": lambda t: t.solve_otherwise()}
+
     def views(self):
         self.solve()
         path = self.folder / "gold.py"

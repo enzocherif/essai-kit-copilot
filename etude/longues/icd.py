@@ -496,6 +496,37 @@ class Icd:
         for name, text in parser(self.seed, ("generique", "wayside-1", "wayside-2")).items():
             self.write(name, text)
 
+    def solve_with_tables(self):
+        """Une autre bonne solution : une table de definitions pour wayside-2, sans toucher aux classes existantes."""
+        lines = []
+        for m in self.two:
+            for f in real(m):
+                way = "F" if "faible" in f[4] else "S" if "signe" in f[4] else "N"
+                lines.append(f'        (0x{m["id"]:02X}, "{m["nom"]}", "{f[3]}", {f[0]}, {f[1]}, {f[2]}, \'{way}\', {f[5]}m),')
+        self.write("src/Parseur/Wayside2.cs", "using System.Globalization;\nnamespace Wayside;\npublic static class Wayside2\n{\n    public static readonly (int Id, string Nom, string Champ, int Octet, int Bit, int Taille, char Mode, decimal Echelle)[] Table =\n    {\n" + "\n".join(lines) + """
+    };
+    public static string Lire(byte[] d, int octet, int bit, int taille, char mode, decimal echelle)
+    {
+        long v = 0;
+        if (mode == 'F') { for (var i = taille / 8 - 1; i >= 0; i--) v = v * 256 + d[octet + i]; }
+        else { for (var i = 0; i < taille; i++) { var p = octet * 8 + bit + i; v = v * 2 + (d[p / 8] >> (7 - p % 8) & 1); } }
+        if (mode == 'S' && v >= 1L << (taille - 1)) v -= 1L << taille;
+        return echelle == 1m ? v.ToString(CultureInfo.InvariantCulture) : (v * echelle).ToString("F2", CultureInfo.InvariantCulture);
+    }
+}
+""")
+        path = self.folder / "src/Parseur/Program.cs"
+        text = path.read_text(encoding="utf-8").replace('"wayside-1" }', '"wayside-1", "wayside-2" }')
+        text = text.replace("    if (!messages.TryGetValue", """    if (args[1] == "wayside-2")
+    {
+        foreach (var x in Wayside2.Table.Where(x => x.Id == numero))
+            sortie.WriteLine($"{heure};{x.Nom};{x.Champ};{Wayside2.Lire(donnees, x.Octet, x.Bit, x.Taille, x.Mode, x.Echelle)}");
+        continue;
+    }
+    if (!messages.TryGetValue""", 1)
+        path.write_text(text, encoding="utf-8")
+
+    ALSO = {"une table de definitions": lambda t: t.solve_with_tables()}
     WRONG = {"rien": lambda t: None,
              "generique recopie": lambda t: t.write("src/Parseur/Program.cs", PROGRAM.replace("PROJETS", '"generique", "wayside-1", "wayside-2"')),
              "bonne lecture, train_id oublie": lambda t: t.forget("train_id"), "ordre des octets oublie": lambda t: t.forget("faible")}
