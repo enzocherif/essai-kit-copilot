@@ -34,6 +34,11 @@ def test_real_document_habits(tmp_path):
     out = call("comparer", str(tmp_path), "a.md", "b.md")
     assert "0 to 1024 -> 0 to 1023" in out
     assert not any(x in out for x in ("RETIRE", "AJOUTE", "absentes", "nouvelles", "Phrases")), out
+    for name, week in (("c", "7"), ("d", "8")):  # fins de ligne de Windows, puis lignes en | sans tableau
+        (tmp_path / f"{name}.md").write_bytes(f"# 1 X\r\n\r\n| Name | Value |\r\n|---|---|\r\n| Week | {week} |\r\n\r\n| seul | {week} |\r\n".encode())
+    call("preparer", str(tmp_path))
+    out = call("comparer", str(tmp_path), "c.md", "d.md")
+    assert "Value : 7 -> 8" in out and "| seul | 7 |" in out, out
 
 
 def test_waiting_for_gitlab():

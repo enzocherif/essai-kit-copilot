@@ -17,7 +17,7 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 UNREAD = {".doc": "l'enregistrer en .docx avec Word", ".xls": "l'enregistrer en .xlsx avec Excel", ".xlsb": "l'enregistrer en .xlsx avec Excel", ".rtf": "l'enregistrer en .docx avec Word", ".odt": "l'enregistrer en .docx", ".ods": "l'enregistrer en .xlsx", ".pptx": "l'exporter en PDF", ".ppt": "l'exporter en PDF", ".vsd": "schema, a regarder a la main", ".vsdx": "schema, a regarder a la main"}
 KINDS = {".docx", ".docm", ".xlsx", ".xlsm", ".pdf", ".md", ".txt", ".csv"}
 TWINS = [".docx", ".docm", ".pdf", ".md", ".txt"]  # meme nom : le Word d'abord, car ses tableaux sont exacts
-FORMAT = 3
+FORMAT = 4
 MONTHS = r"(?:jan|feb|f[ée]v|mar|a[pv]r|ma[iy]|ju[inl]|a[uo][gu]|sep|oct|nov|d[ée]c)[a-zéû]*\.? (?:19|20)\d\d"
 
 
@@ -329,7 +329,7 @@ def convert(path, notes):
         if main and b"purl.oclc.org/ooxml" in zipfile.ZipFile(path).read(main)[:4000]:
             raise RuntimeError("format « Strict Open XML » : l'enregistrer en format normal avec Office")
     kind = path.suffix.lower()
-    return word(path, notes) if kind in (".docx", ".docm") else excel(path, notes) if kind in (".xlsx", ".xlsm") else pdf(path, notes) if kind == ".pdf" else table_file(path) if kind == ".csv" else plain(path)
+    return word(path, notes) if kind in (".docx", ".docm") else excel(path, notes) if kind in (".xlsx", ".xlsm") else pdf(path, notes) if kind == ".pdf" else table_file(path) if kind == ".csv" else re.sub(r"\r\n?", "\n", plain(path))  # sans cela, Windows double les lignes et casse les tableaux
 
 
 def prepare(folder):
@@ -613,6 +613,16 @@ def compare_rows(a, b):
     return lines, reworded, bands
 
 
+def loose(lines):
+    """Le texte d'une section, avec les lignes en « | » qui ne forment pas un tableau : elles ne doivent pas disparaitre."""
+    out, inside = [], False
+    for n, line in enumerate(lines):
+        inside = line.startswith("|") and (inside or n + 1 < len(lines) and re.fullmatch(RULE, lines[n + 1]) is not None)
+        if not inside:
+            out.append(line)
+    return out
+
+
 def changed(x, y, around=6):
     """[(avant, apres)] : seulement les mots qui changent, avec quelques mots autour. Un simple retour a la ligne ne compte pas."""
     if plain_value(x) == plain_value(y):
@@ -674,7 +684,7 @@ def compare(old_text, new_text, everything=False):
         out.append("\nSections de A absentes de B (non detaillees : verifier si le generique s'applique) : " + " ; ".join(lost[:60]) + (f" ; et {len(lost) - 60} autres" if len(lost) > 60 else ""))
     if added:
         out.append("\nSections nouvelles dans B, a lire en entier\n" + "\n".join(f"  - {t}" for t in added))
-    words, prose = [], lambda b: [z for z in b if z and not z.startswith("|") and not re.fullmatch(r"\W*(suite|continued|cont)\W*", z, re.I) and not re.search(r"(?:\.{4,}|(?:\. ?){5,}) *[\divx-]*$", z)]  # la table des matieres ne compte pas
+    words, prose = [], lambda b: [z for z in loose(b) if z and not re.fullmatch(r"\W*(suite|continued|cont)\W*", z, re.I) and not re.search(r"(?:\.{4,}|(?:\. ?){5,}) *[\divx-]*$", z)]  # la table des matieres ne compte pas
     for k, (title, body) in second.items():
         if twin[k] in first:
             p, q = prose(first[twin[k]][1]), prose(body)
