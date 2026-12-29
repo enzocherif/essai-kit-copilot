@@ -17,7 +17,8 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 UNREAD = {".doc": "l'enregistrer en .docx avec Word", ".xls": "l'enregistrer en .xlsx avec Excel", ".xlsb": "l'enregistrer en .xlsx avec Excel", ".rtf": "l'enregistrer en .docx avec Word", ".odt": "l'enregistrer en .docx", ".ods": "l'enregistrer en .xlsx", ".pptx": "l'exporter en PDF", ".ppt": "l'exporter en PDF", ".vsd": "schema, a regarder a la main", ".vsdx": "schema, a regarder a la main"}
 KINDS = {".docx", ".docm", ".xlsx", ".xlsm", ".pdf", ".md", ".txt", ".csv"}
 TWINS = [".docx", ".docm", ".pdf", ".md", ".txt"]  # meme nom : le Word d'abord, car ses tableaux sont exacts
-FORMAT = 2
+FORMAT = 4
+MONTHS = r"(?:jan|feb|f[ée]v|mar|a[pv]r|ma[iy]|ju[inl]|a[uo][gu]|sep|oct|nov|d[ée]c)[a-zéû]*\.? (?:19|20)\d\d"
 
 
 def cell(text):
@@ -203,14 +204,14 @@ def pdf_cell(page, box):
     if not box:
         return ""
     part = page.within_bbox((max(box[0], page.bbox[0]), max(box[1], page.bbox[1]), min(box[2], page.bbox[2]), min(box[3], page.bbox[3])), strict=False)
-    lines = part.extract_text_lines(strip=True, return_chars=True)
+    lines = part.extract_text_lines(strip=True, return_chars=True, x_tolerance_ratio=.15)
     if not lines:
         return ""
     edge, out = min(x["x0"] for x in lines) - box[0], lines[0]["text"]
     for before, line in zip(lines, lines[1:]):
         letter = line["chars"][0]["x1"] - line["chars"][0]["x0"]
         full = " " not in before["text"].strip() and before["x1"] + letter > box[2] - max(edge, 1) - .5
-        out += line["text"] if full else " " + line["text"]
+        out += line["text"] if full or re.search(r"\w-$", out) else " " + line["text"]  # « E- » puis « Mail »
     return out
 
 
@@ -230,23 +231,46 @@ def joined(last, piece):
     last += piece
 
 
+def edge_of(page, top, bottom, text):
+    """Les signatures d'une ligne tout en haut ou tout en bas d'une page : meme hauteur, meme texte, au numero de page pres."""
+    if not (bottom < page.height * .14 or top > page.height * .86) or not text.strip():
+        return set()
+    text = re.sub(r"\b[ivxl]+$|^(?:page )?[a-z\d]{1,3}-\d{1,3}$", "#", " ".join(text.split()), flags=re.I)
+    paged = [text[:m.start()] + f"#{int(m[0]) - page.page_number}" + text[m.end():] for m in re.finditer(r"(?<![\w.])\d{1,4}(?![\w.])", text)]  # « Page 12 sur 40 »
+    return {(round(top / 4), t) for t in [text, *paged]}
+
+
 def pdf(path, notes):
     try:
         import pdfplumber
     except ImportError:
         raise RuntimeError("PDF non converti : lancer d'abord `python -m pip install pdfplumber`")
-    out, empty, last = [], 0, None
+    out, empty, last, pages, turned = [], 0, None, [], []
     with pdfplumber.open(path) as doc:
         letters = [c for page in doc.pages[:30] for c in page.chars]
         usual, bold = Counter(round(c["size"], 1) for c in letters).most_common(1)[0][0] if letters else 0, lambda c: re.search("bold|black|heavy", c["fontname"], re.I)
         for page in doc.pages:
+            aside = sum(not c["upright"] for c in page.chars)
+            if aside:  # un texte couche sortirait en charabia
+                page = page.filter(lambda o: o["object_type"] != "char" or o["upright"])
             tables = page.find_tables()
             boxes = [t.bbox for t in tables]
             inside = lambda o: any(b[0] <= (o["x0"] + o["x1"]) / 2 <= b[2] and b[1] <= (o["top"] + o["bottom"]) / 2 <= b[3] for b in boxes)
-            pieces = [(line["top"], line) for line in page.filter(lambda o: o["object_type"] != "char" or not inside(o)).extract_text_lines()]
+            pieces = [(line["top"], line) for line in page.filter(lambda o: o["object_type"] != "char" or not inside(o)).extract_text_lines(x_tolerance_ratio=.15)]
             pieces += [(t.bbox[1], [[pdf_cell(page, c) for c in row.cells] for row in t.rows]) for t in tables]
             empty += not pieces
-            for _, piece in sorted(pieces, key=lambda p: p[0]):
+            ends = {t.bbox[1]: t.bbox[3] for t in tables}
+            if aside > 30:
+                turned.append(page.page_number)
+                pieces.append((page.height / 2, {"text": f"[page {page.page_number} du PDF : texte ou tableau couche, NON LU, a lire a la main]", "bottom": page.height / 2, "chars": []}))
+            pages.append([(piece, edge_of(page, top, ends[top] if isinstance(piece, list) else piece["bottom"], " ".join(c for r in piece for c in r) if isinstance(piece, list) else piece["text"])) for top, piece in sorted(pieces, key=lambda p: p[0])])
+        often, seen = Counter(e for page in pages for e in set().union(*(e for _, e in page))), {}
+        for page in pages:
+            for piece, edge in page:
+                edge = max(edge, key=lambda e: often[e], default=None)
+                if edge and often[edge] >= max(3, len(pages) * (.5 if isinstance(piece, list) else .2)):  # en-tete ou pied de page : note une fois, a la fin
+                    seen.setdefault(edge, " / ".join(c for r in piece for c in r if c) if isinstance(piece, list) else piece["text"])
+                    continue
                 if isinstance(piece, list):
                     if last and out and out[-1] is last and len(last[0]) == len(piece[0]):  # suite du tableau de la page d'avant
                         joined(last, piece)
@@ -259,13 +283,17 @@ def pdf(path, notes):
                         last = piece
                         out.append(piece)
                 else:
-                    strong = all(c["size"] > usual + .4 or bold(c) for c in piece["chars"] if c["text"].strip())  # un titre est plus gros ou en gras
+                    strong = piece["chars"] and all(c["size"] > usual + .4 or bold(c) for c in piece["chars"] if c["text"].strip())  # un titre est plus gros ou en gras
                     piece = piece["text"]
                     m = re.match(r"(\d+(?:\.\d+)*)\.? +[A-Za-zÀ-ÿ].{0,90}$", piece)
-                    title = m and not re.search(r"\.{4}|[.;,]$", piece) and (strong or m[1].count("."))
+                    title = m and not re.search(r"\.{4}|(?:\. ){3}|[.;,]$", piece) and not re.match(r"\d+ " + MONTHS, piece, re.I) and (strong or m[1].count("."))
                     out.append("#" * min(6, m[1].count(".") + 1) + " " + piece if title else piece)
+    if seen:
+        out += ["# En-tetes, pieds de page et notes", *seen.values()]
     if any(isinstance(x, list) for x in out):
         notes.append("tableaux reconstruits depuis un PDF, moins surs que dans un Word")
+    if turned:
+        notes.append(f"texte couche non lu, pages {', '.join(map(str, turned))}")
     if empty:
         notes.append(f"{empty} pages sans texte (images scannees ?)")
     return "\n\n".join(grid(x) if isinstance(x, list) else x for x in out)
@@ -301,7 +329,7 @@ def convert(path, notes):
         if main and b"purl.oclc.org/ooxml" in zipfile.ZipFile(path).read(main)[:4000]:
             raise RuntimeError("format « Strict Open XML » : l'enregistrer en format normal avec Office")
     kind = path.suffix.lower()
-    return word(path, notes) if kind in (".docx", ".docm") else excel(path, notes) if kind in (".xlsx", ".xlsm") else pdf(path, notes) if kind == ".pdf" else table_file(path) if kind == ".csv" else plain(path)
+    return word(path, notes) if kind in (".docx", ".docm") else excel(path, notes) if kind in (".xlsx", ".xlsm") else pdf(path, notes) if kind == ".pdf" else table_file(path) if kind == ".csv" else re.sub(r"\r\n?", "\n", plain(path))  # sans cela, Windows double les lignes et casse les tableaux
 
 
 def prepare(folder):
@@ -434,10 +462,10 @@ def subtitle(row):
     return len(row) > 2 and len(set(row)) == 1 or len(row) > 2 and row[0] and not any(row[1:])
 
 
-WORDS = {"octet": "octet octets byte bytes offset|byte offset|byte no|n octet|numero octet|octet debut|start byte|byte position|position octet|decalage",
+WORDS = {"octet": "octet octets byte bytes offset|byte offset|byte no|n octet|byte nr|byte n|octet n|numero octet|halfword|halfword location|octet debut|start byte|byte position|position octet|decalage",
          "bit": "bit bits|bit no|bit number|numero bit|n bit|start bit|bit debut|bit position|position bit|bit offset",
          "longueur": "longueur length size taille width largeur|nb bits|nombre de bits|number of bits|bit length|length bits|size bits|taille bits|longueur bits",
-         "champ": "champ signal field name nom parametre parameter variable|signal name|field name|nom du champ|nom du signal|nom signal|parameter name|element",
+         "champ": "champ signal field name nom parametre parameter variable|signal name|field name|nom du champ|nom du signal|nom signal|parameter name|element|content|contents|contenu",
          "type": "type format|data type|type de donnee", "echelle": "echelle scale resolution lsb factor facteur|scale factor|facteur d echelle",
          "unite": "unite unit units", "valeur": "valeur value valeurs values", "propriete": "propriete property attribut attribute",
          "description": "description comment comments commentaire commentaires remarque remarques remark remarks note notes meaning signification libelle"}
@@ -453,7 +481,7 @@ def concept(title):
 
 def plain_value(text):
     """Deux ecritures d'une meme valeur : 0x0A et 10, 0,1 et 0.10, 3..5 et 3-5."""
-    t = flat(text).replace("’", "'")
+    t = re.sub(r"(?<=\w)- (?=\w)", "-", flat(text).replace("’", "'"))  # « e- mail », coupe en fin de ligne
     if t in ("-", "–", "n/a", "na", "none", "neant", "sans objet", "s.o."):
         return ""
     if t in ("reserve", "reserves", "reserved", "spare", "spares", "unused", "not used", "non utilise", "inutilise", "libre", "n/u", "rfu"):
@@ -469,6 +497,7 @@ def plain_value(text):
 def bare(title):
     """Un titre sans son numero, ni le mot « message », ni l'identifiant qui le precede."""
     t = re.sub(r"^[\d.]+\s*", "", flat(title))
+    t = re.sub(r"^(?:appendix|annexe?|chapter|chapitre|section|part|partie) (?:\d+|[a-z])\s*[:.–-]\s*", "", t)  # une annexe renumerotee reste la meme
     t = re.sub(r"^(?:message|msg|trame|frame|telegramme|telegram)\b[\s:]*", "", t)
     return re.sub(r"^(?:0x[0-9a-f]+|[0-9a-f]+h)\b[\s:–-]*", "", t).strip(" :-–") or flat(title)
 
@@ -551,8 +580,9 @@ def compare_rows(a, b):
     notes = [c for c in columns if concept(a[1][c]) == "description"]
     count = [Counter(plain_value(at(r, c)) for r in rows) for rows, c in ((old, k), (new, other))]
     x, y, match = list(old), list(new), []
-    # 1. par nom, quand il est unique des deux cotes ; 2. par position : un bit reserve qui recoit un nom ; 3. les lignes repetees, dans l'ordre
-    for sign in (lambda r, on: (n := plain_value(at(r, other if on else k))) and count[0][n] == count[1][n] == 1 and n,
+    # 0. les lignes identiques ; 1. par nom, quand il est unique des deux cotes ; 2. par position : un bit reserve qui recoit un nom ; 3. les lignes repetees, dans l'ordre
+    for sign in (lambda r, on: tuple(plain_value(at(r, q if on else p)) for p, q in columns.items()),
+                 lambda r, on: (n := plain_value(at(r, other if on else k))) and count[0][n] == count[1][n] == 1 and n,
                  lambda r, on: spots and any(at(r, columns[c] if on else c) for c in spots) and tuple(plain_value(at(r, columns[c] if on else c)) for c in spots),
                  lambda r, on: plain_value(at(r, other if on else k))):
         waiting = {}
@@ -581,6 +611,35 @@ def compare_rows(a, b):
     p, q = ([r[0] for r in t[2] if subtitle(r)] for t in (a, b))
     bands = [f"retire : {t}" for t in p if plain_value(t) not in map(plain_value, q)] + [f"ajoute : {t}" for t in q if plain_value(t) not in map(plain_value, p)]
     return lines, reworded, bands
+
+
+def loose(lines):
+    """Le texte d'une section, avec les lignes en « | » qui ne forment pas un tableau : elles ne doivent pas disparaitre."""
+    out, inside = [], False
+    for n, line in enumerate(lines):
+        inside = line.startswith("|") and (inside or n + 1 < len(lines) and re.fullmatch(RULE, lines[n + 1]) is not None)
+        if not inside:
+            out.append(line)
+    return out
+
+
+def changed(x, y, around=6):
+    """[(avant, apres)] : seulement les mots qui changent, avec quelques mots autour. Un simple retour a la ligne ne compte pas."""
+    if plain_value(x) == plain_value(y):
+        return []
+    a, b = x.split(), y.split()
+    ops = [o for o in SequenceMatcher(None, [plain_value(w) for w in a], [plain_value(w) for w in b], autojunk=False).get_opcodes() if o[0] != "equal"]
+    if not a or not b or sum(o[2] - o[1] + o[4] - o[3] for o in ops) > .7 * (len(a) + len(b)):
+        return [(x, y)]
+    groups = []
+    for _, i1, i2, j1, j2 in ops:
+        if groups and i1 - groups[-1][1] <= around:
+            groups[-1][1], groups[-1][3] = i2, j2
+        else:
+            groups.append([i1, i2, j1, j2])
+    cut = lambda w, i, j: ("... " if i > around else "") + " ".join(w[max(0, i - around):j + around]) + (" ..." if j + around < len(w) else "")
+    glued = lambda w: re.sub(r"[\s•\uf0b7]", "", plain_value(" ".join(w)))
+    return [(cut(a, i1, i2), cut(b, j1, j2)) for i1, i2, j1, j2 in groups if glued(a[i1:i2]) != glued(b[j1:j2])]
 
 
 def compare(old_text, new_text, everything=False):
@@ -625,15 +684,15 @@ def compare(old_text, new_text, everything=False):
         out.append("\nSections de A absentes de B (non detaillees : verifier si le generique s'applique) : " + " ; ".join(lost[:60]) + (f" ; et {len(lost) - 60} autres" if len(lost) > 60 else ""))
     if added:
         out.append("\nSections nouvelles dans B, a lire en entier\n" + "\n".join(f"  - {t}" for t in added))
-    words, prose = [], lambda b: [z for z in b if z and not z.startswith("|") and not re.fullmatch(r"\W*(suite|continued|cont)\W*", z, re.I)]
+    words, prose = [], lambda b: [z for z in loose(b) if z and not re.fullmatch(r"\W*(suite|continued|cont)\W*", z, re.I) and not re.search(r"(?:\.{4,}|(?:\. ?){5,}) *[\divx-]*$", z)]  # la table des matieres ne compte pas
     for k, (title, body) in second.items():
         if twin[k] in first:
             p, q = prose(first[twin[k]][1]), prose(body)
             for op, i1, i2, j1, j2 in SequenceMatcher(None, [plain_value(z) for z in p], [plain_value(z) for z in q], autojunk=False).get_opcodes():
                 if op != "equal":
-                    x, y = " ".join(p[i1:i2]), " ".join(q[j1:j2])
                     number = lambda t: re.findall(r"0x[0-9a-fA-F]+|\d+(?:[.,]\d+)?", t)
-                    words.append((number(x) != number(y), f"  - [{leaf(title)}] « {x[:160] or '(rien)'} » -> « {y[:160] or '(rien)'} »"))
+                    piece = lambda t: (t if everything or len(t) <= 240 else f"{t[:240]} [... {len(t) - 240} caracteres de plus : ajouter --tout]") or "(rien)"
+                    words += [(number(x) != number(y), f"  - [{leaf(title)}] « {piece(x)} » -> « {piece(y)} »") for x, y in changed(" ".join(p[i1:i2]), " ".join(q[j1:j2]))]
     limit = 10 ** 9 if everything else 25
     figures, others = [w for n, w in words if n], [w for n, w in words if not n]
     if figures:
