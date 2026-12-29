@@ -123,11 +123,13 @@ def test_private_installation(tmp_path):
     (project / "a.py").write_text("x = 1\n", encoding="utf-8")
     env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "PYTHONUTF8": "1"}
     call = lambda *a: subprocess.run([sys.executable, str(HERE.parent / "kit/installer.py"), str(project), *a], capture_output=True, text=True, encoding="utf-8", env=env)
+    exclude = project / ".git/info/exclude"
+    exclude.parent.mkdir(exist_ok=True)
+    exclude.write_bytes(b"# a moi\r\nnotes.txt\r\n")
     done = call("--perso", "--sans-tests")
     assert done.returncode == 0 and "CONTROLE FINAL : INACTIF" in done.stdout, done.stdout + done.stderr
     assert git("status", "--short", "--untracked-files=all").split() == ["??", "a.py"]
     call("--perso", "--sans-tests")
-    exclude = project / ".git/info/exclude"
     assert exclude.read_text(encoding="utf-8").count("debut") == 1
     call("--desinstaller")
-    assert "boite a outils" not in exclude.read_text(encoding="utf-8")
+    assert exclude.read_bytes() == b"# a moi\r\nnotes.txt\r\n"

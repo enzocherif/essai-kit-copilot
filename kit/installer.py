@@ -282,7 +282,7 @@ def private_file(project):
     return (project / done.stdout.strip()).resolve()
 
 
-PRIVATE = re.compile(r"\n?# boite a outils Copilot, debut\n.*?# boite a outils Copilot, fin\n", re.S)
+PRIVATE_BYTES = re.compile(rb"# boite a outils Copilot, debut\r?\n.*?# boite a outils Copilot, fin\r?\n", re.S)
 
 
 def private(project, names):
@@ -290,8 +290,9 @@ def private(project, names):
     followed = set(tracked(project))
     path = private_file(project)
     path.parent.mkdir(parents=True, exist_ok=True)
-    old = path.read_text(encoding="utf-8") if path.exists() else ""
-    path.write_text(PRIVATE.sub("", old).rstrip("\n") + "\n# boite a outils Copilot, debut\n" + "\n".join("/" + n for n in sorted(names)) + "\n/.github/eco/__pycache__/\n# boite a outils Copilot, fin\n", encoding="utf-8")
+    old = PRIVATE_BYTES.sub(b"", path.read_bytes()) if path.exists() else b""
+    block = "# boite a outils Copilot, debut\n" + "\n".join("/" + n for n in sorted(names)) + "\n/.github/eco/__pycache__/\n# boite a outils Copilot, fin\n"
+    path.write_bytes(old + (b"" if not old or old.endswith(b"\n") else b"\n") + block.encode("utf-8"))
     print("\nPour vous seul : ces fichiers n'iront pas dans vos commits (.git/info/exclude).")
     for name in sorted(set(names) & followed):
         print(f"  ATTENTION : Git suit deja {name}. Ne pas l'ajouter a vos commits, ou il partira chez vos collegues.")
@@ -313,9 +314,12 @@ def remove(project, dry):
         print(f"retire       {path}")
         if not dry:
             path.unlink()
-    if not dry and private_file(project).exists():
-        path = private_file(project)
-        path.write_text(PRIVATE.sub("\n", path.read_text(encoding="utf-8")), encoding="utf-8")
+    path = private_file(project)
+    if not dry and path.is_file():
+        old = path.read_bytes()
+        new = PRIVATE_BYTES.sub(b"", old)
+        if new != old:  # sinon, ne pas toucher a ce fichier de Git
+            path.write_bytes(new)
     if known.get("fenetre") == "ajoute" and (settings := user_settings()) and settings.get("contextTier") == "default":
         print(f"allege        {WINDOW}")
         settings.pop("contextTier")
