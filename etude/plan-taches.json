@@ -1,0 +1,7 @@
+[
+{"nom": "pilote-icd", "args": "--modele claude-haiku-5.5 --taches Icd --graines 901 --par-tache 25 --max-credits 50"},
+{"nom": "pilote-mergerequest", "args": "--modele claude-haiku-5.5 --taches MergeRequest --graines 901 --par-tache 25 --max-credits 50"},
+{"nom": "pilote-site", "args": "--modele claude-haiku-5.5 --taches Site --graines 901 --par-tache 25 --max-credits 50"},
+{"nom": "pilote-commande", "args": "--modele claude-haiku-5.5 --taches Commande --graines 901 --par-tache 25 --max-credits 50"},
+{"nom": "pilote-gold", "args": "--modele claude-haiku-5.5 --taches Gold --graines 901 --par-tache 25 --max-credits 50"}
+]

@@ -1,5 +1,15 @@
 # Versions
 
+## 13.0 (29 décembre 2026)
+
+Pour les longues tâches. **Pas encore mesurée avec un vrai modèle.**
+
+- **Spécifications en Word, Excel ou PDF** : `documents.py` les convertit une fois, puis cherche et compare sans IA, par document ou par dossier entier. Pour les PDF : `python -m pip install pdfplumber`.
+- **Attendre la CI sans dépenser** : `attendre_ci.py` attend la fin du pipeline GitLab, puis ne montre que les travaux en échec. Il faut un jeton `read_api` dans la variable `GITLAB_TOKEN`.
+- **Sites web** : chercher d'abord une adresse qui donne les données, et n'ouvrir un navigateur que pour le reste.
+- Ces conseils sont dans `long-tasks.md`, lu seulement quand il sert.
+- **Moins de boucles** : après deux échecs d'une même idée, en changer. Avant de dire « fini », reprendre la demande point par point.
+
 ## 12.0 (28 décembre 2026)
 
 Corrigée d'après des essais avec Haiku et Sonnet, sur un vrai compte Copilot.

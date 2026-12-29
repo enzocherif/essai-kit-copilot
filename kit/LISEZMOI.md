@@ -20,7 +20,7 @@ python diagnostic.py --jours 30
 python installer.py CHEMIN_DU_PROJET
 ```
 
-Vers la fin, vous devez lire « Installe : version 12.0 ».
+Vers la fin, vous devez lire « Installe : version 13.0 ».
 
 **Si vous lisez aussi « Tests automatiques : DESACTIVES »**, vos tests n'ont pas été trouvés. Mettre leur commande dans `test_command`, dans `.github/eco/config.json` du projet. Sans elle, rien n'est contrôlé à la fin.
 
@@ -69,6 +69,8 @@ Pour en créer un : copier un fichier de `.github/agents`, garder moins de 15 li
 | Serveurs MCP au terminal | Aucun outil MCP dans la liste, et des réponses raccourcies sans rien perdre |
 | Règles et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
 | Relecture sans IA | Un programme trouve les liens cassés, mots en double et restes de brouillon d'un document Markdown. Le modèle ne relit que le reste |
+| Spécifications sans IA | `documents.py` convertit Word, Excel et PDF, puis cherche et compare, par document ou par dossier entier |
+| Attente sans crédit | `attendre_ci.py` attend le pipeline GitLab et ne montre que les échecs |
 | Contrôle final | Lance vos tests une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. S'ils passent, aucun crédit |
 | Alerte de longueur | À 50 000 tokens, puis à 90 000 : la conversation devient chère |
 | Fenêtre au tarif normal | En ligne de commande, Copilot résume la conversation avant 100 000 tokens, où Haiku devient cinq fois plus cher |

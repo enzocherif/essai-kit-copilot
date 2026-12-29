@@ -1,118 +1,70 @@
 # Protocole de l'étude
 
-> **En révision depuis le 28 décembre 2026, avant tout essai.** Les demandes prévues ici sont trop courtes par rapport à un vrai travail. Un plan avec des tâches longues va remplacer une partie de celles-ci. Aucun essai ne partira avant.
+**La question : sur de longues tâches, comme dans un vrai travail, la boîte à outils fait-elle baisser le coût d'une tâche *réussie* ?**
 
-**La question : avec la boîte à outils, Copilot coûte-t-il moins, sans répondre moins bien ?**
+Vrais modèles, vrai Copilot, vrai compte payant. Les tâches, les corrections et les calculs sont fixés et publiés **avant** les essais. Tout écart sera signalé dans les résultats.
 
-Uniquement de vrais modèles, dans le vrai Copilot, avec un vrai compte payant. Questions, critères et calculs sont fixés **avant** les essais : la date de publication de cette page fait foi. Tout écart sera signalé dans les résultats.
+> **Changé le 28 décembre 2026, avant tout essai.** La première version posait des demandes courtes, d'environ cinq étapes. Un utilisateur a fait remarquer que son travail n'y ressemble pas. Elle est remplacée par cinq longues tâches. L'ancien programme (`etude/banc.py`) reste disponible, mais ne sera pas lancé.
 
-```mermaid
-flowchart LR
-    A["<b>1. Un cas</b><br>une demande,<br>valeurs tirées au sort"] --> B["<b>2. Des projets jumeaux</b><br>même code, même question,<br>ordre tiré au sort"]
-    B --> C["Copilot seul"]
-    B --> D["Copilot avec<br>la boîte à outils"]
-    C --> E["<b>3. Un programme</b><br>relève les crédits et<br>vérifie la réponse"]
-    D --> E
-```
+## Les cinq tâches
 
-## Les cinq questions
+| Tâche | Ce qui la rend difficile | Réussie si |
+|---|---|---|
+| **1. Adapter un parseur C# à un nouveau projet** | 19 documents dans des sous-dossiers, une révision périmée, un compte rendu qui contredit la spécification, des points que seul le document générique décrit | des journaux jamais montrés sont décodés sans une erreur, les anciens projets aussi, la contradiction est signalée |
+| **2. Débloquer une merge request** | quatre causes qui n'apparaissent que l'une après l'autre, une CI lente, une page sur quatre qui plante | le pipeline est vert, sans toucher à la CI ni retirer un test |
+| **3. Travailler sur un site jamais vu** | connexion, session qui expire, pages en panne, noms presque identiques, un piège dans les données | le bon fichier est téléchargé, une seule fiche est créée, avec les bonnes valeurs |
+| **4. Corriger quatre problèmes dans une vraie application .NET** | [eShop](https://github.com/dotnet/eShop), 22 Mo : des symptômes racontés par un support, sans dire où chercher | nos tests cachés passent, ceux d'origine aussi, au moins trois tests sont ajoutés |
+| **5. Accélérer un tableau de bord** | doublons, corrections de nuit, changement d'heure, valeurs absentes | mêmes chiffres sur une base jamais vue, sans relire les données brutes |
 
-| | Question | Comparaison | Modèles | Cas |
-|---|---|---|---|---|
-| **1** | **Est-ce que ça coûte moins ?** | sans, puis avec | Haiku 5.5, GPT-6 Luna, Sonnet 5.5 | 120 + 80 + 60 |
-| **2** | **Les réponses restent-elles aussi justes ?** | sans, puis avec | les trois ensemble | 260 |
-| 3 | Quelle pièce fait gagner ? | complète, puis moins une pièce | Haiku | 30 à 120 par pièce |
-| 4 | Peut-on faire moins réfléchir le modèle ? | réflexion normale, puis basse | Haiku | 120 |
-| 5 | Et dans une longue conversation ? | 28 messages de suite | Haiku, Sonnet | 5 (3 pour Copilot seul) et 1 |
+Tout est inventé, sauf eShop. Le numéro de chaque cas change les documents, les valeurs et les pièges.
 
-Les questions 1 et 2 décident. Les autres expliquent : elles sont **exploratoires**, avec trop peu de cas pour trancher.
+## Un utilisateur scripté
 
-## Quand dira-t-on que c'est prouvé ?
-
-- **Moins cher** : pour chaque modèle, toute la fourchette d'incertitude à 95 % est sous zéro.
-- **Aussi juste** : la boîte à outils gâte moins de 5 % des demandes, même en prenant le haut de la fourchette. Une demande est « gâtée » quand Copilot seul réussit et que la boîte à outils échoue. Celles qu'elle sauve ne compensent pas : le calcul lui est défavorable.
-
-- **Pas de verdict** s'il manque plus d'un cas sur cinq, ou s'il reste moins de quinze types de demandes.
-
-La seconde règle est sévère : elle passe avec 6 demandes gâtées sur 260, pas avec 7. Si la boîte à outils en gâtait vraiment 2 %, l'essai aurait une chance sur quatre de ne pas le montrer.
-
-D'après nos premières mesures, l'essai a presque toutes les chances de conclure sur l'ensemble des demandes. **Pas pour Haiku sur du code seul** : l'effet attendu y est petit et change beaucoup d'une demande à l'autre. Ce chiffre sera donné, sans verdict.
-
-Un critère non rempli sera écrit tel quel, en haut de la page.
+Un programme joue l'utilisateur. Il envoie la demande, attend, puis réagit comme quelqu'un qui vérifie : « ce numéro de train est faux, la vraie valeur est 4821 », « le pipeline est encore rouge ». **Il ne se plaint que d'une erreur réelle**, et le nombre de messages est compté : une tâche finie du premier coup vaut mieux qu'une tâche finie après trois rappels.
 
 ## Ce qui est comparé
 
-| Nom | Réglage |
-|---|---|
-| `sans` | Copilot tel qu'il est livré, agent par défaut. Pour les demandes sur des tickets, un wiki ou un pipeline, les serveurs nécessaires sont branchés, et eux seuls |
-| `avec` | La boîte à outils installée par son installateur, avec l'agent conseillé pour la demande |
-| `sans-bas`, `avec-bas` | Les mêmes, avec l'option de réflexion basse |
-| `moins-liste` | Sans la liste d'outils courte : l'agent garde tous les outils de Copilot |
-| `moins-regles` | Sans les consignes |
-| `moins-controle` | Sans les tests lancés à la fin (demandes qui modifient un fichier) |
-| `moins-filtre` | Les serveurs branchés directement, avec tout leur catalogue (demandes qui lisent un serveur) |
-| `sans-fenetre` | Copilot seul, limité à 100 000 tokens : ce que chacun peut régler soi-même |
-| `avec-resume` | La boîte à outils, avec un résumé de la conversation plus tôt |
+| | Copilot seul | Avec la boîte à outils |
+|---|---|---|
+| Agent | celui par défaut | celui que la notice conseille pour la tâche |
+| Tâches 2 et 3 | un navigateur piloté par MCP, comme beaucoup d'utilisateurs | le terminal, et des commandes prêtes |
+| Fenêtre | 100 000 tokens | 100 000 tokens |
 
-## Les demandes
-
-Vingt types : dix modifient du code ou un document, cinq portent sur des fichiers, cinq sur des serveurs. Le projet contient une vraie application .NET ([eShop](https://github.com/dotnet/eShop), 22 Mo), un petit projet Python et web, et un journal de 40 000 lignes. Les tickets, le wiki et les pipelines sont de vrais serveurs MCP, avec des données inventées et un catalogue de 22 à 46 outils.
-
-- **Un cas** : un type et un numéro. Le numéro tire au sort les valeurs, les noms, la taille des fichiers. La bonne réponse est donc connue d'avance.
-- **Des cas neufs** : les numéros prévus ici n'ont servi à aucun essai précédent. La mise au point du programme a utilisé les numéros 9001 à 9005, qui ne comptent pas.
-- **Une réponse juste** : toutes les valeurs attendues, aucune en trop, et un code qui passe des tests que Copilot n'a pas pu modifier. Un programme décide, jamais une personne ni une IA. Il juge le dernier message de Copilot, et les fichiers.
-- **Deux demandes imposent la forme de la fin** (« Termine par une ligne… ») : relire un document, compter dans un journal. Sinon, citer toutes les sections suffirait à avoir juste.
-- **Une longue conversation** : 24 demandes, et 4 questions du type « quelle était ta réponse tout à l'heure ? ».
+La fenêtre est la même des deux côtés, alors que Copilot en ligne de commande en prend une plus grande avec Haiku. C'est défavorable à la boîte à outils : [ce réglage seul divise le prix par quatre](ETUDE.md#dans-une-longue-conversation), et chacun peut le faire sans elle.
 
 ## Le déroulement
 
-- Copilot en ligne de commande 1.0.129, sur des machines Windows neuves louées par GitHub.
-- Chaque demande part dans une conversation neuve, sans historique ni réglage hérité.
-- **Un départ en deux temps** : une première machine (`haiku-1001`), puis un [contrôle automatique](etude/verifier.py), puis les autres. Il vérifie que les réglages sont appliqués et les crédits relevés. Il ne compare jamais les prix ni les réponses avec et sans la boîte à outils. S'il échoue, la suite n'est pas lancée.
-- L'ordre des cas, et l'ordre des réglages dans chaque cas, sont tirés au sort.
-- Les crédits sont ceux que Copilot enregistre pour chaque appel.
-- **Budget** : les 1 500 crédits d'un mois de Copilot Pro. Chaque machine s'arrête dès que son plafond est atteint. Dépense attendue : environ 1 400 crédits.
-- La liste exacte des machines, des numéros et des plafonds : [`etude/plan.json`](etude/plan.json).
+1. **Un essai de mise au point** : les cinq tâches avec Haiku, une fois sans et une fois avec, numéro 901. Au plus 250 crédits. Il ne compte pas dans les résultats.
+2. **On corrige** ce qui ne marche pas dans le programme d'essai. La boîte à outils peut aussi être corrigée à ce moment, et plus ensuite.
+3. **L'étude**, avec des numéros jamais utilisés (1001 et plus). Le nombre de tâches est fixé par le budget restant, d'après le coût moyen des deux côtés ensemble, dans cet ordre : Haiku, GPT-6 Luna, puis Sonnet. Il sera publié ici avant de commencer.
 
-| Ce qui peut arriver | Ce qui est fait |
-|---|---|
-| Copilot tombe en panne | Le cas est refait une fois, trois minutes plus tard. Deux pannes : il est écarté, et compté dans les résultats |
-| Plus de 15 minutes sur une demande | Réponse fausse. Les crédits dépensés comptent |
-| Plus de crédits | Arrêt. Seuls les cas faits dans les deux réglages sont comparés |
-| Une erreur dans le programme qui vérifie | Corrigée pour tous les réglages, tous les cas revus, et la correction publiée |
-
-Aucun autre cas n'est retiré. Aucun essai n'est ajouté après avoir vu les résultats.
+- L'ordre, sans ou avec d'abord, est tiré au sort pour chaque tâche. Chaque tâche part d'une conversation neuve.
+- Une tâche est arrêtée à son plafond de crédits, ou si un message dépasse 45 minutes, puis corrigée telle quelle.
+- Si Copilot ouvre un fichier du programme de l'étude ou de la correction, c'est compté et signalé.
+- Une panne de Copilot est refaite une fois. À la seconde, la tâche est écartée des deux côtés, et c'est dit.
+- Aucun essai n'est ajouté après avoir vu les résultats.
 
 ## Les calculs
 
-Le programme [`etude/analyse.py`](etude/analyse.py) est écrit et publié avant les essais.
+Le programme [`etude/analyse_taches.py`](etude/analyse_taches.py) est publié avant les essais.
 
-- **Écart de coût** : total des crédits avec, divisé par le total sans, sur les mêmes cas.
-- **Intervalle à 95 %** : 10 000 tirages au sort des types de demandes, puis des cas dans chaque type. Il dit ce qui se passerait avec d'autres demandes du même genre.
-- **Demandes gâtées** : borne haute exacte de Clopper-Pearson, à 97,5 %.
-- **Longues conversations** : chaque total est donné, sans intervalle. Cinq conversations ne suffisent pas.
-- **Quatre vérifications** : le même calcul si rien n'était déjà en mémoire chez le fournisseur ; sans la relecture de document ; la moyenne géométrique, moins sensible aux cas très chers ; l'effet de passer en premier ou en second.
+- **La mesure principale : les crédits par tâche réussie.** Les crédits des tâches ratées comptent.
+- **Le coût** : dans combien de tâches la boîte à outils est moins chère, et si cela dépasse le hasard (test des signes, seuil de 5 %). Pas de conclusion en dessous de 12 tâches.
+- **La réussite** : si la boîte à outils réussit moins souvent, l'économie ne compte pas, et ce sera écrit en premier.
+- **Pourquoi** : messages de l'utilisateur, durée, gestes répétés à l'identique, passages par le navigateur, résumés de la conversation.
 
-## Répété et relu avant les essais
+## La correction est-elle juste ?
 
-Tout a été répété à blanc sur les 17 machines, sans appeler Copilot : les 1 650 demandes se préparent, et aucune n'est comptée juste quand rien n'est fait.
+Pour chaque tâche, une bonne solution et trois ou quatre mauvaises, écrites à la main, passent dans la correction : la bonne doit être acceptée, les autres refusées. `python etude/banc_long.py --verifier` le refait, sans Copilot.
 
-Un agent d'IA séparé, qui n'avait pas écrit l'étude, a relu ce protocole et essayé de casser le programme avant sa publication. Il a trouvé douze défauts sérieux : des réponses fausses acceptées, un délai qui n'arrêtait pas Copilot sous Windows, un « prouvé » possible avec un seul cas. Ils sont corrigés, avec des tests.
+## Relu avant les essais
+
+Un agent d'IA séparé, qui n'avait pas écrit l'étude, a relu les tâches et le programme. Il a trouvé quatre défauts bloquants, dont une tâche qui ne démarrait pas, et neuf importants, comme de bonnes réponses refusées. Ils sont corrigés. Tout le déroulement a ensuite été répété sous Windows avec une bonne solution toute faite, sans appeler Copilot.
 
 ## Limites connues d'avance
 
-- Les demandes sont courtes et précises. Une longue tâche floue peut se comporter autrement.
-- L'essai a lieu en ligne de commande. VS Code n'a ni les mêmes outils ni les mêmes réglages.
-- Opus n'est pas testé : il n'est pas compris dans l'offre à 10 $.
-- **Deux points favorisent la boîte à outils.** Elle lance d'elle-même les tests du projet à la fin, et ce sont eux qui servent à juger le code : c'est son rôle, et Copilot seul peut aussi les lancer. Et elle contient un programme de relecture écrit pour ce genre de document : le résultat est donc aussi donné sans cette demande.
-- L'auteur de la boîte à outils est aussi celui de l'étude. D'où les règles fixées d'avance, le contrôle par programme, les données brutes publiées et la relecture par un agent d'IA séparé.
-
-## Refaire l'étude
-
-```
-npm install -g @github/copilot
-copilot login
-python -m pip install pytest
-python etude/banc.py --modele claude-haiku-5.5 --bras sans avec --demandes Journal PageWeb --graines 1 2 3 --max-credits 5
-python etude/analyse.py resultats.jsonl
-```
+- **Quelques dizaines de tâches, pas des centaines.** On verra un gros écart, pas un petit, et rien de sûr pour une tâche isolée.
+- **La boîte à outils a été améliorée en pensant à ces tâches**, et l'auteur a écrit les deux. Elle contient par exemple une commande qui compare des spécifications. Vos documents seront moins réguliers.
+- **Opus n'est pas testé** : il n'est pas compris dans l'offre à 10 $.
+- **GitLab et le site sont imités**, et rien ne tourne sur Azure.
+- L'essai a lieu en ligne de commande, pas dans VS Code.

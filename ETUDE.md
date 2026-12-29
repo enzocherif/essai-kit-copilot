@@ -1,6 +1,6 @@
 # L'étude
 
-> **Une nouvelle étude est en préparation**, avec des tâches longues et complexes. Ses règles seront publiées avant les essais : [protocole, en révision](PROTOCOLE.md). En attendant, cette page donne les premières mesures.
+> **Une nouvelle étude commence en janvier 2027**, avec cinq longues tâches. Ses règles sont publiées avant les essais : [protocole](PROTOCOLE.md). En attendant, cette page donne les premières mesures, sur des demandes courtes.
 
 Tous les chiffres viennent de vrais modèles, dans le vrai Copilot, avec de vrais crédits. Les versions précédentes de cette page utilisaient surtout un faux modèle : ces essais ont été retirés.
 

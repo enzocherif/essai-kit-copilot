@@ -27,7 +27,7 @@ Première mesure dans VS Code, sur 198 demandes posées deux fois, avec un compt
 - **Crédit** : l'unité de facturation de Copilot, 0,01 $.
 - **En moyenne, −47 %** sur nos vingt types de demandes. Cette moyenne est tirée vers le haut par les serveurs, et par la relecture de documents qu'un petit programme fait maintenant sans IA (−92 %). Une demande isolée peut s'en écarter, et parfois coûter plus cher.
 - **Avec Haiku et Sonnet** aussi : −27 % avec Haiku, −25 % avec Sonnet, sur 100 demandes dans Copilot en ligne de commande. Sur du code seul, −12 % et −18 %.
-- **Une étude plus complète est en préparation**, avec des tâches longues et complexes. Les règles seront publiées avant les essais : [protocole, en révision](PROTOCOLE.md).
+- **Une nouvelle étude commence en janvier 2027**, avec cinq longues tâches : adapter un parseur à partir de spécifications, débloquer une merge request, travailler sur un site inconnu… Les règles sont publiées avant les essais : [protocole](PROTOCOLE.md).
 - **Pas encore prouvé** : Haiku et Sonnet dans VS Code même, et Opus. L'essai dans VS Code utilisait l'offre gratuite, où Copilot choisit un modèle rapide (MAI Code 2 Flash ou GPT-6 Luna). [Les limites](ETUDE.md#6-limites).
 
 ## Le problème
@@ -59,6 +59,7 @@ flowchart LR
 | **Serveurs au terminal** | Charger le catalogue de chaque serveur MCP (un programme qui relie Copilot à vos tickets, votre wiki…) |
 | **Filtre** | Faire lire 200 tickets au modèle pour en trouver un |
 | **Relecture sans IA** | Faire relire un document entier par le modèle pour trouver un lien cassé |
+| **Commandes prêtes** | Relire vingt spécifications pour trouver un bit changé, ou regarder la CI toutes les minutes. [Pas encore mesuré](PROTOCOLE.md) |
 | **Contrôle final** | Découvrir plus tard que les tests ne passent plus |
 
 ## Essayer
