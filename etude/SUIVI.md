@@ -2,6 +2,10 @@
 
 Ce qui a été fait, ce qui a été trouvé, ce qui reste. Le plus récent en premier.
 
+## 28 décembre 2026, tard le soir : toujours PRÊT
+
+`documents.py` essayé sur de vrais ICD publics, et corrigé : voir [ICD_PUBLICS.md](ICD_PUBLICS.md). Les tâches de l'étude n'ont pas changé.
+
 ## 28 décembre 2026, au soir : PRÊT pour l'essai de mise au point
 
 **Fait**
