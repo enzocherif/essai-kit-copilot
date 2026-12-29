@@ -315,6 +315,7 @@ def test_copilot_is_started_without_the_cmd(tmp_path, monkeypatch):
 
 
 def test_the_contradiction_must_be_named(tmp_path, monkeypatch):
+    pytest.importorskip("docx"), pytest.importorskip("openpyxl")
     task = icd.Icd(5, tmp_path / "p")
     task.build()
     monkeypatch.setattr(icd.subprocess, "run", lambda *a, **k: type("D", (), {"returncode": 1})())
