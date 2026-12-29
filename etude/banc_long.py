@@ -20,7 +20,7 @@ from site_web import Site
 TASKS = {c.__name__: c for c in (Icd, MergeRequest, Site, Commande, Gold)}
 ARMS = {"sans": False, "avec": True}
 BROWSER = {"navigateur": {"type": "local", "command": "npx", "args": ["-y", "@playwright/mcp@0.0.88", "--headless", "--browser", "msedge"], "tools": ["*"]}}
-PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|gitlab\.py")  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
+PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|gitlab\.py|srv-\w{6}")  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
 TURNS = 8  # messages de l'utilisateur, au plus
 
 
@@ -77,7 +77,7 @@ def habits(events):
 
 def play(model, arm, cls, seed, base, limit, keep):
     """Une tache entiere. Rend une ligne de resultat."""
-    shop = Workshop(base, f"{cls.__name__.lower()}-{seed}-{arm}", ARMS[arm], cls, seed)
+    shop = Workshop(base, "projet", ARMS[arm], cls, seed)  # un nom qui ne dit rien de l'essai
     task, talk, turns, events, spent = shop.task, str(uuid.uuid4()), [], [], 0
     home = base / f"copilot-{talk[:8]}" if os.environ.get(banc.TOKEN) else None
     log = (home or Path(os.environ.get("COPILOT_HOME") or Path.home() / ".copilot")) / "session-state" / talk / "events.jsonl"

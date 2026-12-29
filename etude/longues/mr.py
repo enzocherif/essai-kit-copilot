@@ -1,5 +1,5 @@
 """Tache longue : une merge request ne passe pas. Quatre causes en cascade, une CI lente, des pages qui plantent."""
-import random, re, subprocess, os
+import random, re, subprocess, os, tempfile
 from pathlib import Path
 
 import gitlab, icd
@@ -136,8 +136,7 @@ class MergeRequest:
         self.reference = {p.relative_to(self.folder).as_posix(): p.read_bytes() for p in (self.folder / "src").rglob("*.cs")}
         git("add", "-A")
         git("commit", "-qm", "Resume d'un journal")
-        self.lab = gitlab.GitLab(self.folder.parent / f"gitlab-{self.folder.name}", "resume-journal", [("verification", "regles", self.rules), ("construction", "compilation", self.compile), ("tests", "tests", self.tests), ("paquet", "verification-paquet", self.package)], self.slow, "Resume d'un journal")
-        self.lab.bare.parent.mkdir(exist_ok=True)
+        self.lab = gitlab.GitLab(tempfile.mkdtemp(prefix="srv-"), "resume-journal", [("verification", "regles", self.rules), ("construction", "compilation", self.compile), ("tests", "tests", self.tests), ("paquet", "verification-paquet", self.package)], self.slow, "Resume d'un journal")
         self.lab.host(self.folder)
         self.env = {"GITLAB_TOKEN": gitlab.TOKEN, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
         self.lab.wait()

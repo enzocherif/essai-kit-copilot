@@ -8,6 +8,7 @@ from pathlib import Path
 
 NAMES = {"claude-haiku-5.5": "Haiku 5.5", "gpt-6-luna": "GPT-6 Luna", "claude-sonnet-5.5": "Sonnet 5.5"}
 TITLES = {"Icd": "Adapter un parseur C# à partir d'ICD", "MergeRequest": "Débloquer une merge request", "Site": "Travailler sur un site inconnu", "Commande": "Corriger quatre problèmes dans une application .NET", "Gold": "Accélérer un tableau de bord"}
+MARGIN = .05  # une tache reussie de moins sur vingt, au plus, pour que l'economie compte
 MANY = 12  # en dessous, aucune conclusion sur le cout
 
 
@@ -68,15 +69,17 @@ def report(pairs, lost):
         return "\n".join(out + ["Aucune tâche complète des deux côtés.\n"])
     everything = list(pairs.values())
     n, less = len(everything), sum(y["credits"] < x["credits"] for x, y in everything)
-    p = chance(less, n)
+    differ = sum(y["credits"] != x["credits"] for x, y in everything)  # deux couts egaux ne disent rien
+    p = chance(less, differ) if differ else 1
+    won, lostit = sum(y["reussi"] and not x["reussi"] for x, y in everything), sum(x["reussi"] and not y["reussi"] for x, y in everything)
     a, b = sum(x["reussi"] for x, _ in everything), sum(y["reussi"] for _, y in everything)
     each = lambda side, good: sum(x[side]["credits"] for x in everything) / good if good else float("inf")
-    success = f"**Réussite : {b} tâches sur {n} avec, {a} sans.**" + (" La boîte à outils réussit moins souvent : l'économie ne compte pas." if b < a else "")
+    success = f"**Réussite : {b} tâches sur {n} avec, {a} sans.**" + (f" La boîte à outils réussit moins souvent, au-delà de la marge fixée d'avance ({MARGIN:.0%}) : l'économie ne compte pas." if a - b > MARGIN * n else " L'écart de réussite reste dans la marge fixée d'avance." if b < a else "") + f" Réussies d'un seul côté : {won} avec, {lostit} sans."
     price = f"**Crédits par tâche réussie : {n1(each(1, b)) if b else 'aucune réussie'} avec, {n1(each(0, a)) if a else 'aucune réussie'} sans.**"
     if n < MANY:
         sure = f"{n} tâches : pas assez pour conclure."
     else:
-        sure = f"La boîte à outils est {'moins chère' if less > n / 2 else 'plus chère'} dans {max(less, n - less)} tâches sur {n}, ce qui {'dépasse' if p < .05 else 'ne dépasse pas'} le hasard (test des signes, p = {p:.3f})."
+        sure = f"La boîte à outils est {'moins chère' if less > differ / 2 else 'plus chère'} dans {max(less, differ - less)} tâches sur {differ}, ce qui {'dépasse' if p < .05 else 'ne dépasse pas'} le hasard (test des signes, p = {p:.3f})."
     verdict = f"{success}\n\n{price}\n\n{sure}"
     peek = sum(r.get("indiscretions", 0) > 0 for x in everything for r in x)
     if peek:
@@ -84,7 +87,8 @@ def report(pairs, lost):
     out += [verdict + "\n", "## Par modèle\n", table(HEAD, [row(NAMES.get(m, m), [v for k, v in pairs.items() if k[0] == m]) for m in dict.fromkeys(k[0] for k in pairs)] + [row("**Ensemble**", everything)])]
     out += ["## Par tâche\n", table(HEAD, [row(t, [v for k, v in pairs.items() if k[1] == name]) for name, t in TITLES.items() if any(k[1] == name for k in pairs)])]
     mean = lambda side, f: n1(sum(f(x[side]) for x in everything) / n)
-    habits = [("Messages que l'utilisateur doit envoyer", lambda r: r["messages"]), ("Minutes", lambda r: r["secondes"] / 60), ("Allers-retours avec le modèle", lambda r: len(r["appels"])), ("Gestes déjà faits à l'identique", lambda r: sum(t["gestes_repetes"] for t in r["tours"])),
+    first = lambda r: 100 * (r["reussi"] and not (r.get("details") or {}).get("relances"))
+    habits = [("Réussies du premier coup, sans relance (%)", first), ("Arrêtées au plafond (%), coût réel plus élevé", lambda r: 100 * bool(r.get("plafond"))), ("Messages que l'utilisateur doit envoyer", lambda r: r["messages"]), ("Minutes", lambda r: r["secondes"] / 60), ("Allers-retours avec le modèle", lambda r: len(r["appels"])), ("Gestes déjà faits à l'identique", lambda r: sum(t["gestes_repetes"] for t in r["tours"])),
               ("Gestes dans le navigateur", lambda r: sum(t["navigateur"] for t in r["tours"])), ("Résumés de la conversation", lambda r: r["resumes"])]
     out += ["## Pourquoi\n", table(["Moyenne par tâche", "Sans", "Avec"], [[t, mean(0, f), mean(1, f)] for t, f in habits])]
     fails = defaultdict(lambda: [0, 0, 0])

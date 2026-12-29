@@ -5,6 +5,8 @@
   python installer.py CHEMIN_DU_PROJET --check          tout marche-t-il sur ce PC ?
   python installer.py CHEMIN_DU_PROJET --desinstaller   retire la boite a outils
   python installer.py CHEMIN_DU_PROJET --remettre       installe aussi les fichiers que vous aviez supprimes
+  python installer.py CHEMIN_DU_PROJET --perso          pour vous seul : rien ne part dans les commits de l'equipe
+  python installer.py CHEMIN_DU_PROJET --sans-tests     n'essaie pas vos tests pendant l'installation
   python installer.py --version
 
 Aucun fichier modifie par vous n'est ecrase : la nouvelle version est posee a cote, en *.eco-new.
@@ -13,6 +15,7 @@ Vos consignes (.github/copilot-instructions.md) sont gardees : la boite a outils
 import hashlib
 import itertools
 import json
+import os
 import posixpath
 import re
 import shutil
@@ -26,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE / ".github" / "eco"))
 from eco import execute  # noqa: E402
-VERSION = "13.0"
+VERSION = "13.1"
 MANIFEST = Path(".github/eco/manifest.json")
 RULES = Path(".github/copilot-instructions.md")
 BLOCK = re.compile(r"<!-- eco -->\n.*?<!-- fin eco -->\n", re.S)
@@ -60,7 +63,7 @@ def rules(mine, kit):
     if BLOCK.search(mine):
         return BLOCK.sub(lambda m: block, mine, count=1)
     old = re.search(r"^# Working rules\n.*?(?=^# |\Z)", mine, re.M | re.S)  # before version 10, the block had no marks
-    if old and "Load a skill only when the user names it" in old[0]:
+    if old and "Load a skill only when" in old[0]:
         return mine[:old.start()] + block + "\n" + mine[old.end():]
     return mine.rstrip("\n") + "\n\n" + block + ("" if "# Project map" in mine else kit[BLOCK.search(kit).end():])
 
@@ -238,6 +241,11 @@ def full_check(project):
         say(code == 0, f"{'reussi' if code == 0 else 'trop long' if code is None else 'echoue'} en {time.time() - begin:.0f} s", "lancer cette commande a la main, reparer, ou la changer dans config.json")
     for group in config.get("tests_to_fix") or []:
         say(None, f"tests non retenus : {group.get('command')}", "les reparer, puis relancer l'installation")
+    from importlib.util import find_spec
+    say(True if find_spec("pdfplumber") else None, "lecture des PDF par documents.py", "si vos specifications sont en PDF : python -m pip install pdfplumber")
+    remote = subprocess.run(["git", "-C", str(project), "remote", "get-url", "origin"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    if remote and not re.search(r"github\.com|dev\.azure\.com|visualstudio\.com|bitbucket\.org", remote):
+        say(True if os.environ.get("GITLAB_TOKEN") else None, "jeton GitLab, pour attendre les pipelines sans credit", "creer un jeton read_api, puis le ranger dans la variable GITLAB_TOKEN. Essai : python .github/eco/attendre_ci.py --verifier")
     names = re.findall(r"^## (.+)$", (re.search(r"<!-- serveurs -->(.*?)<!-- fin serveurs -->", text, re.S) or [0, ""])[1], re.M)
     for name in names:
         done = subprocess.run([sys.executable, str(project / ".github/eco/mcp_econome.py"), "appel", name], cwd=project, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -269,6 +277,27 @@ def window_setting(before, again):
     return "ajoute", (json.dumps({**settings, "contextTier": "default"}, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
+def private_file(project):
+    done = subprocess.run(["git", "-C", str(project), "rev-parse", "--git-path", "info/exclude"], capture_output=True, text=True, encoding="utf-8")
+    return (project / done.stdout.strip()).resolve()
+
+
+PRIVATE_BYTES = re.compile(rb"# boite a outils Copilot, debut\r?\n.*?# boite a outils Copilot, fin\r?\n", re.S)
+
+
+def private(project, names):
+    """Les fichiers restent sur ce PC : Git ne les propose plus dans les commits. Ceux que Git suit deja ne peuvent pas etre caches."""
+    followed = set(tracked(project))
+    path = private_file(project)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    old = PRIVATE_BYTES.sub(b"", path.read_bytes()) if path.exists() else b""
+    block = "# boite a outils Copilot, debut\n" + "\n".join("/" + n for n in sorted(names)) + "\n/.github/eco/__pycache__/\n# boite a outils Copilot, fin\n"
+    path.write_bytes(old + (b"" if not old or old.endswith(b"\n") else b"\n") + block.encode("utf-8"))
+    print("\nPour vous seul : ces fichiers n'iront pas dans vos commits (.git/info/exclude).")
+    for name in sorted(set(names) & followed):
+        print(f"  ATTENTION : Git suit deja {name}. Ne pas l'ajouter a vos commits, ou il partira chez vos collegues.")
+
+
 def remove(project, dry):
     """Take the kit away. What the user changed is kept, and named."""
     known, kept, gone = read_json(project / MANIFEST, {}), [], []
@@ -285,6 +314,12 @@ def remove(project, dry):
         print(f"retire       {path}")
         if not dry:
             path.unlink()
+    path = private_file(project)
+    if not dry and path.is_file():
+        old = path.read_bytes()
+        new = PRIVATE_BYTES.sub(b"", old)
+        if new != old:  # sinon, ne pas toucher a ce fichier de Git
+            path.write_bytes(new)
     if known.get("fenetre") == "ajoute" and (settings := user_settings()) and settings.get("contextTier") == "default":
         print(f"allege        {WINDOW}")
         settings.pop("contextTier")
@@ -324,7 +359,7 @@ def main():
     if options == {"--version"} and not args:
         print(f"Boite a outils Copilot econome {VERSION}")
         return
-    if len(args) != 1 or not Path(args[0]).is_dir() or options - {"--dry-run", "--check", "--desinstaller", "--remettre"}:
+    if len(args) != 1 or not Path(args[0]).is_dir() or options - {"--dry-run", "--check", "--desinstaller", "--remettre", "--perso", "--sans-tests"}:
         sys.exit(__doc__)
     project = Path(args[0]).resolve()
     if "--check" in options:
@@ -398,6 +433,8 @@ def main():
     if not merged.get("test_command") and not merged.get("tests"):
         if dry:
             note = "sera cherchee a l'installation"
+        elif "--sans-tests" in options:
+            merged["test_command"], merged["tests"], merged["tests_to_fix"], note = "", [], [], "non cherches, a votre demande"
         else:
             merged["test_command"], merged["tests"], merged["tests_to_fix"], note = find_tests(project)
     if merged != config:
@@ -435,8 +472,12 @@ def main():
         if "Your caller pays" not in old.read_text(encoding="utf-8-sig", errors="replace"):
             continue  # an agent of this version, for a server with a login page
         print(f"A remplacer  {old.name} : ce sous-agent coute plus que le terminal. python .github/eco/mcp_econome.py brancher {name} --outils ..., puis le supprimer (MCP.md).")
-    print("\nControle final :")
-    check(project)
+    if "--perso" in options:
+        private(project, [k for k in manifest if k not in ("router", "fenetre")] + [CONFIG.as_posix(), MANIFEST.as_posix(), ".github/eco/temoins.json"])
+    print("\nEssai du controle final sur un petit projet jetable :")
+    works = check(project)
+    active = merged["test_command"] or merged["tests"]
+    print("\nCONTROLE FINAL : " + ("ACTIF, vos tests seront lances a la fin de chaque tache." if works and active else "INACTIF. " + ("Voir l'echec ci-dessus." if not works else f"Ecrire la commande de vos tests dans test_command, dans {CONFIG.as_posix()}.")))
     print(f"""
 Installe : version {VERSION}. Ensuite, dans VS Code :
   1. Ouvrir la racine de ce projet et l'approuver.

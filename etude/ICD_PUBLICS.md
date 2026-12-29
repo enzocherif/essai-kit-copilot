@@ -9,6 +9,7 @@ Aucun de ces documents n'est copié ici. Chacun garde ses propres conditions d'u
 | [SUBSET-143](https://www.era.europa.eu/system/files/2023-09/index089_-_SUBSET-143_v100.pdf) | ERTMS, communication à bord | En-têtes, champs de bits, CRC |
 | [Radar météo WSR-88D, 2620002](https://www.roc.noaa.gov/interface-control-documents.php) | Radar et son calculateur | Le même ICD, une version par an environ |
 | [GPS, ICD officiels](https://www.gps.gov/technical/icwg/) et [anciennes versions](https://gps.gov/technical/icwg/old-versions) | Satellites et sol | Beaucoup de versions successives |
+| [Registres Modbus de Victron](https://github.com/sfstar/hass-victron/tree/master/resources) | Énergie, 917 registres | Deux versions, en tableau |
 | [ASTERIX](https://zoranbosnjak.github.io/asterix-specs/) | Données radar du contrôle aérien | Bit par bit, avec toutes les éditions |
 
 ## Premier essai réel
@@ -33,4 +34,11 @@ Exemples trouvés : dans le passage à niveau, la valeur `0x01` supprimée, `0x0
 
 Ce qu'il a fallu corriger : les titres placés dans les tableaux, les tableaux placés dans une cellule, des exigences collées ensemble au changement de page, les exigences déplacées dans une section renommée (suivies maintenant par leur identifiant), et les noms dont seules les majuscules changent.
 
-**Limites.** L'outil a été corrigé sur ces mêmes quinze paires : le résultat sera sans doute un peu moins bon sur des documents jamais vus. Les schémas ne sont pas comparés. Pour l'ICD GPS, personne n'a relevé à la main tous les changements de ces trois versions : on ne sait donc pas combien ont pu être manqués. Un tableau sans traits verticaux est lu comme du texte, pas comme un tableau. ERTMS et le radar n'ont pas encore été essayés.
+## Essai sur des documents jamais vus
+
+L'outil n'avait pas été réglé sur ceux-ci.
+
+- **Registres Victron, 3.50 contre 3.66** : 100 lignes ajoutées, 1 retirée, 26 changées, selon un programme séparé. `documents.py` les trouve toutes, sans fausse alerte. Il a fallu lui apprendre que ces fichiers `.xlsx` sont en fait du texte.
+- **ICD radar 2620002Y** (une seule version) : converti proprement, tableaux d'octets compris.
+
+**Limites.** L'outil a été corrigé sur ces mêmes quinze paires : le résultat sera sans doute un peu moins bon sur des documents jamais vus. Les schémas ne sont pas comparés. Pour l'ICD GPS, personne n'a relevé à la main tous les changements de ces trois versions : on ne sait donc pas combien ont pu être manqués. Un tableau sans traits verticaux est lu comme du texte, pas comme un tableau. ERTMS n'a pas encore été essayé.

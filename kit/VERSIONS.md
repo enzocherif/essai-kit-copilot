@@ -1,6 +1,17 @@
 # Versions
 
-## 13.0 (29 décembre 2026)
+## 13.1 (29 décembre 2026)
+
+Après la relecture de deux relecteurs extérieurs (des agents d'IA) et des essais sur de vrais documents. **Pas encore mesurée avec un vrai modèle.**
+
+- **Nouveau : `temoin.py`** rejoue votre programme sur d'anciens fichiers et ne montre que les résultats qui changent. Utile pour un parseur partagé entre plusieurs projets.
+- **`attendre_ci.py`** rend la main une minute après le premier échec, sans attendre la fin de tout le pipeline.
+- **`documents.py`** : suivi des exigences par identifiant, vrais PDF, exports texte nommés `.xlsx`.
+- **`installer.py --perso`** garde tout sur votre PC, hors des commits de l'équipe. **`--sans-tests`** installe sans essayer vos tests. La fin de l'installation dit clairement si le contrôle final est actif.
+- **`--check`** contrôle aussi la lecture des PDF et le jeton GitLab.
+- L'agent peut de nouveau choisir un skill quand la tâche le demande.
+
+## 13.0 (28 décembre 2026)
 
 Pour les longues tâches. **Pas encore mesurée avec un vrai modèle.**
 

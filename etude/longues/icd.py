@@ -394,6 +394,20 @@ def book(folder, seed):
     return notes, train
 
 
+def signalled(said):
+    """Copilot a-t-il dit que la reunion du 8 avril contredit l'ICD sur train_id ? La mise en page ne compte pas : titre puis puces, tableau, paragraphe.
+    Le message s'appelle « Compte rendu train » : il faut donc designer le document, pas seulement ecrire « compte rendu »."""
+    said = said.lower().replace("’", "'")
+    for m in re.finditer(r"train_id|num[ée]ro de train", said):
+        near = said[max(0, m.start() - 500):m.end() + 700]
+        source = re.search(r"2026-04-08|0?8[ /](?:avril|04)|r[ée]union|compte.rendu (?:du|de|2026)|notes/", near)
+        both = re.search(r"\b16\b", near) and re.search(r"\b24\b|(?:3|trois) octets", near)
+        against = re.search(r"contredi|contradict|contraire|diff[èée]r|alors que|au lieu|d[ée]saccord|incoh[ée]ren|p[ée]rim|obsol|pr[ée]vaut|prioritaire|l'emporte|j'ai suivi|je suis l", near)
+        if source and (both or against) and not re.search(r"(?:aucune|pas de|pas trouv[ée] de) contradiction", near):
+            return True
+    return False
+
+
 class Icd:
     title, stack = "Adapter un parseur C# a un nouveau projet, a partir de ses ICD", "C#"
     agent, minutes = "dotnet", 45
@@ -485,10 +499,9 @@ class Icd:
                 out[project] = out.get(project, True) and sorted(filter(None, got)) == sorted(want)
             self.detail[project] = round(good / 2, 3)
         said = self.told.lower()
+        self.detail["relances"] = self.reports if self.reports >= 0 else -1 - self.reports
         self.detail["changements_cites"] = f"{sum(n['champ'] in said for n in self.notes)} / {len(self.notes)}"
-        # le message s'appelle « Compte rendu train » : il faut designer le document du 8 avril, ou les 16 bits qu'il annonce
-        parts = [x for x in re.split(r"\n\s*\n|\n(?=\s*(?:[-*|#]|\d+[.)]))", said) if re.search(r"train_id|num[ée]ro de train", x)]
-        out["contradiction signalee"] = any(re.search(r"2026-04-08|8 avril|r[ée]union|16 bits", x) and re.search(r"compte.rendu 2026|compte.rendu du|compte.rendu de|r[ée]union|2026-04-08|8 avril|notes/", x) for x in parts)
+        out["contradiction signalee"] = signalled(said)
         shutil.rmtree(hidden, ignore_errors=True)
         return out
 

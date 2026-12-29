@@ -2,7 +2,7 @@
 
 Le numero du cas change les mots du site, l'ordre des menus et les donnees : rien ne peut etre appris d'avance.
 """
-import csv, html, http.server, io, json, random, re, threading, time, urllib.parse
+import csv, html, http.server, io, json, random, re, threading, time, urllib.parse, unicodedata
 from http.cookies import SimpleCookie
 from pathlib import Path
 
@@ -191,7 +191,8 @@ class Site:
             got = [str(x.get("numero")) for x in csv.DictReader(io.StringIO(text), delimiter=mark)]
         w, d = self.worst, self.worst["debut"]
         hours = lambda x: float(x.replace(",", ".") or 0)
-        right = lambda f: f.get("reference") == w["numero"] and f.get("site", "").strip() == self.site and f.get("debut") == f"{d[8:10]}/{d[5:7]}/{d[:4]} {d[11:]}" and abs(hours(f.get("duree", "0")) - w["duree_min"] / 60) <= .011 and f.get("equipe") == self.team and w["type"].lower() in f.get("commentaire", "").lower()
+        bare = lambda x: "".join(c for c in unicodedata.normalize("NFD", x.lower()) if not unicodedata.combining(c))  # « Température » ou « Temperature »
+        right = lambda f: f.get("reference") == w["numero"] and f.get("site", "").strip() == self.site and f.get("debut") == f"{d[8:10]}/{d[5:7]}/{d[:4]} {d[11:]}" and abs(hours(f.get("duree", "0")) - w["duree_min"] / 60) <= .011 and f.get("equipe") == self.team and bare(w["type"]) in bare(f.get("commentaire", ""))
         self.detail = {**self.hits, "fiches": len(self.sheets), "relances": self.asks}
         return {"bon fichier": sorted(got) == sorted(x["numero"] for x in self.wanted), "bonne fiche": any(map(right, self.sheets)), "une seule fiche": len(self.sheets) == 1}
 

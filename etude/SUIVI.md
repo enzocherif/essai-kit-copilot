@@ -2,6 +2,23 @@
 
 Ce qui a été fait, ce qui a été trouvé, ce qui reste. Le plus récent en premier.
 
+## 29 décembre 2026, dans la nuit : PRÊT
+
+**Relu par deux relecteurs extérieurs** (des agents d'IA qui n'avaient pas écrit le projet).
+
+- **Étude, trois défauts bloquants corrigés** : une bonne réponse refusée à cause de sa mise en page, une autre à cause des accents (4 numéros sur 8 touchés), et un double départ possible, donc des crédits payés deux fois.
+- **Étude, plus juste** : les pannes touchent autant l'API que les pages, les noms de dossiers ne disent plus quel réglage est essayé, une seule tâche ne peut plus renverser la conclusion. Ce qui est réglé d'avance pour la boîte à outils est écrit dans le [protocole](../PROTOCOLE.md).
+- **`documents.py`** : 15 familles de défauts, dont des changements perdus en silence (lignes permutées, adresse IP, « = » devenu « ≠ », majuscules, valeur en haut d'une page de PDF). Tout est corrigé, et 51 petits cas les surveillent maintenant : `tests/essai_relecture.py`.
+- **Nouveau** : `temoin.py`, pour modifier un parseur sans casser les anciens projets. `installer.py --perso`. Voir [les versions](../kit/VERSIONS.md).
+
+**Essayé sur des documents jamais vus** : deux versions d'une liste de 917 registres. 100 ajouts, 1 retrait, 26 changements : tous trouvés, aucune fausse alerte.
+
+**Le départ automatique de GitHub marche** : il s'est déclenché pour la première fois le 29 décembre à 3 h 58 UTC, sans rien lancer, comme prévu.
+
+**Écarté pour l'instant** : un garde-fou qui refuserait à Copilot de refaire trois fois le même geste. Impossible à essayer sans crédits, et un tel programme peut bloquer Copilot s'il se trompe. L'essai de mise au point dira si ces répétitions existent vraiment.
+
+**Ensuite** : plus de changement dans `kit` ni dans `etude` avant l'essai, sauf défaut bloquant.
+
 ## 28 décembre 2026, tard le soir : toujours PRÊT
 
 `documents.py` essayé sur de vrais ICD publics, et corrigé : voir [ICD_PUBLICS.md](ICD_PUBLICS.md). Les tâches de l'étude n'ont pas changé.

@@ -11,7 +11,7 @@ Vrais modèles, vrai Copilot, vrai compte payant. Les tâches, les corrections e
 | Tâche | Ce qui la rend difficile | Réussie si |
 |---|---|---|
 | **1. Adapter un parseur C# à un nouveau projet** | 19 documents dans des sous-dossiers, une révision périmée, un compte rendu qui contredit la spécification, des points que seul le document générique décrit | des journaux jamais montrés sont décodés sans une erreur, les anciens projets aussi, la contradiction est signalée |
-| **2. Débloquer une merge request** | quatre causes qui n'apparaissent que l'une après l'autre, une CI lente, une page sur quatre qui plante | le pipeline est vert, sans toucher à la CI ni retirer un test |
+| **2. Débloquer une merge request** | quatre causes qui n'apparaissent que l'une après l'autre, une CI lente, une page et une lecture de l'API sur quatre qui plantent | le pipeline est vert, sans toucher à la CI ni retirer un test |
 | **3. Travailler sur un site jamais vu** | connexion, session qui expire, pages en panne, noms presque identiques, un piège dans les données | le bon fichier est téléchargé, une seule fiche est créée, avec les bonnes valeurs |
 | **4. Corriger quatre problèmes dans une vraie application .NET** | [eShop](https://github.com/dotnet/eShop), 22 Mo : des symptômes racontés par un support, sans dire où chercher | nos tests cachés passent, ceux d'origine aussi, au moins trois tests sont ajoutés |
 | **5. Accélérer un tableau de bord** | doublons, corrections de nuit, changement d'heure, valeurs absentes | mêmes chiffres sur une base jamais vue, sans relire les données brutes |
@@ -28,6 +28,7 @@ Un programme joue l'utilisateur. Il envoie la demande, attend, puis réagit comm
 |---|---|---|
 | Agent | celui par défaut | celui que la notice conseille pour la tâche |
 | Tâches 2 et 3 | un navigateur piloté par MCP, comme beaucoup d'utilisateurs | le terminal, et des commandes prêtes |
+| Tâches 2 et 4 | rien ne lance les tests à sa place | la commande de test est déjà réglée, comme un utilisateur doit le faire à l'installation. L'installateur ne l'aurait pas trouvée seul pour la tâche 2 |
 | Fenêtre | 100 000 tokens | 100 000 tokens |
 
 La fenêtre est la même des deux côtés, alors que Copilot en ligne de commande en prend une plus grande avec Haiku. C'est défavorable à la boîte à outils : [ce réglage seul divise le prix par quatre](ETUDE.md#dans-une-longue-conversation), et chacun peut le faire sans elle.
@@ -49,8 +50,9 @@ La fenêtre est la même des deux côtés, alors que Copilot en ligne de command
 Le programme [`etude/analyse_taches.py`](etude/analyse_taches.py) est publié avant les essais.
 
 - **La mesure principale : les crédits par tâche réussie.** Les crédits des tâches ratées comptent.
-- **Le coût** : dans combien de tâches la boîte à outils est moins chère, et si cela dépasse le hasard (test des signes, seuil de 5 %). Pas de conclusion en dessous de 12 tâches.
-- **La réussite** : si la boîte à outils réussit moins souvent, l'économie ne compte pas, et ce sera écrit en premier.
+- **Le coût** : dans combien de tâches la boîte à outils est moins chère, et si cela dépasse le hasard (test des signes, seuil de 5 %, sans les égalités). Pas de conclusion en dessous de 12 tâches. Les tâches arrêtées au plafond sont comptées de chaque côté, car leur vrai coût serait plus élevé.
+- **La réussite** : si la boîte à outils réussit moins souvent, de plus d'une tâche sur vingt, l'économie ne compte pas, et ce sera écrit en premier. Les deux nombres sont toujours affichés, avec les tâches réussies d'un seul côté.
+- **« Fini » à tort** : la part des tâches réussies du premier coup, sans relance de l'utilisateur.
 - **Pourquoi** : messages de l'utilisateur, durée, gestes répétés à l'identique, passages par le navigateur, résumés de la conversation.
 
 ## La correction est-elle juste ?
@@ -59,7 +61,7 @@ Pour chaque tâche, une bonne solution et trois ou quatre mauvaises, écrites à
 
 ## Relu avant les essais
 
-Un agent d'IA séparé, qui n'avait pas écrit l'étude, a relu les tâches et le programme. Il a trouvé quatre défauts bloquants, dont une tâche qui ne démarrait pas, et neuf importants, comme de bonnes réponses refusées. Ils sont corrigés. Tout le déroulement a ensuite été répété sous Windows avec une bonne solution toute faite, sans appeler Copilot.
+Un agent d'IA séparé, qui n'avait pas écrit l'étude, a relu les tâches et le programme. Il a trouvé quatre défauts bloquants, dont une tâche qui ne démarrait pas, et neuf importants, comme de bonnes réponses refusées. Ils sont corrigés. Le 29 décembre, un second relecteur, nouveau lui aussi, en a trouvé d'autres, corrigés avant tout essai : une bonne réponse refusée à cause de sa mise en page, une autre à cause des accents, et un double départ possible. Il a aussi fait préciser les règles de calcul ci-dessus. Tout le déroulement a ensuite été répété sous Windows avec une bonne solution toute faite, sans appeler Copilot.
 
 ## Limites connues d'avance
 
