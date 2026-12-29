@@ -67,6 +67,7 @@ def dotnet(folder, project, *args):
 
 class MergeRequest:
     checks = [{"paths": ["src", "tests"], "command": "dotnet run --project tests/Parseur.Tests"}]
+    web = True
     title, stack, agent, minutes = "Debloquer une merge request jusqu'a la CI verte", "C#", "github", 45
 
     def __init__(self, seed, folder, slow=40):

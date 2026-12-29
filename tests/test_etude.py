@@ -8,10 +8,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "etude"), str(ROOT / "kit")]
-import analyse as A, banc, projet, serveur, verifier
+import analyse as A, banc, projet, serveur
 from demandes import TASKS
 
-PLAN = json.loads((ROOT / "etude/plan.json").read_text(encoding="utf-8"))
 FIRST = ROOT / "etude/premieres-mesures"
 
 
@@ -80,23 +79,6 @@ def options(machine):
     words = machine["args"].split()
     pick = lambda flag: [w for w in " ".join(words).split(flag + " ")[1].split(" --")[0].split()] if flag in words else []
     return pick("--modele")[0], pick("--bras"), [int(x) for x in pick("--graines")], "--longues" in words, float(pick("--max-credits")[0])
-
-
-def test_the_plan_is_the_protocol():
-    single, long = Counter(), Counter()
-    for m in PLAN:
-        model, arms, seeds, talks, _ = options(m)
-        assert set(arms) <= set(banc.ARMS) and (m["serie"] == "longues") == talks
-        for arm in arms:
-            if talks:
-                long[model, arm] += len(seeds)
-            else:
-                single[model, arm] += sum(banc.useful(arm, n) for n in TASKS) * len(seeds)
-    assert (single["claude-haiku-5.5", "avec"], single["gpt-6-luna", "avec"], single["claude-sonnet-5.5", "avec"]) == (120, 80, 60)
-    assert (single["claude-haiku-5.5", "moins-liste"], single["claude-haiku-5.5", "moins-controle"], single["claude-haiku-5.5", "moins-filtre"]) == (120, 60, 30)
-    assert long["claude-haiku-5.5", "avec"] == 5 and long["claude-sonnet-5.5", "avec"] == 1
-    seeds = [(options(m)[0], s) for m in PLAN for s in options(m)[2]]
-    assert len(seeds) == len(set(seeds)) and min(s for _, s in seeds) > 1000
 
 
 def test_long_conversations():
@@ -234,10 +216,6 @@ def test_too_few_cases_prove_nothing(tmp_path):
     assert len(analysed(data + data, tmp_path)[0]) == 40
 
 
-def test_caps_fit_in_a_month():
-    assert sum(options(m)[4] for m in PLAN) <= 1550  # le compte s'arrete de lui-meme a 1 500
-
-
 class Fake:
     """Un faux bras, pour verifier l'arret au plafond et la reprise apres une panne."""
     calls = 0
@@ -261,31 +239,60 @@ def test_the_cap_stops_a_long_conversation(tmp_path, monkeypatch):
     lines = [json.loads(x) for x in (tmp_path / "r").read_text(encoding="utf-8").split("\n") if x]
     assert [x["credits"] for x in lines] == [0, 5, 5, 5, 5] and lines[0]["panne"] and lines[1]["tentative"] == 2
 
-
-def first(**change):
-    kinds = [(a, n) for a in options(PLAN[0])[1] for n in TASKS if banc.useful(a, n)]
-    return [{"graine": 1, "demande": n, "bras": a, "tour": 1, "panne": "", "defauts": [], "modele": "m", "vrai_modele": "m", "credits": .4, "outils": 29 if a.startswith("sans") or a in ("moins-liste", "moins-filtre") else 11,
-             "fenetre": 872000 if a.startswith("sans") else 100000, **change} for a, n in kinds]
+# ---------------------------------------------------------------- les longues taches
+sys.path.insert(0, str(ROOT / "etude/longues"))
+import analyse_taches as L, icd
 
 
-def test_the_rest_starts_only_after_a_normal_first_machine():
-    assert len(first()) == 135 and not verifier.problems(first())
-    for change in ({"panne": "x"}, {"credits": 0}, {"vrai_modele": "autre"}, {"outils": 3}, {"outils": 40}, {"fenetre": 200000}, {"defauts": ["faux"]}, {"defauts": ["controle impossible : x"]}, {"credits": 1}):
-        assert verifier.problems(first(**change)), change
-    assert verifier.problems([]) and verifier.problems(first()[:100])
+def test_specifications_are_consistent():
+    """Aucun champ ne deborde ni n'en recouvre un autre, dans aucun projet, et les huit changements sont la."""
+    for seed in range(1, 40):
+        base = icd.model(seed)
+        two, notes = icd.variant(base, seed, "wayside-2")
+        assert len(notes) == 8
+        for messages in (base, two, icd.variant(base, seed, "wayside-1")[0]):
+            assert len({m["id"] for m in messages}) == len(messages)
+            for m in messages:
+                bits = [b for f in m["champs"] for b in range(f[0] * 8 + f[1], f[0] * 8 + f[1] + f[2])]
+                assert len(bits) == len(set(bits)) and max(bits) < m["taille"] * 8
 
 
-def test_every_table_with_the_whole_plan():
-    """Le plan complet, avec des prix inventes : aucun tableau ne plante, et l'ecart invente est retrouve. Meme chose avec des prix nuls."""
-    for zero in (True, False):
-        dice, cases = random.Random(5), {}
-        for m in PLAN:
-            model, arms, seeds, talks, _ = options(m)
-            for seed in seeds:
-                for turns in [banc.plan(seed)] if talks else [[n] for n in TASKS]:
-                    for place, arm in enumerate(a for a in arms if talks or banc.useful(a, turns[0])):
-                        price = lambda: 0 if zero else dice.uniform(.9, 1.1) * (.7 if arm.startswith("avec") else 1)
-                        cases[model, "longue" if talks else "seule", seed, "" if talks else turns[0], arm] = [{"modele": model, "credits": price(), "appels": [[1000, 500, 10, 1]], "defauts": [], "place": place + 1, "rappel": isinstance(t, tuple)} for t in turns]
-        text = A.report(cases, [])
-        assert text.count("| prouvé |") == (0 if zero else 3) and "nan" not in text and (zero or text.count("−30 %") >= 5)
-        assert "| 260 |" in text and "Critère rempli" in text
+def test_documents_tool_finds_every_change(tmp_path):
+    import subprocess
+    pytest.importorskip("docx"), pytest.importorskip("openpyxl")
+    tool = ROOT / "kit/.github/eco/documents.py"
+    for seed in range(5, 9):
+        folder = tmp_path / str(seed)
+        folder.mkdir()
+        icd.book(folder, seed)
+        run = lambda *a: subprocess.run([sys.executable, "-X", "utf8", str(tool), *map(str, a)], capture_output=True, text=True, encoding="utf-8").stdout
+        assert "19 documents" in run("preparer", folder / "icd")
+        out = run("comparer", folder / "icd", "generique", "wayside-2/documents")
+        for n in icd.variant(icd.model(seed), seed, "wayside-2")[1]:
+            assert (n["champ"] if n["genre"] != "nouveau" else n["message"]) in out, n
+        assert "rev A" in out.split("\n")[1]
+
+
+def trial(name, seed, arm, credits, good=True, **more):
+    return {"modele": "claude-haiku-5.5", "demande": name, "graine": seed, "bras": arm, "tentative": 1, "panne": "", "reussi": good, "credits": credits, "criteres": {"a": good}, "messages": 1, "secondes": 60, "appels": [[1, 1, 1, 1]], "resumes": 0, "tours": [{"gestes_repetes": 0, "navigateur": 0}], **more}
+
+
+def test_task_tables(tmp_path):
+    def report(rows):
+        file = tmp_path / "t.jsonl"
+        file.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+        return L.report(*L.load([file]))
+    rows = [trial(n, s, a, 10 if a == "sans" else 6) for n in L.TITLES for s in range(3) for a in ("sans", "avec")]
+    text = report(rows)
+    assert "moins cher dans 15 tâches sur 15, ce qui dépasse" in text and "−40 %" in text
+    assert "pas assez pour conclure" in report(rows[:10]) and "Aucune tâche" in report([])
+    worse = [{**r, "reussi": r["bras"] == "sans"} for r in rows]
+    assert "l'économie ne compte pas" in report(worse) and "aucune réussie" in report(worse)
+    broken = [{**rows[0], "panne": "x"}, *rows[1:]]
+    assert "sur 14" in report(broken) and "sur 15" in report(broken + [{**rows[0], "tentative": 2}])
+    assert L.chance(5, 10) == 1 and round(L.chance(1, 10), 3) == 0.021
+
+
+def test_the_pilot_stays_small():
+    plan = json.loads((ROOT / "etude/plan-taches.json").read_text(encoding="utf-8"))
+    assert len(plan) == 5 and sum(float(m["args"].split()[-1]) for m in plan) <= 250 and all("--graines 901 " in m["args"] for m in plan)

@@ -37,6 +37,8 @@ class Workshop(projet.Project):
             self.task.original = self.eshop()
         self.task.build()
         self.git("init", "-q")
+        for key, text in (("user.name", "Dev"), ("user.email", "dev@example.com"), ("core.autocrlf", "false")):
+            self.git("config", key, text)
         if kit:
             self.install()
         self.git("add", "-A")
@@ -51,17 +53,17 @@ class Workshop(projet.Project):
         assert not done.returncode, done.stdout + done.stderr
 
 
-def ask(model, shop, text, talk, first, home, base):
-    """Un message a Copilot. Copilot seul a un navigateur pilote par MCP ; la boite a outils passe par le terminal."""
+def ask(model, shop, text, talk, first, home, base, full):
+    """Un message a Copilot. Pour les taches web, Copilot seul a un navigateur pilote par MCP ; la boite a outils passe par le terminal. Meme fenetre des deux cotes."""
     config = base / f"mcp-{talk}.json"
-    config.write_text(json.dumps({"mcpServers": {} if shop.kit else BROWSER}), encoding="utf-8")
-    args = [shutil.which("copilot"), "-p", text, "--model", model, "--allow-all-tools", "--allow-all-paths", "--allow-all-urls", *(["--session-id", talk] if first else [f"--resume={talk}"])]
-    args += ["--agent", shop.task.agent, "--context", "default"] if shop.kit else ["--additional-mcp-config", f"@{config}"]
+    config.write_text(json.dumps({"mcpServers": BROWSER if getattr(shop.task, "web", False) and not shop.kit else {}}), encoding="utf-8")
+    args = [shutil.which("copilot"), "-p", text, "--model", model, "--allow-all-tools", "--allow-all-paths", "--allow-all-urls", "--context", "default", *(["--session-id", talk] if first else [f"--resume={talk}"])]
+    args += ["--agent", shop.task.agent] if shop.kit else ["--additional-mcp-config", f"@{config}"] if getattr(shop.task, "web", False) else []
     env = {**os.environ, "PYTHONUTF8": "1", **shop.task.env}
     if home:
         env["COPILOT_HOME"] = str(home)
     begin = time.time()
-    code, out, err = projet.bounded(args, shop.task.minutes * 60, cwd=shop.folder, env=env)
+    code, out, err = projet.bounded(args, shop.task.minutes * 60, full, cwd=shop.folder, env=env)
     return "trop long" if code is None else f"copilot : code {code}, {(err or out)[-300:]}" if code else "", round(time.time() - begin)
 
 
@@ -84,7 +86,8 @@ def play(model, arm, cls, seed, base, limit, keep):
             text = task.say(number, reply)
             if text is None:
                 break
-            broken, seconds = ask(model, shop, text, talk, number == 0, home, base)
+            total = lambda: sum(c["credits"] for c in (sessions.read_session(log) or {"detail": []})["detail"]) if log.exists() else 0
+            broken, seconds = ask(model, shop, text, talk, number == 0, home, base, lambda: total() >= limit)
             raw = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
             fresh = list(filter(None, (banc.Side.event(x) for x in raw.split("\n")[seen:])))
             seen = raw.count("\n")
@@ -92,6 +95,8 @@ def play(model, arm, cls, seed, base, limit, keep):
             read = (sessions.read_session(log) if raw else None) or {"detail": [], "modeles": ""}
             detail, before = read["detail"], spent
             spent = sum(c["credits"] for c in detail)
+            if not broken and spent == before:
+                broken = "copilot : aucun credit enregistre"
             said = [e["data"]["content"] for e in fresh if e["type"] == "assistant.message" and not e.get("agentId") and (e["data"].get("content") or "").strip()]
             reply = "\n".join(said)
             turns.append({"message": text, "reponse": said[-1] if said else "", "avant": said[:-1], "credits": round(spent - before, 4), "secondes": seconds, **habits(fresh)})

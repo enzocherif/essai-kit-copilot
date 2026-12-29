@@ -13,6 +13,7 @@ TEAMS = ["Signalisation", "Energie", "Telecom", "Voie"]
 
 
 class Site:
+    web = True
     title, stack, agent, minutes = "Recuperer un rapport et remplir une fiche sur un site inconnu", "Web", "eco", 45
 
     def __init__(self, seed, folder):

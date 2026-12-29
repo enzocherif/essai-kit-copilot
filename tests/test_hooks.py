@@ -89,7 +89,7 @@ def test_install(P):
     p,h=P;(p/".github").mkdir();(p/".github/copilot-instructions.md").write_text("mine")
     assert "Simulation" in inst(p,h,"--dry-run").stdout and not (p/".github/eco").exists()
     o=inst(p,h);assert o.returncode==0,o.stderr
-    t=(p/".github/copilot-instructions.md").read_text();assert t.startswith("mine\n\n<!-- eco -->\n# Working rules") and t.count("# Project map")==1 and "version 12.0" in o.stdout
+    t=(p/".github/copilot-instructions.md").read_text();assert t.startswith("mine\n\n<!-- eco -->\n# Working rules") and t.count("# Project map")==1 and "version 13.0" in o.stdout
     assert "pytest" in json.loads((p/".github/eco/config.json").read_text())["test_command"] and (h/".agents/model-routers/eco.model-router.yaml").exists()
     s={f:f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f)};assert inst(p,h).returncode==0;assert all(f.read_bytes()==b for f,b in s.items())
 def test_upgrade(P):
@@ -170,7 +170,7 @@ def test_what_you_deleted_stays_deleted(P):
 def test_config_typed_wrong(P,c): p,h=P;(p/".github/eco").mkdir(parents=True);(p/".github/eco/config.json").write_text(c);o=inst(p,h);assert o.returncode!=0 and "doit ressembler" in o.stderr and "Traceback" not in o.stderr and not (p/".github/hooks").exists()
 def test_repaired_tests_are_taken(P):
     p,h=P;(p/".github/eco").mkdir(parents=True);f=p/".github/eco/config.json";f.write_text(json.dumps({"tests":[{"paths":["b"],"command":"git --version"}],"tests_to_fix":[{"paths":["a"],"command":"git --version"},{"paths":["c"],"command":"exit 1"}]}));inst(p,h);d=json.loads(f.read_text());assert [g["paths"] for g in d["tests"]]==[["b"],["a"]] and [g["paths"] for g in d["tests_to_fix"]]==[["c"]]
-def test_version_and_bad_option(P): p,h=P;assert "12.0" in subprocess.run([sys.executable,str(I),"--version"],capture_output=True,text=True).stdout;assert inst(p,h,"--desinstalle").returncode!=0 and not (p/".github").exists()
+def test_version_and_bad_option(P): p,h=P;assert "13.0" in subprocess.run([sys.executable,str(I),"--version"],capture_output=True,text=True).stdout;assert inst(p,h,"--desinstalle").returncode!=0 and not (p/".github").exists()
 def test_check_says_what_to_do(P):
     p,h=P;assert "aucune" in inst(p,h,"--check").stdout;inst(p,h);o=inst(p,h,"--check").stdout;assert "/carte-projet" in o and "Tout est bon." in o and "reussi en" in o
     (p/"tests/test_a.py").write_text("def test_a():\n    assert 0\n");o=inst(p,h,"--check");assert o.returncode==1 and "echoue en" in o.stdout and "Il reste" in o.stdout

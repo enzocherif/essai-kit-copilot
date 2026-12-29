@@ -1,0 +1,97 @@
+"""Les tableaux des longues taches. Ecrit avant les essais, en meme temps que PROTOCOLE.md.
+
+  python etude/analyse_taches.py resultats/*.jsonl > etude/resultats/TACHES.md
+"""
+import glob, json, sys
+from collections import defaultdict
+from pathlib import Path
+
+NAMES = {"claude-haiku-5.5": "Haiku 5.5", "gpt-6-luna": "GPT-6 Luna", "claude-sonnet-5.5": "Sonnet 5.5"}
+TITLES = {"Icd": "Adapter un parseur C# à partir d'ICD", "MergeRequest": "Débloquer une merge request", "Site": "Travailler sur un site inconnu", "Commande": "Corriger quatre problèmes dans une application .NET", "Gold": "Accélérer un tableau de bord"}
+MANY = 12  # en dessous, aucune conclusion sur le cout
+
+
+def load(paths):
+    """La derniere tentative de chaque cas. Une panne de Copilot ne compte pas comme un echec : le cas est ecarte, avec son jumeau."""
+    last, lost = {}, []
+    for path in paths:
+        for line in Path(path).read_text(encoding="utf-8").split("\n"):
+            if line.strip():
+                r = json.loads(line)
+                key = r["modele"], r["demande"], r["graine"], r["bras"]
+                if key not in last or r["tentative"] >= last[key]["tentative"]:
+                    last[key] = r
+    pairs = {}
+    for (m, name, seed, arm), r in last.items():
+        if r["panne"]:
+            lost.append(f"{NAMES.get(m, m)} {name} {seed} {arm}")
+        elif arm == "sans" and (m, name, seed, "avec") in last and not last[m, name, seed, "avec"]["panne"]:
+            pairs[m, name, seed] = r, last[m, name, seed, "avec"]
+    return pairs, lost
+
+
+def chance(k, n):
+    """Test des signes : la probabilite d'un tel ecart, ou plus grand, si les deux reglages se valaient."""
+    from math import comb
+    low = min(k, n - k)
+    return min(1.0, 2 * sum(comb(n, i) for i in range(low + 1)) / 2 ** n)
+
+
+def n1(x):
+    return f"{x:.1f}".replace(".", ",")
+
+
+def pct(x):
+    return f"{x:+.0f} %".replace("-", "−")
+
+
+def row(title, pairs):
+    a, b = [x for x, _ in pairs], [y for _, y in pairs]
+    cost = lambda x: sum(r["credits"] for r in x)
+    good = lambda x: sum(r["reussi"] for r in x)
+    each = lambda x: n1(cost(x) / good(x)) if good(x) else "aucune réussie"
+    return [title, len(pairs), f"{good(a)} → **{good(b)}**", f"{n1(cost(a) / len(a))} → **{n1(cost(b) / len(b))}**", f"**{pct(100 * (cost(b) / cost(a) - 1))}**" if cost(a) else "", f"{each(a)} → **{each(b)}**", f"{sum(y['credits'] < x['credits'] for x, y in pairs)} / {len(pairs)}"]
+
+
+def table(head, rows):
+    return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head), *("| " + " | ".join(map(str, r)) + " |" for r in rows)]) + "\n"
+
+
+HEAD = ["", "Tâches", "Réussies, sans → avec", "Crédits par tâche", "Écart", "Crédits par tâche réussie", "Moins chères avec"]
+
+
+def report(pairs, lost):
+    out = ["# Longues tâches : résultats\n", "Page écrite par `etude/analyse_taches.py`. Les règles ont été fixées avant les essais : [protocole](../../PROTOCOLE.md).\n"]
+    if not pairs:
+        return "\n".join(out + ["Aucune tâche complète des deux côtés.\n"])
+    everything = list(pairs.values())
+    n, less = len(everything), sum(y["credits"] < x["credits"] for x, y in everything)
+    p = chance(less, n)
+    a, b = sum(x["reussi"] for x, _ in everything), sum(y["reussi"] for _, y in everything)
+    if n < MANY:
+        verdict = f"**{n} tâches : pas assez pour conclure.**"
+    else:
+        verdict = f"**Coût : {'moins cher' if less > n / 2 else 'plus cher'} dans {less} tâches sur {n}, ce qui {'dépasse' if p < .05 else 'ne dépasse pas'} le hasard** (test des signes, p = {p:.3f})." + (f" **Réussite : {b} contre {a}.**" + (" La boîte à outils réussit moins souvent : l'économie ne compte pas." if b < a else ""))
+    out += [verdict + "\n", "## Par modèle\n", table(HEAD, [row(NAMES.get(m, m), [v for k, v in pairs.items() if k[0] == m]) for m in dict.fromkeys(k[0] for k in pairs)] + [row("**Ensemble**", everything)])]
+    out += ["## Par tâche\n", table(HEAD, [row(t, [v for k, v in pairs.items() if k[1] == name]) for name, t in TITLES.items() if any(k[1] == name for k in pairs)])]
+    mean = lambda side, f: n1(sum(f(x[side]) for x in everything) / n)
+    habits = [("Messages que l'utilisateur doit envoyer", lambda r: r["messages"]), ("Minutes", lambda r: r["secondes"] / 60), ("Allers-retours avec le modèle", lambda r: len(r["appels"])), ("Gestes déjà faits à l'identique", lambda r: sum(t["gestes_repetes"] for t in r["tours"])),
+              ("Gestes dans le navigateur", lambda r: sum(t["navigateur"] for t in r["tours"])), ("Résumés de la conversation", lambda r: r["resumes"])]
+    out += ["## Pourquoi\n", table(["Moyenne par tâche", "Sans", "Avec"], [[t, mean(0, f), mean(1, f)] for t, f in habits])]
+    fails = defaultdict(lambda: [0, 0, 0])
+    for x, y in everything:
+        for c in x["criteres"]:
+            f = fails[TITLES[x["demande"]], c]
+            f[0] += 1
+            f[1] += not x["criteres"][c]
+            f[2] += not y["criteres"].get(c)
+    out += ["## Ce qui échoue\n", table(["Tâche", "Critère", "Essais", "Échecs sans", "Échecs avec"], [[t, c, *f] for (t, c), f in fails.items() if f[1] or f[2]]) if any(f[1] or f[2] for f in fails.values()) else "Rien.\n"]
+    out += ["## Chaque essai\n", table(["Modèle", "Tâche", "Numéro", "Sans", "Avec"], [[NAMES.get(m, m), name, seed, *(f"{'réussie' if r['reussi'] else 'ratée'}, {n1(r['credits'])}" + (", plafond atteint" if r.get("plafond") else "") + (", trop long" if r.get("trop_long") else "") for r in v)] for (m, name, seed), v in sorted(pairs.items())])]
+    out += ["## Écarté\n", "Pannes de Copilot, après deux tentatives : " + "; ".join(lost) + ".\n" if lost else "Rien.\n"]
+    return "\n".join(out)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+    files = sorted(x for a in sys.argv[1:] for x in glob.glob(a))
+    print(report(*load(files)) if files else __doc__)
