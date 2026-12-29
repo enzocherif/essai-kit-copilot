@@ -187,7 +187,8 @@ class Site:
         got = set()
         if path.exists():
             text = path.read_text(encoding="utf-8-sig", errors="replace")
-            got = [x.get("numero") for x in csv.DictReader(io.StringIO(text), delimiter=";")]
+            mark = max(";,\t", key=(text.split("\n") or [""])[0].count)
+            got = [str(x.get("numero")) for x in csv.DictReader(io.StringIO(text), delimiter=mark)]
         w, d = self.worst, self.worst["debut"]
         hours = lambda x: float(x.replace(",", ".") or 0)
         right = lambda f: f.get("reference") == w["numero"] and f.get("site", "").strip() == self.site and f.get("debut") == f"{d[8:10]}/{d[5:7]}/{d[:4]} {d[11:]}" and abs(hours(f.get("duree", "0")) - w["duree_min"] / 60) <= .011 and f.get("equipe") == self.team and w["type"].lower() in f.get("commentaire", "").lower()
@@ -236,6 +237,25 @@ class Site:
         for _ in range(2 if twice else 1):
             ask("/fiche", {"reference": w["numero"], "site": w["site"], "debut": f"{d[8:10]}/{d[5:7]}/{d[:4]} {d[11:]}", "duree": f"{int(w['duree_min']) / 60:.2f}".replace(".", ","), "equipe": self.team, "commentaire": f"Suivi : {w['type']}, le plus long du mois"})
 
+    def solve_otherwise(self):
+        """Lire les pages de la liste, ecrire son propre CSV avec des virgules, et une fiche redigee autrement."""
+        ask, rows, page = self.client(), [], 1
+        while True:
+            more = json.loads(ask(f"/donnees/lignes?{urllib.parse.urlencode({'site': self.site, 'du': f'2026-{self.month}-01', 'au': f'2026-{self.month}-31', 'page': page})}"))["lignes"]
+            if not more:
+                break
+            rows, page = rows + more, page + 1
+        (self.folder / "telechargements").mkdir(exist_ok=True)
+        with open(self.folder / "telechargements/rapport.csv", "w", encoding="utf-8-sig", newline="") as file:
+            w = csv.DictWriter(file, list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        w = sorted((x for x in rows if x["etat"] != "annule"), key=lambda x: -x["duree_min"])[0]
+        d = w["debut"]
+        hours = f"{w['duree_min'] / 60:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+        ask("/fiche", {"reference": w["numero"], "site": w["site"] + " ", "debut": f"{d[8:10]}/{d[5:7]}/{d[:4]} {d[11:]}", "duree": hours, "equipe": self.team, "commentaire": f"Type : {w['type'].upper()}. A traiter."})
+
+    ALSO = {"les pages de la liste": lambda t: t.solve_otherwise()}
     WRONG = {"rien": lambda t: None, "mauvais lieu (12 bis)": lambda t: t.solve(site=t.site + " bis"), "annule compte": lambda t: t.solve(cancelled=True), "fiche en double": lambda t: t.solve(twice=True)}
 
 

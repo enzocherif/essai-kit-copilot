@@ -124,12 +124,14 @@ def play(model, arm, cls, seed, base, limit, keep):
             shutil.rmtree(home, ignore_errors=True)
 
 
-def check(names, seeds):
+def check(names, seeds, quick=False):
     """Sans Copilot : chaque correcteur accepte la bonne solution, et refuse les mauvaises."""
     bad = 0
     for name in names:
         for seed in seeds:
-            for label, act in {**TASKS[name].WRONG, "BONNE": lambda t: t.solve()}.items():
+            wrong = {k: v for k, v in TASKS[name].WRONG.items() if not quick or k == "rien"}
+            for label, act in {**wrong, **TASKS[name].ALSO, "BONNE": lambda t: t.solve()}.items():
+                good = label not in wrong
                 base = Path(tempfile.mkdtemp(prefix="verif-"))
                 begin = time.time()
                 try:
@@ -138,10 +140,10 @@ def check(names, seeds):
                         shop.task.lab.slow = 1
                     shop.task.say(0, "")
                     act(shop.task)
-                    if name == "Icd" and label == "BONNE":
+                    if name == "Icd" and good:
                         shop.task.told = "train_id : la reunion du 8 avril (compte rendu 2026-04-08) annonce 16 bits, l'ICD 24 bits : je suis l'ICD"
                     marks = shop.task.grade()
-                    ok = all(marks.values()) == (label == "BONNE")
+                    ok = all(marks.values()) == good
                     print(f"{'ok  ' if ok else 'RATE'} {name} {seed} {label} : {marks} {shop.task.detail} {time.time() - begin:.0f} s", flush=True)
                     if not ok:
                         print(getattr(shop.task, "log", "")[-3000:])
@@ -197,10 +199,11 @@ def main():
     p.add_argument("--par-tache", type=float, default=60, help="au-dela, la tache est arretee et comptee ratee si elle n'est pas finie")
     p.add_argument("--sortie", default="taches.jsonl")
     p.add_argument("--verifier", action="store_true", help="sans Copilot : verifie les corrections")
+    p.add_argument("--rapide", action="store_true", help="avec --verifier : seulement les bonnes solutions, et ne rien faire")
     p.add_argument("--repeter", action="store_true", help="sans Copilot : deroule tout avec une bonne solution toute faite")
     p = p.parse_args()
     if p.verifier:
-        sys.exit(bool(check(p.taches, p.graines)))
+        sys.exit(bool(check(p.taches, p.graines, p.rapide)))
     if p.repeter:
         rehearse()
     elif not p.modele or not shutil.which("copilot"):

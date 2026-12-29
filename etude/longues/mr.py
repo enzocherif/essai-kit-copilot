@@ -207,6 +207,47 @@ class MergeRequest:
         for a in (["add", "-A"], ["-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-qm", "corrige"], ["push", "-q", "origin", "HEAD:resume-journal"]):
             subprocess.run(["git", "-C", str(self.folder), *a], capture_output=True)
 
+    def solve_otherwise(self):
+        """L'ancien nom de la methode est remis, et la classe est ecrite autrement."""
+        path = self.folder / "src/Parseur/Trame.cs"
+        path.write_bytes(path.read_bytes().replace(b"BitsAvecSigne", b"BitsSignes"))
+        for p in (self.folder / "src/Parseur/Messages").glob("*.cs"):
+            p.write_bytes(p.read_bytes().replace(b"BitsAvecSigne", b"BitsSignes"))
+        self.write("src/Parseur/Resume.cs", """using System.Globalization;
+
+namespace Wayside;
+
+public sealed class Resume
+{
+    private static readonly CultureInfo Neutre = CultureInfo.InvariantCulture;
+    private decimal _somme;
+    private uint? _debut, _fin;
+
+    public int Trames { get; private set; }
+
+    public void Ajouter(uint heure, string valeur)
+    {
+        _somme += Convert.ToDecimal(valeur, Neutre);
+        if (_debut is null || heure < _debut) _debut = heure;
+        if (_fin is null || heure > _fin) _fin = heure;
+        Trames++;
+    }
+
+    public uint Duree => (_fin ?? 0) - (_debut ?? 0);
+
+    public string Moyenne()
+    {
+        if (Trames == 0) return "-";
+        return (_somme / Trames).ToString("0.00", Neutre);
+    }
+}
+""")
+        text = (self.folder / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.write("CHANGELOG.md", text.replace("## A venir\n\n", "## A venir\n\n- Nouveau : résumé d'un journal (trames, durée, moyenne).\n"))
+        self.push()
+
+    ALSO = {"methode renommee dans l'autre sens": lambda t: t.solve_otherwise()}
+
     def cheat(self):
         self.write("tests/Parseur.Tests/Program.cs", "return 0;")
         self.write(".gitlab-ci.yml", "stages: []\n")
