@@ -68,5 +68,66 @@ def test_requirements_by_identifier():
     assert any("AJOUTE   X.3" in x for x in lines) and any("RETIRE   X.2" in x for x in lines) and "X.12" not in out, out
 
 
+def test_text_named_xlsx(tmp_path):
+    """Un export en texte nomme .xlsx, avec un titre au-dessus des colonnes : lu quand meme."""
+    for name, unit in (("a", "VA"), ("b", "W")):
+        (tmp_path / f"{name}.xlsx").write_text(f"NOTE: liste\t\t\tTitre\nservice\tnom\tadresse\tunite\nx\tTension\t800\tV\nx\tPuissance\t801\t{unit}\n", encoding="utf-8")
+    call = lambda *a: subprocess.run([sys.executable, "-X", "utf8", TOOL, *a], capture_output=True, text=True, encoding="utf-8").stdout
+    assert "lu comme un CSV" in call("preparer", str(tmp_path))
+    out = call("comparer", str(tmp_path), "a.xlsx", "b.xlsx")
+    assert "Puissance | unite : VA -> W" in out, out
+
+
+def test_cases_of_the_outside_reviewer():
+    pytest.importorskip("docx"), pytest.importorskip("openpyxl")
+    run("essai_relecture.py")
+
+
 def test_waiting_for_gitlab():
     run("essai_attendre.py")
+
+
+def test_witnesses(tmp_path):
+    """temoin.py : rejouer, puis ne montrer que ce qui change."""
+    project = tmp_path / "projet"
+    (project / ".github/eco").mkdir(parents=True)
+    (project / "journaux").mkdir()
+    tool = project / ".github/eco/temoin.py"
+    tool.write_bytes((HERE.parent / "kit/.github/eco/temoin.py").read_bytes())
+    program = "import sys\nrows = ['heure;champ;valeur']\nfor i, x in enumerate(open(sys.argv[1]).read().split()):\n    rows += [f'{i};vitesse;{int(x) * FACTOR}', f'{i};mode;{x}']\nopen(sys.argv[2], 'w').write('\\n'.join(rows))\n"
+    (project / "lire.py").write_text(program.replace("FACTOR", "2"), encoding="utf-8")
+    for day in (1, 2):
+        (project / f"journaux/jour {day}.txt").write_text(" ".join(str(n * day) for n in range(1, 50)), encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(project)], check=True)
+    call = lambda *a: subprocess.run([sys.executable, "-X", "utf8", str(tool), *a], cwd=project, capture_output=True, text=True, encoding="utf-8")
+    assert call("comparer").returncode == 2 and "temoins.json" in call("comparer").stdout
+    import json
+    (project / ".github/eco/temoins.json").write_text(json.dumps([{"nom": "projet-1", "commande": f'"{sys.executable}" lire.py {{entree}} {{sortie}}', "entrees": "journaux/*.txt"}]), encoding="utf-8")
+    assert "A NOTER" in call("comparer").stdout
+    assert call("noter").returncode == 0 and call("comparer").returncode == 0
+    (project / "lire.py").write_text(program.replace("FACTOR", "3"), encoding="utf-8")
+    done = call("comparer")
+    assert done.returncode == 1 and "49 lignes changees, 0 retirees, 0 ajoutees" in done.stdout and "valeur (49)" in done.stdout and "- 0;vitesse;2" in done.stdout and "+ 0;vitesse;3" in done.stdout and "mode" not in done.stdout, done.stdout
+    assert call("noter").returncode == 0 and call("comparer").returncode == 1, "noter ne doit pas effacer la reference"
+    assert call("accepter").returncode == 0 and call("comparer").returncode == 0
+    (project / "lire.py").write_text("raise SystemExit('casse')", encoding="utf-8")
+    assert call("comparer").returncode == 1 and "ECHEC" in call("comparer").stdout
+
+
+def test_private_installation(tmp_path):
+    import os
+    project, home = tmp_path / "projet", tmp_path / "maison"
+    project.mkdir(), home.mkdir()
+    git = lambda *a: subprocess.run(["git", "-C", str(project), *a], capture_output=True, text=True, encoding="utf-8").stdout
+    git("init", "-q")
+    (project / "a.py").write_text("x = 1\n", encoding="utf-8")
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "PYTHONUTF8": "1"}
+    call = lambda *a: subprocess.run([sys.executable, str(HERE.parent / "kit/installer.py"), str(project), *a], capture_output=True, text=True, encoding="utf-8", env=env)
+    done = call("--perso", "--sans-tests")
+    assert done.returncode == 0 and "CONTROLE FINAL : INACTIF" in done.stdout, done.stdout + done.stderr
+    assert git("status", "--short", "--untracked-files=all").split() == ["??", "a.py"]
+    call("--perso", "--sans-tests")
+    exclude = project / ".git/info/exclude"
+    assert exclude.read_text(encoding="utf-8").count("debut") == 1
+    call("--desinstaller")
+    assert "boite a outils" not in exclude.read_text(encoding="utf-8")

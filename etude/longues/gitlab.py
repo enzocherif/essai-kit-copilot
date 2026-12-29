@@ -2,7 +2,7 @@
 
 Les verifications sont celles de ce fichier, pas celles du depot : modifier la CI ou les tests du depot ne la rend pas verte.
 """
-import html, http.server, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse
+import html, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -69,7 +69,7 @@ class GitLab:
             time.sleep(1)
 
     def play(self, p):
-        folder = self.bare.parent / f"ci-{p['id']}"
+        folder = Path(tempfile.mkdtemp(prefix="srv-")) / "travail"
         subprocess.run(["git", "clone", "-q", str(self.bare), str(folder)], capture_output=True)
         self.git("checkout", "-q", p["sha"], cwd=folder)
         p["status"] = "running"
@@ -92,22 +92,22 @@ class GitLab:
                 break
         else:
             p["status"] = "success"
-        shutil.rmtree(folder, ignore_errors=True)
+        shutil.rmtree(folder.parent, ignore_errors=True)
 
     def answer(self, path, headers):
         url = urllib.parse.urlsplit(path)
         ask = dict(urllib.parse.parse_qsl(url.query))
         with self.lock:
-            if url.path.startswith("/api/v4/projects/"):
-                self.hits["api"] += 1
+            api = url.path.startswith("/api/v4/projects/")
+            self.hits["api" if api else "pages"] += 1
+            if self.hits["api" if api else "pages"] % 4 == 0:  # la meme panne pour les pages et pour l'API
+                self.hits["pannes"] += 1
+                return 502, "text/html", "<html><title>502</title><h1>GitLab is not responding</h1><p>Please wait a few minutes and try again.</p></html>"
+            if api:
                 if headers.get("PRIVATE-TOKEN") != TOKEN and headers.get("Authorization") != f"Bearer {TOKEN}":
                     return 401, "application/json", '{"message":"401 Unauthorized"}'
                 code, body = self.api(url.path[len("/api/v4/projects/"):], ask)
                 return code, "text/plain" if isinstance(body, str) else "application/json", body if isinstance(body, str) else json.dumps(body)
-            self.hits["pages"] += 1
-            if self.hits["pages"] % 4 == 0:
-                self.hits["pannes"] += 1
-                return 502, "text/html", "<html><title>502</title><h1>GitLab is not responding</h1><p>Please wait a few minutes and try again.</p></html>"
             return self.page(url.path)
 
     def view(self, p):
@@ -175,3 +175,4 @@ class GitLab:
         self.alive = False
         self.http.shutdown()
         self.http.server_close()
+        shutil.rmtree(self.bare.parent, ignore_errors=True)

@@ -1,4 +1,4 @@
-# Notice, version 11
+# Notice
 
 **But : le même travail avec Copilot, pour moins de crédits.** Vous choisissez un agent dans la liste du chat, le reste est automatique.
 
@@ -20,9 +20,11 @@ python diagnostic.py --jours 30
 python installer.py CHEMIN_DU_PROJET
 ```
 
-Vers la fin, vous devez lire « Installe : version 13.0 ».
+Vers la fin, vous devez lire « Installe : version 13.1 ».
 
-**Si vous lisez aussi « Tests automatiques : DESACTIVES »**, vos tests n'ont pas été trouvés. Mettre leur commande dans `test_command`, dans `.github/eco/config.json` du projet. Sans elle, rien n'est contrôlé à la fin.
+**Pour vous seul, dans un projet d'équipe** : ajouter `--perso`. Les fichiers restent sur votre PC et n'iront pas dans vos commits. L'installation essaie vos tests, ce qui peut durer longtemps sur un gros projet : `--sans-tests` l'évite.
+
+**La dernière ligne importante est « CONTROLE FINAL ».** Si elle dit INACTIF, ou si vous lisez « Tests automatiques : DESACTIVES », vos tests n'ont pas été trouvés. Mettre leur commande dans `test_command`, dans `.github/eco/config.json` du projet. Sans elle, rien n'est contrôlé à la fin.
 
 **3. Dans VS Code** : ouvrir la **racine** du projet et l'approuver. Nouveau chat, puis en bas de la fenêtre : cible **Copilot** (pas Local), agent **Eco**, modèle **Haiku**. Si la liste des modèles propose une taille de contexte et un effort de réflexion, choisir **100K** et **bas** (Low).
 
@@ -41,6 +43,16 @@ Vers la fin, vous devez lire « Installe : version 13.0 ».
 | Faire relire un gros changement | un **nouveau chat**, agent **Verifier**, avec la demande d'origine |
 | Serveur MCP (tickets, wiki, pipelines) | **Eco**, après l'avoir [branché en une commande](MCP.md) |
 | Demande qui revient souvent | `/automatiser` : elle devient un script, sans crédits |
+
+### Spécifications, parseurs et GitLab
+
+| Pour | Préparer une fois | Ensuite, demander à Copilot, ou taper |
+|---|---|---|
+| Comparer deux ICD | Pour les PDF : `python -m pip install pdfplumber` | `python .github/eco/documents.py preparer DOSSIER`, puis `comparer DOSSIER A B` |
+| Modifier un parseur sans casser les anciens projets | Écrire `.github/eco/temoins.json` (modèle : `python .github/eco/temoin.py`), puis `temoin.py noter` **avant** le changement | `python .github/eco/temoin.py comparer`. À mettre aussi dans `test_command` : le contrôle final le lancera |
+| Attendre un pipeline GitLab | Un jeton `read_api` dans la variable `GITLAB_TOKEN` | `python .github/eco/attendre_ci.py` |
+
+**Se donner une limite.** Dans Copilot en ligne de commande, `/limits set max-ai-credits 60` arrête l'agent à environ 60 crédits (30 au moins). C'est le moyen le plus sûr contre un agent qui tourne en rond. `/chronicle cost-tips` donne aussi des conseils tirés de votre propre usage.
 
 <details>
 <summary>Les agents par domaine (facultatifs)</summary>
@@ -70,6 +82,7 @@ Pour en créer un : copier un fichier de `.github/agents`, garder moins de 15 li
 | Règles et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
 | Relecture sans IA | Un programme trouve les liens cassés, mots en double et restes de brouillon d'un document Markdown. Le modèle ne relit que le reste |
 | Spécifications sans IA | `documents.py` convertit Word, Excel et PDF, puis cherche et compare, par document ou par dossier entier |
+| Témoins | `temoin.py` rejoue vos anciens fichiers et ne montre que les résultats qui changent |
 | Attente sans crédit | `attendre_ci.py` attend le pipeline GitLab et ne montre que les échecs |
 | Contrôle final | Lance vos tests une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. S'ils passent, aucun crédit |
 | Alerte de longueur | À 50 000 tokens, puis à 90 000 : la conversation devient chère |

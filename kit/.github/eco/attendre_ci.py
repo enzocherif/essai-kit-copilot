@@ -100,6 +100,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--minutes", type=float, default=25)
     p.add_argument("--pause", type=float, default=20, help="secondes entre deux regards")
+    p.add_argument("--apres-echec", type=float, default=60, help="secondes laissees aux autres travaux apres le premier echec")
     p.add_argument("--lignes", type=int, default=40, help="lignes gardees a la fin de chaque journal")
     p.add_argument("--distant", default="origin")
     p.add_argument("--url")
@@ -117,13 +118,16 @@ def main():
         print(f"Tout est pret : {lab.get('')['path_with_namespace']}")
         return 0
     sha, branch, since = git("rev-parse", "HEAD"), git("rev-parse", "--abbrev-ref", "HEAD"), int(git("log", "-1", "--format=%ct"))
-    begin, number, state = time.time(), None, "aucun pipeline"
+    begin, number, state, broken = time.time(), None, "aucun pipeline", None
     while True:
         number = number or lab.pipeline(sha, branch, since)
         if number:
             pipeline = lab.get(f"/pipelines/{number}")
             state = pipeline["status"]
             if state not in RUNNING:
+                break
+            broken = broken or (time.time() if lab.failures(number) else None)
+            if broken and time.time() - broken > a.apres_echec:  # inutile d'attendre les autres travaux pour commencer a corriger
                 break
         elif time.time() - begin > 180:
             stop(f"Aucun pipeline pour le commit {sha[:8]} apres 3 minutes. A-t-il ete publie (git push) ?")
@@ -133,7 +137,9 @@ def main():
     print(f"Pipeline {number}, commit {sha[:8]} : {state}, {round(time.time() - begin)} s d'attente\n{pipeline.get('web_url', '')}")
     if state == "success":
         return 0
-    if state != "failed":
+    if broken and state in RUNNING:
+        print("Des travaux ont deja echoue, d'autres tournent encore : il peut y avoir d'autres echecs.")
+    elif state != "failed":
         print("Ni reussi ni en echec : une action a la main est sans doute attendue dans GitLab.")
         return 2
     failed = lab.failures(number)

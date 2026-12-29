@@ -5,11 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       confirmer:
-        description: "Depense de vrais credits. Ecrire OUI pour lancer"
+        description: "Depense de vrais credits. Ecrire OUI pour lancer, ENCORE pour relancer un plan deja parti"
         required: true
   schedule:  # les credits du mois arrivent le 1er janvier a 0 h UTC. Un seul de ces departs lance le plan, les autres voient qu'il est parti
     - cron: "11 2-22/2 1 1 *"
-    - cron: "43 * 28-31 12 *"  # avant le jour dit : verifie seulement que l'horloge de GitHub marche, sans rien lancer
+concurrency:  # un seul depart a la fois : le suivant attend, puis voit que le plan est parti
+  group: etude-reelle
+  cancel-in-progress: false
 permissions:
   contents: read
   actions: read
@@ -29,9 +31,10 @@ jobs:
           RUNS: repos/${{ github.repository }}/actions
         run: |
           MODE=rien
-          if [ "$EVENT" = workflow_dispatch ] && [ "$CONFIRMER" = OUI ]; then MODE=vrai; fi
-          if [ "$EVENT" = schedule ] && [ "$(date -u +%F)" = 2027-01-01 ]; then
-            MODE=vrai
+          if [ "$EVENT" = workflow_dispatch ] && { [ "$CONFIRMER" = OUI ] || [ "$CONFIRMER" = ENCORE ]; }; then MODE=vrai; fi
+          if [ "$EVENT" = schedule ] && [ "$(date -u +%F)" = 2027-01-01 ]; then MODE=vrai; fi
+          if [ "$MODE" = vrai ] && [ "$(date -u +%Y%m%d)" -lt 20270101 ]; then MODE=rien; echo "Trop tot : les credits arrivent le 1er janvier a 0 h UTC"; fi
+          if [ "$MODE" = vrai ] && [ "$CONFIRMER" != ENCORE ]; then
             # une erreur ici arrete tout, pour ne jamais lancer deux fois
             IDS=$(gh api "$RUNS/workflows/etude-reelle.yml/runs?per_page=100&created=>=2026-12-31" -q ".workflow_runs[]|select(.id<$GITHUB_RUN_ID and .event!=\"push\")|.id")
             for ID in $IDS; do
@@ -62,7 +65,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 2  # un seul compte Copilot pour toutes les machines
       matrix:
         machine: ${{ fromJSON(needs.plan.outputs.machines) }}
     steps:
