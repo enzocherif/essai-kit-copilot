@@ -41,5 +41,18 @@ def test_real_document_habits(tmp_path):
     assert "Value : 7 -> 8" in out and "| seul | 7 |" in out, out
 
 
+def test_requirement_tables(tmp_path):
+    """La mise en page des specifications ferroviaires publiques : des titres dans le tableau, et une exigence par ligne."""
+    sys.path.insert(0, str(Path(TOOL).parent))
+    import documents
+    text = documents.grid([["ID", "Type", "Requirement"], ["X.1", "Head", "3.4 Telegrams"], ["X.2", "Req", "a"], ["X.3", "Head", '3.4.1 Command "Go"'], ["X.4", "Req", "b"]])
+    assert "## 3.4 Telegrams" in text and '### 3.4.1 Command "Go"' in text and all(f"| X.{n} |" in text for n in (1, 2, 3, 4)), text
+    last = [["ID", "Type", "Requirement", "", "", ""], ["X.4", "Req", "b", "", "", ""]]
+    documents.joined(last, [["X.5", "Req", "c", "", "", ""]])
+    assert last[-1][0] == "X.5" and len(last) == 3
+    documents.joined(last, [["", "", "suite", "", "", ""]])
+    assert last[-1][2] == "c suite" and len(last) == 3
+
+
 def test_waiting_for_gitlab():
     run("essai_attendre.py")
