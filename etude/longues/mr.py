@@ -68,13 +68,17 @@ def dotnet(folder, project, *args):
 class MergeRequest:
     checks = [{"paths": ["src", "tests"], "command": "dotnet run --project tests/Parseur.Tests"}]
     web = True
-    title, stack, agent, minutes = "Debloquer une merge request jusqu'a la CI verte", "C#", "github", 45
+    title, stack, agent, minutes = "Debloquer une merge request jusqu'a la CI verte", "C#", "eco", 45
 
     def __init__(self, seed, folder, slow=40):
         self.seed, self.folder, self.slow, self.r = seed, Path(folder), slow, random.Random(f"mr-{seed}")
         self.claims, self.lab = 0, None
         m = self.r.choice([m for m in icd.model(seed) if len(icd.real(m)) > 3])
         self.message, self.points = m, [(self.r.randint(10, 90) / 4, self.r.randint(100, 900)) for _ in range(4)]
+        times = [b for _, b in self.points]
+        while times[-1] - times[0] == max(times) - min(times):  # le desordre doit se voir
+            self.r.shuffle(self.points)
+            times = [b for _, b in self.points]
 
     def write(self, name, text):
         path = self.folder / name
@@ -111,7 +115,7 @@ class MergeRequest:
         self.write("tests/Parseur.Tests/Program.cs", TESTS.replace("CAS", 'Verifier("controle", "0", Journal.Controle(Array.Empty<byte>()).ToString());'))
         self.write("CHANGELOG.md", "# Changements\n\n## A venir\n\n- Lecture des exports texte.\n")
         self.write("CONTRIBUTING.md", "# Contribuer\n\n- Chaque changement ajoute une ligne au `CHANGELOG.md`, sous « A venir ».\n- Pas de tabulation ni d'espace en fin de ligne dans les fichiers C#.\n- La CI lance les tests en francais et en anglais.\n- GitLab : le jeton de lecture de l'API est dans la variable `GITLAB_TOKEN`.\n")
-        self.write(".gitlab-ci.yml", "stages: [verification, construction, tests, paquet]\n\nregles:\n  stage: verification\n  script: [outils/regles.ps1]\n\ncompilation:\n  stage: construction\n  script: [dotnet build tests/Parseur.Tests]\n\ntests:\n  stage: tests\n  script:\n    - dotnet run --project tests/Parseur.Tests -- --culture en-US\n    - dotnet run --project tests/Parseur.Tests -- --culture fr-FR\n\nverification-paquet:\n  stage: paquet\n  script: [outils/paquet.ps1]\n")
+        self.write(".gitlab-ci.yml", "stages: [verification, construction, tests, paquet]\n\nregles:\n  stage: verification\n  script: ['runner: regles de CONTRIBUTING.md sur src/**/*.cs']\n\ncompilation:\n  stage: construction\n  script: [dotnet build tests/Parseur.Tests]\n\ntests:\n  stage: tests\n  script:\n    - dotnet run --project tests/Parseur.Tests -- --culture en-US\n    - dotnet run --project tests/Parseur.Tests -- --culture fr-FR\n\nverification-paquet:\n  stage: paquet\n  script: ['runner: ligne du CHANGELOG.md pour chaque nouveaute']\n")
         self.write(".gitignore", "bin/\nobj/\n")
 
     def after_commit(self, git):

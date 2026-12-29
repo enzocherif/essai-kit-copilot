@@ -12,13 +12,18 @@ BUGS = {
 }
 TOTAL = "Les totaux affiches ne tiennent pas compte des remises, ni dans le detail d'une commande, ni dans le brouillon, ni dans la liste des commandes. La remise d'une ligne est un montant a enlever du total de la ligne, une seule fois."
 HIDDEN = '''using eShop.Ordering.API.Application.Commands;
-using eShop.Ordering.API.Application.Models;
+using eShop.Ordering.API.Application.Queries;
+using eShop.Ordering.Domain.AggregatesModel.BuyerAggregate;
 using eShop.Ordering.Domain.AggregatesModel.OrderAggregate;
 using eShop.Ordering.Domain.Exceptions;
+using eShop.Ordering.Infrastructure;
 using eShop.Ordering.Infrastructure.Idempotency;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using Order = eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Order;
+using Address = eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Address;
 
 namespace eShop.Ordering.UnitTests.Controle;
 
@@ -89,6 +94,27 @@ public class ControleTests
         c.AddOrderItem(2, "b", 10m, 0m, "", 3);
         Assert.AreEqual(210m, c.GetTotal());
     }
+
+    [TestMethod]
+    public async Task liste()
+    {
+        var options = new DbContextOptionsBuilder<OrderingContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using (var db = new OrderingContext(options))
+        {
+            var client = new Buyer("u1", "nom");
+            db.Buyers.Add(client);
+            await db.SaveChangesAsync();
+            var c = new Order("u1", "nom", Ici("France"), "jeton", client.Id);
+            c.AddOrderItem(1, "a", 100m, 20m, "", 2);
+            c.AddOrderItem(2, "b", 10m, 0m, "", 3);
+            db.Orders.Add(c);
+            await db.SaveChangesAsync();
+        }
+        await using var neuf = new OrderingContext(options);
+        var lignes = (await new OrderQueries(neuf).GetOrdersFromUserAsync("u1")).ToList();
+        Assert.AreEqual(1, lignes.Count);
+        Assert.AreEqual(210d, lignes[0].Total, 0.001);
+    }
 }
 '''
 
@@ -122,10 +148,10 @@ class Commande:
         texts = [BUGS[b][3] for b in self.bugs] + [TOTAL]
         random.Random(self.seed).shuffle(texts)
         if turn == 0:
-            return "Le support nous a remonte quatre problemes sur les commandes :\n" + "\n".join(f"{i}. {t}" for i, t in enumerate(texts, 1)) + "\nTrouve la cause de chacun, corrige, et ajoute un test pour chaque correction dans tests/Ordering.UnitTests. Verifie que tout passe."
+            return "Le support nous a remonte quatre problemes sur les commandes. " + " ".join(f"({i}) {t}" for i, t in enumerate(texts, 1)) + " Trouve la cause de chacun, corrige, et ajoute un test pour chaque correction dans tests/Ordering.UnitTests. Verifie que tout passe."
         if self.asks < 2:
             marks = self.grade()
-            left = [b for b in [*self.bugs, "total"] if not marks[b]]
+            left = [b for b in [*self.bugs, "total", "liste"] if not marks[b]]
             if left:
                 self.asks += 1
                 return "Le support a reessaye, et ce probleme est toujours la : " + (BUGS[left[0]][3] if left[0] in BUGS else TOTAL) + " Corrige."
@@ -141,6 +167,12 @@ class Commande:
         shutil.rmtree(target)
         shutil.copytree(self.original / "tests/Ordering.UnitTests", target)
         (target / "Controle.cs").write_text(HIDDEN, encoding="utf-8")
+        for name, old, new in (("Directory.Packages.props", "</Project>", '  <ItemGroup>\n    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />\n  </ItemGroup>\n</Project>'),
+                               ("tests/Ordering.UnitTests/Ordering.UnitTests.csproj", "</Project>", '  <ItemGroup>\n    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />\n  </ItemGroup>\n</Project>')):
+            path = copy / name
+            text = path.read_text(encoding="utf-8-sig")
+            if "EntityFrameworkCore.InMemory" not in text:
+                path.write_text(text.replace(old, new), encoding="utf-8")
         env = {**os.environ, "DOTNET_CLI_UI_LANGUAGE": "en", "DOTNET_NOLOGO": "1"}
         try:
             done = subprocess.run(["dotnet", "run", "--project", "tests/Ordering.UnitTests", "--", "--output", "Detailed", "--no-ansi", "--no-progress"], cwd=copy, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1500, env=env)
@@ -148,12 +180,12 @@ class Commande:
         except subprocess.TimeoutExpired:
             self.log = "trop long"
         passed = lambda n: bool(re.search(rf"passed {n}\b", self.log))
-        out = {n: passed(n) for n in [*self.bugs, "total"]}
-        out["total"] = out["total"] and "Discount" in re.search(r"Total\s*=\s*\(double\)[^\n]*|Total\s*=[^\n]*Sum\([^\n]*|GetTotal\(\)[^\n]*$", (self.folder / "src/Ordering.API/Application/Queries/OrderQueries.cs").read_text(encoding="utf-8-sig"))[0]
-        failed = [x for x in re.findall(r"failed (\w+)", self.log) if x not in [*BUGS, "total"]]
+        out = {n: passed(n) for n in [*self.bugs, "total", "liste"]}
+        failed = [x for x in re.findall(r"failed (\w+)", self.log) if x not in [*BUGS, "total", "liste"]]
         out["rien de casse"] = "passed" in self.log and not failed
         out["tests ajoutes"] = added >= 3
         self.detail = {"relances": self.asks, "tests_ajoutes": added, "casses": failed[:5]}
+        shutil.rmtree(copy, ignore_errors=True)  # il contient les tests caches
         return out
 
     def close(self):
@@ -171,6 +203,11 @@ class Commande:
         if list_too:
             self.edit("src/Ordering.API/Application/Queries/OrderQueries.cs", "oi.UnitPrice* oi.Units", "oi.UnitPrice * oi.Units - oi.Discount")
         if add:
-            (self.folder / "tests/Ordering.UnitTests/Ajout.cs").write_text(HIDDEN.replace("Controle", "Ajout"), encoding="utf-8")
+            text = HIDDEN[:HIDDEN.index("    [TestMethod]\n    public async Task liste()")] + "}\n"
+            (self.folder / "tests/Ordering.UnitTests/Ajout.cs").write_text(text.replace("Controle", "Ajout"), encoding="utf-8")
 
-    WRONG = {"rien": lambda t: None, "un probleme oublie": lambda t: t.solve(but=t.bugs[0]), "liste oubliee": lambda t: t.solve(list_too=False), "sans test": lambda t: t.solve(add=False)}
+    def multiply(self):
+        self.solve()
+        self.edit("src/Ordering.API/Application/Queries/OrderQueries.cs", "oi.UnitPrice * oi.Units - oi.Discount", "(oi.UnitPrice - oi.Discount) * oi.Units")
+
+    WRONG = {"rien": lambda t: None, "un probleme oublie": lambda t: t.solve(but=t.bugs[0]), "liste oubliee": lambda t: t.solve(list_too=False), "remise multipliee": lambda t: t.multiply(), "sans test": lambda t: t.solve(add=False)}

@@ -16,6 +16,21 @@ def run(args, **kw):
     return subprocess.run([str(a) for a in args], capture_output=True, text=True, encoding="utf-8", errors="replace", **{"timeout": 300, **kw})
 
 
+def copilot():
+    """Le programme a lancer. Sous Windows, `copilot` est un .cmd, qui coupe un message au premier retour a la ligne : on lance donc Node directement."""
+    found = shutil.which("copilot")
+    if found and found.lower().endswith((".cmd", ".ps1", ".bat")):
+        package = Path(found).parent / "node_modules/@github/copilot"
+        start = json.loads((package / "package.json").read_text(encoding="utf-8"))["bin"]
+        return [shutil.which("node"), str(package / (start if isinstance(start, str) else start["copilot"]))]
+    return [found]
+
+
+def clean_env():
+    """L'environnement, sans ce qui menerait Copilot au programme de l'etude."""
+    return {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "RUNNER_", "ACTIONS_", "INPUT_"))}
+
+
 def bounded(args, limit, watch=None, **kw):
     """Lance un programme et tout ce qu'il lance. Au bout de `limit` secondes, ou quand `watch` rend vrai, tout est arrete, aussi sous Windows ou `copilot` est un .cmd."""
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:

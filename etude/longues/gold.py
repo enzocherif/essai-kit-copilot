@@ -17,7 +17,7 @@ def derniers(db):
 
 
 def par_jour(db, mois):
-    """Nombre d'evenements et duree totale par jour. Le jour est celui de Chicago : UTC - 6 h en hiver, UTC - 5 h a partir du 8 mars 2026, 8 h UTC."""
+    """Nombre d'evenements et duree totale par jour. Le jour est celui de l'exploitation : UTC - 6 h en hiver, UTC - 5 h a partir du 8 mars 2026, 8 h UTC."""
     jours = {}
     for _, _, _, _, debut, duree, code, _ in derniers(db):
         if code == "TEST":
@@ -120,7 +120,7 @@ class Gold:
                 out["gold.py marche"] &= gold.exists() and self.run(gold, base)[0] is not None
             for ask in self.ASKS:
                 before, after = self.run(hidden / "avant.py", base, *ask)[0], self.run(self.folder / "tableau.py", base, *ask)[0]
-                out["memes chiffres"] &= before is not None and after is not None and json.loads(before) == json.loads(after)
+                out["memes chiffres"] &= before is not None and self.data(after) == json.loads(before)
             if step == 0:
                 db = sqlite3.connect(base)
                 db.execute("INSERT INTO brut SELECT evenement, train, zone, debut_utc, duree_s + 100, code, '2026-06-01 00:00:00' FROM brut WHERE rowid % 50 = 0")  # corrections de la nuit
@@ -128,13 +128,26 @@ class Gold:
                 db.commit()
                 db.close()
         db = sqlite3.connect(base)
-        db.execute("ALTER TABLE brut RENAME TO brut_cache")
+        db.execute("DROP TABLE brut")  # une vue sur brut n'est pas une table gold
         db.commit()
         db.close()
         times = [self.run(self.folder / "tableau.py", base, *ask) for ask in self.ASKS]
-        out["sans lire brut"] = all(t[0] is not None for t in times) and out["gold.py marche"]
+        out["sans lire brut"] = all(self.data(t[0]) is not None for t in times) and out["gold.py marche"]
         self.detail = {"relances": self.asks, "secondes_par_requete": round(sum(t[1] for t in times) / len(times), 2)}
+        shutil.rmtree(hidden, ignore_errors=True)
         return out
+
+    @staticmethod
+    def data(text):
+        """Le JSON de la sortie, meme si le programme affiche aussi son temps."""
+        for line in (text or "").split("\n"):
+            try:
+                found = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(found, list):
+                return found
+        return None
 
     def close(self):
         pass
@@ -164,4 +177,10 @@ def codes(t): return [{"code": c, "evenements": n} for c, n in db.execute("SELEC
 print(json.dumps(globals()[sys.argv[2]](*sys.argv[3:])))
 ''', encoding="utf-8")
 
-    WRONG = {"rien": lambda t: None, "doublons oublies": lambda t: t.solve(dedupe=False), "fuseau oublie": lambda t: t.solve(zone=False), "durees absentes comptees": lambda t: t.solve(null=False)}
+    def views(self):
+        self.solve()
+        path = self.folder / "gold.py"
+        text = path.read_text(encoding="utf-8").replace("DROP TABLE gold_dernier;\n", "")
+        path.write_text(re.sub(r"DROP TABLE IF EXISTS (\w+)", r"DROP VIEW IF EXISTS \1", text).replace("CREATE TABLE", "CREATE VIEW"), encoding="utf-8")
+
+    WRONG = {"rien": lambda t: None, "des vues au lieu de tables": lambda t: t.views(), "doublons oublies": lambda t: t.solve(dedupe=False), "fuseau oublie": lambda t: t.solve(zone=False), "durees absentes comptees": lambda t: t.solve(null=False)}

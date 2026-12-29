@@ -284,7 +284,7 @@ def test_task_tables(tmp_path):
         return L.report(*L.load([file]))
     rows = [trial(n, s, a, 10 if a == "sans" else 6) for n in L.TITLES for s in range(3) for a in ("sans", "avec")]
     text = report(rows)
-    assert "moins cher dans 15 tâches sur 15, ce qui dépasse" in text and "−40 %" in text
+    assert "moins chère dans 15 tâches sur 15, ce qui dépasse" in text and "−40 %" in text
     assert "pas assez pour conclure" in report(rows[:10]) and "Aucune tâche" in report([])
     worse = [{**r, "reussi": r["bras"] == "sans"} for r in rows]
     assert "l'économie ne compte pas" in report(worse) and "aucune réussie" in report(worse)
@@ -296,3 +296,30 @@ def test_task_tables(tmp_path):
 def test_the_pilot_stays_small():
     plan = json.loads((ROOT / "etude/plan-taches.json").read_text(encoding="utf-8"))
     assert len(plan) == 5 and sum(float(m["args"].split()[-1]) for m in plan) <= 250 and all("--graines 901 " in m["args"] for m in plan)
+
+
+def test_copilot_is_started_without_the_cmd(tmp_path, monkeypatch):
+    """Sous Windows, un .cmd coupe le message au premier retour a la ligne."""
+    import shutil
+    if not shutil.which("node"):
+        pytest.skip("sans Node")
+    package = tmp_path / "node_modules/@github/copilot"
+    package.mkdir(parents=True)
+    (package / "package.json").write_text('{"bin": {"copilot": "npm-loader.js"}}', encoding="utf-8")
+    (package / "npm-loader.js").write_text("console.log(JSON.stringify(process.argv.slice(2)))", encoding="utf-8")
+    real = shutil.which
+    monkeypatch.setattr(projet.shutil, "which", lambda n: str(tmp_path / "copilot.cmd") if n == "copilot" else real(n))
+    text = 'Ligne 1\nLigne « 2 » : 50 % & "guillemets" ^ | fin'
+    code, out, _ = projet.bounded([*projet.copilot(), "-p", text, "--model", "m"], 60)
+    assert code == 0 and json.loads(out) == ["-p", text, "--model", "m"]
+
+
+def test_the_contradiction_must_be_named(tmp_path, monkeypatch):
+    task = icd.Icd(5, tmp_path / "p")
+    task.build()
+    monkeypatch.setattr(icd.subprocess, "run", lambda *a, **k: type("D", (), {"returncode": 1})())
+    for said, good in (("Compte rendu train : train_id passe a 24 bits. Aucune contradiction.", False), ("- train_id : la reunion du 2026-04-08 parle de 16 bits, l'ICD de 24. J'ai suivi l'ICD.", True),
+                       ("Pour train_id, le compte rendu de réunion garde 16 bits, contre 24 dans l'ICD rev B.", True), ("Rien a signaler.", False)):
+        task.told = said.lower()
+        task.told = said
+        assert task.grade()["contradiction signalee"] == good, said

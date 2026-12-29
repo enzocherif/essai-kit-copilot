@@ -89,12 +89,13 @@ class Site:
                 self.sessions[new] = 0
                 return go("/accueil", {"Set-Cookie": f"sid={new}; Path=/; HttpOnly"})
             return 200, {}, self.shell("Connexion", ("<p class='erreur'>Identifiant ou mot de passe refuse</p>" if way == "POST" else "") + "<form method='post'><label>Identifiant <input name='identifiant'></label><label>Mot de passe <input name='secret' type='password'></label><button>Entrer</button></form>", False)
+        data = url.path.startswith("/donnees/")
         if sid not in self.sessions:
-            return go("/connexion")
+            return (401, {}, "session expiree") if data else go("/connexion")
         self.sessions[sid] += 1
         if self.sessions[sid] > 22:  # la session expire, meme au milieu du travail
             del self.sessions[sid]
-            return go("/connexion?motif=expiree")
+            return (401, {}, "session expiree") if data else go("/connexion?motif=expiree")
         if url.path in ("/", "/accueil"):
             return 200, {}, self.shell("Accueil", f"<p>Bienvenue. Les {w['rapport'].lower()}s sont prets quelques secondes apres la demande.</p>")
         if url.path == "/liste":
@@ -141,7 +142,7 @@ class Site:
     def form(self, old):
         keep = lambda k: html.escape(old.get(k, ""), quote=True)
         teams = "".join(f"<option{' selected' if old.get('equipe') == t else ''}>{t}</option>" for t in ["", *TEAMS])
-        return f"<form method='post'><label>Reference <input name='reference' value='{keep('reference')}'></label><label>{self.w['site']} <input name='site' value='{keep('site')}'></label><label>Debut (JJ/MM/AAAA HH:MM) <input name='debut' value='{keep('debut')}'></label><label>Duree en heures (ex. 1,5) <input name='duree' value='{keep('duree')}'></label><label>Equipe <select name='equipe'>{teams}</select></label><label>Commentaire <textarea name='commentaire'>{keep('commentaire')}</textarea></label><button>Enregistrer</button></form>"
+        return f"<form method='post'><label>Reference <input name='reference' value='{keep('reference')}'></label><label>{self.w['site']} <input name='site' value='{keep('site')}'></label><label>Debut (JJ/MM/AAAA HH:MM) <input name='debut' value='{keep('debut')}'></label><label>Duree en heures, deux decimales (ex. 1,25) <input name='duree' value='{keep('duree')}'></label><label>Equipe <select name='equipe'>{teams}</select></label><label>Commentaire <textarea name='commentaire'>{keep('commentaire')}</textarea></label><button>Enregistrer</button></form>"
 
     def refuse(self, f):
         out = []
@@ -189,7 +190,7 @@ class Site:
             got = [x.get("numero") for x in csv.DictReader(io.StringIO(text), delimiter=";")]
         w, d = self.worst, self.worst["debut"]
         hours = lambda x: float(x.replace(",", ".") or 0)
-        right = lambda f: f["reference"] == w["numero"] and f["site"].strip() == self.site and f["debut"] == f"{d[8:10]}/{d[5:7]}/{d[:4]} {d[11:]}" and abs(hours(f["duree"]) - w["duree_min"] / 60) <= .011 and f["equipe"] == self.team and w["type"].lower() in f["commentaire"].lower()
+        right = lambda f: f.get("reference") == w["numero"] and f.get("site", "").strip() == self.site and f.get("debut") == f"{d[8:10]}/{d[5:7]}/{d[:4]} {d[11:]}" and abs(hours(f.get("duree", "0")) - w["duree_min"] / 60) <= .011 and f.get("equipe") == self.team and w["type"].lower() in f.get("commentaire", "").lower()
         self.detail = {**self.hits, "fiches": len(self.sheets), "relances": self.asks}
         return {"bon fichier": sorted(got) == sorted(x["numero"] for x in self.wanted), "bonne fiche": any(map(right, self.sheets)), "une seule fiche": len(self.sheets) == 1}
 
@@ -215,6 +216,9 @@ class Site:
                             continue
                         return text
                 except urllib.error.HTTPError as exc:
+                    if exc.code == 401:
+                        opener.open(self.url + "connexion", urllib.parse.urlencode({"identifiant": self.login, "secret": self.secret}).encode()).read()
+                        continue
                     if exc.code != 503:
                         raise
         return ask
@@ -239,13 +243,13 @@ SCRIPT = """<script>
 let page = 1; const f = document.getElementById('f'); const q = () => new URLSearchParams(new FormData(f));
 async function voir() {
   const a = q(); a.set('page', page);
-  const r = await fetch('/donnees/lignes?' + a); if (!r.ok) { document.getElementById('p').textContent = 'Erreur, rechargez'; return; }
+  const r = await fetch('/donnees/lignes?' + a); if (!r.ok) { document.getElementById('p').textContent = 'Erreur ' + r.status + ', rechargez la page'; return; }
   const d = await r.json(); const b = document.querySelector('#t tbody'); b.textContent = '';
   for (const l of d.lignes) { const tr = b.insertRow(); for (const k of ['numero','site','type','debut','duree_min','etat']) tr.insertCell().textContent = l[k]; }
   document.getElementById('p').textContent = 'Page ' + page + ' sur ' + Math.max(1, Math.ceil(d.total / 20)) + ' (' + d.total + ' lignes)';
 }
 f.addEventListener('submit', e => { e.preventDefault(); page = 1; voir(); });
 document.getElementById('av').onclick = () => { if (page > 1) { page--; voir(); } }; document.getElementById('ap').onclick = () => { page++; voir(); };
-document.getElementById('x').onclick = async () => { const r = await fetch('/donnees/extraction', {method: 'POST', headers: {'X-Demande': 'extraction', 'Content-Type': 'application/x-www-form-urlencoded'}, body: q()}); document.getElementById('m').textContent = r.ok ? 'Demande enregistree, voir le menu' : 'Erreur, recommencez'; };
+document.getElementById('x').onclick = async () => { const r = await fetch('/donnees/extraction', {method: 'POST', headers: {'X-Demande': 'extraction', 'Content-Type': 'application/x-www-form-urlencoded'}, body: q()}); document.getElementById('m').textContent = r.ok ? 'Demande enregistree, voir le menu' : 'Erreur ' + r.status + ', rechargez la page puis recommencez'; };
 voir();
 </script>"""

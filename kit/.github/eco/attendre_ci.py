@@ -110,6 +110,8 @@ def main():
     if not token:
         stop("La variable GITLAB_TOKEN est vide. Creer un jeton read_api dans GitLab, puis le ranger dans cette variable.")
     url, project = (a.url, a.projet) if a.url and a.projet else place(git("config", "--get", f"remote.{a.distant}.url"))
+    if re.search(r"(^|[./@])(github\.com|bitbucket\.org|dev\.azure\.com|visualstudio\.com)", a.url or url):
+        stop(f"{a.url or url} n'est pas un GitLab : le jeton n'est pas envoye. Pour GitHub : gh run watch --exit-status")
     lab = GitLab(a.url or url, a.projet or project, token)
     if a.verifier:
         print(f"Tout est pret : {lab.get('')['path_with_namespace']}")

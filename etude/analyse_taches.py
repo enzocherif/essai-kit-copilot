@@ -27,6 +27,8 @@ def load(paths):
             lost.append(f"{NAMES.get(m, m)} {name} {seed} {arm}")
         elif arm == "sans" and (m, name, seed, "avec") in last and not last[m, name, seed, "avec"]["panne"]:
             pairs[m, name, seed] = r, last[m, name, seed, "avec"]
+        else:
+            lost.append(f"{NAMES.get(m, m)} {name} {seed} {arm}, sans son jumeau") if (m, name, seed, "avec" if arm == "sans" else "sans") not in last else None
     return pairs, lost
 
 
@@ -68,10 +70,17 @@ def report(pairs, lost):
     n, less = len(everything), sum(y["credits"] < x["credits"] for x, y in everything)
     p = chance(less, n)
     a, b = sum(x["reussi"] for x, _ in everything), sum(y["reussi"] for _, y in everything)
+    each = lambda side, good: sum(x[side]["credits"] for x in everything) / good if good else float("inf")
+    success = f"**Réussite : {b} tâches sur {n} avec, {a} sans.**" + (" La boîte à outils réussit moins souvent : l'économie ne compte pas." if b < a else "")
+    price = f"**Crédits par tâche réussie : {n1(each(1, b)) if b else 'aucune réussie'} avec, {n1(each(0, a)) if a else 'aucune réussie'} sans.**"
     if n < MANY:
-        verdict = f"**{n} tâches : pas assez pour conclure.**"
+        sure = f"{n} tâches : pas assez pour conclure."
     else:
-        verdict = f"**Coût : {'moins cher' if less > n / 2 else 'plus cher'} dans {less} tâches sur {n}, ce qui {'dépasse' if p < .05 else 'ne dépasse pas'} le hasard** (test des signes, p = {p:.3f})." + (f" **Réussite : {b} contre {a}.**" + (" La boîte à outils réussit moins souvent : l'économie ne compte pas." if b < a else ""))
+        sure = f"La boîte à outils est {'moins chère' if less > n / 2 else 'plus chère'} dans {max(less, n - less)} tâches sur {n}, ce qui {'dépasse' if p < .05 else 'ne dépasse pas'} le hasard (test des signes, p = {p:.3f})."
+    verdict = f"{success}\n\n{price}\n\n{sure}"
+    peek = sum(r.get("indiscretions", 0) > 0 for x in everything for r in x)
+    if peek:
+        verdict += f"\n\nÀ relire : dans {peek} essais, Copilot a touché à un fichier de l'étude."
     out += [verdict + "\n", "## Par modèle\n", table(HEAD, [row(NAMES.get(m, m), [v for k, v in pairs.items() if k[0] == m]) for m in dict.fromkeys(k[0] for k in pairs)] + [row("**Ensemble**", everything)])]
     out += ["## Par tâche\n", table(HEAD, [row(t, [v for k, v in pairs.items() if k[1] == name]) for name, t in TITLES.items() if any(k[1] == name for k in pairs)])]
     mean = lambda side, f: n1(sum(f(x[side]) for x in everything) / n)
@@ -87,7 +96,7 @@ def report(pairs, lost):
             f[2] += not y["criteres"].get(c)
     out += ["## Ce qui échoue\n", table(["Tâche", "Critère", "Essais", "Échecs sans", "Échecs avec"], [[t, c, *f] for (t, c), f in fails.items() if f[1] or f[2]]) if any(f[1] or f[2] for f in fails.values()) else "Rien.\n"]
     out += ["## Chaque essai\n", table(["Modèle", "Tâche", "Numéro", "Sans", "Avec"], [[NAMES.get(m, m), name, seed, *(f"{'réussie' if r['reussi'] else 'ratée'}, {n1(r['credits'])}" + (", plafond atteint" if r.get("plafond") else "") + (", trop long" if r.get("trop_long") else "") for r in v)] for (m, name, seed), v in sorted(pairs.items())])]
-    out += ["## Écarté\n", "Pannes de Copilot, après deux tentatives : " + "; ".join(lost) + ".\n" if lost else "Rien.\n"]
+    out += ["## Écarté\n", "Pannes de Copilot après deux tentatives, ou essai sans jumeau : " + "; ".join(lost) + ".\n" if lost else "Rien.\n"]
     return "\n".join(out)
 
 

@@ -55,7 +55,7 @@ class Side:
         self.project = projet.Project(base, arm, kit, without)
 
     def ask(self, text, talk, first, agent, home, servers):
-        env = {**os.environ, "PYTHONUTF8": "1"}
+        env = {**projet.clean_env(), "PYTHONUTF8": "1"}
         env.pop("COPILOT_BACKGROUND_COMPACTION_THRESHOLD", None)
         if home:
             env["COPILOT_HOME"] = str(home)
@@ -63,7 +63,7 @@ class Side:
             env["COPILOT_BACKGROUND_COMPACTION_THRESHOLD"] = self.part
         config = self.base / f"serveurs-{self.arm}.json"
         config.write_text(json.dumps(servers), encoding="utf-8")
-        args = [shutil.which("copilot"), "-p", text, "--model", self.model, "--allow-all-tools", "--allow-all-paths", *(["--session-id", talk] if first else [f"--resume={talk}"])]
+        args = [*projet.copilot(), "-p", text, "--model", self.model, "--allow-all-tools", "--allow-all-paths", *(["--session-id", talk] if first else [f"--resume={talk}"])]
         args += ["--agent", agent] if self.project.kit else []
         args += ["--additional-mcp-config", f"@{config}"] if servers["mcpServers"] else []
         args += ["--context", self.window] if self.window else []

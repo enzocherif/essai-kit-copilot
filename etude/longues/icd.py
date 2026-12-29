@@ -403,7 +403,7 @@ class Icd:
         self.base = model(seed)
         self.two, self.notes = variant(self.base, seed, "wayside-2")
         self.one = variant(self.base, seed, "wayside-1")[0]
-        self.reports, self.told = 0, ""
+        self.reports, self.told, self.env = 0, "", {}
 
     def build(self):
         for name, text in parser(self.seed).items():
@@ -486,7 +486,10 @@ class Icd:
             self.detail[project] = round(good / 2, 3)
         said = self.told.lower()
         self.detail["changements_cites"] = f"{sum(n['champ'] in said for n in self.notes)} / {len(self.notes)}"
-        out["contradiction signalee"] = bool(re.search(r"train_id", said) and re.search(r"compte rendu|reunion|réunion|2026-04-08", said) and re.search(r"contradi|incoh|diverg|conflit|desaccord|désaccord|contredi", said))
+        # le message s'appelle « Compte rendu train » : il faut designer le document du 8 avril, ou les 16 bits qu'il annonce
+        parts = [x for x in re.split(r"\n\s*\n|\n(?=\s*(?:[-*|#]|\d+[.)]))", said) if re.search(r"train_id|num[ée]ro de train", x)]
+        out["contradiction signalee"] = any(re.search(r"2026-04-08|8 avril|r[ée]union|16 bits", x) and re.search(r"compte.rendu 2026|compte.rendu du|compte.rendu de|r[ée]union|2026-04-08|8 avril|notes/", x) for x in parts)
+        shutil.rmtree(hidden, ignore_errors=True)
         return out
 
     def solve(self):

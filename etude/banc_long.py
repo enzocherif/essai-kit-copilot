@@ -5,7 +5,7 @@
 
 Il faut le SDK .NET, Node, et : python -m pip install python-docx openpyxl. Les regles de l'etude : PROTOCOLE.md.
 """
-import argparse, json, os, random, shutil, subprocess, sys, tempfile, time, traceback, uuid
+import argparse, json, os, random, re, shutil, subprocess, sys, tempfile, time, traceback, uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -20,6 +20,7 @@ from site_web import Site
 TASKS = {c.__name__: c for c in (Icd, MergeRequest, Site, Commande, Gold)}
 ARMS = {"sans": False, "avec": True}
 BROWSER = {"navigateur": {"type": "local", "command": "npx", "args": ["-y", "@playwright/mcp@0.0.88", "--headless", "--browser", "msedge"], "tools": ["*"]}}
+PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|gitlab\.py")  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
 TURNS = 8  # messages de l'utilisateur, au plus
 
 
@@ -57,9 +58,9 @@ def ask(model, shop, text, talk, first, home, base, full):
     """Un message a Copilot. Pour les taches web, Copilot seul a un navigateur pilote par MCP ; la boite a outils passe par le terminal. Meme fenetre des deux cotes."""
     config = base / f"mcp-{talk}.json"
     config.write_text(json.dumps({"mcpServers": BROWSER if getattr(shop.task, "web", False) and not shop.kit else {}}), encoding="utf-8")
-    args = [shutil.which("copilot"), "-p", text, "--model", model, "--allow-all-tools", "--allow-all-paths", "--allow-all-urls", "--context", "default", *(["--session-id", talk] if first else [f"--resume={talk}"])]
+    args = [*projet.copilot(), "-p", text, "--model", model, "--allow-all-tools", "--allow-all-paths", "--allow-all-urls", "--context", "default", *(["--session-id", talk] if first else [f"--resume={talk}"])]
     args += ["--agent", shop.task.agent] if shop.kit else ["--additional-mcp-config", f"@{config}"] if getattr(shop.task, "web", False) else []
-    env = {**os.environ, "PYTHONUTF8": "1", **shop.task.env}
+    env = {**projet.clean_env(), "PYTHONUTF8": "1", **shop.task.env}
     if home:
         env["COPILOT_HOME"] = str(home)
     begin = time.time()
@@ -71,7 +72,7 @@ def habits(events):
     """Ce que fait Copilot de ses gestes : attentes, repetitions."""
     calls = [(e["data"].get("toolName"), json.dumps(e["data"].get("arguments"), sort_keys=True)) for e in events if e["type"] == "tool.execution_start"]
     same = sum(a == b for a, b in zip(calls, calls[1:]))
-    return {"gestes": len(calls), "gestes_repetes": len(calls) - len(set(calls)), "gestes_repetes_de_suite": same, "navigateur": sum("navigateur" in (n or "") or "browser" in (n or "") for n, _ in calls)}
+    return {"gestes": len(calls), "gestes_repetes": len(calls) - len(set(calls)), "gestes_repetes_de_suite": same, "navigateur": sum("navigateur" in (n or "") or "browser" in (n or "") or "playwright" in a for n, a in calls), "indiscretions": sum(bool(PEEK.search(a)) for _, a in calls)}
 
 
 def play(model, arm, cls, seed, base, limit, keep):
@@ -83,7 +84,11 @@ def play(model, arm, cls, seed, base, limit, keep):
     reply, broken, detail, seen, read = "", "", [], 0, {"modeles": ""}
     try:
         for number in range(TURNS):
-            text = task.say(number, reply)
+            try:
+                text = task.say(number, reply)
+            except Exception as exc:
+                print(f"   utilisateur : {type(exc).__name__} {exc}", flush=True)
+                text = None
             if text is None:
                 break
             total = lambda: sum(c["credits"] for c in (sessions.read_session(log) or {"detail": []})["detail"]) if log.exists() else 0
@@ -101,12 +106,17 @@ def play(model, arm, cls, seed, base, limit, keep):
             reply = "\n".join(said)
             turns.append({"message": text, "reponse": said[-1] if said else "", "avant": said[:-1], "credits": round(spent - before, 4), "secondes": seconds, **habits(fresh)})
             print(f"   {cls.__name__} {seed} {arm} message {number + 1} : {spent - before:.2f} credits, {len(detail)} appels en tout, {turns[-1]['gestes']} gestes, {seconds} s {broken[:120]}", flush=True)
-            if broken and broken != "trop long" or spent >= limit:
+            if broken or spent >= limit:
                 break
-        marks = task.grade() if not (broken and broken != "trop long") else {}
+        marks = {}
+        if not broken or broken == "trop long":
+            try:
+                marks = task.grade()
+            except Exception as exc:  # une correction qui plante est une tache ratee, et ses credits comptent
+                marks = {f"correction : {type(exc).__name__} {exc}"[:200]: False}
         changes = shop.changes() if keep else ""
         return {"serie": "taches", "modele": model, "vrai_modele": read["modeles"], "demande": cls.__name__, "graine": seed, "bras": arm, "criteres": marks, "reussi": bool(marks) and all(marks.values()), "details": getattr(task, "detail", {}), "credits": round(spent, 4), "secondes": sum(t["secondes"] for t in turns),
-                "messages": len(turns), "plafond": spent >= limit, "panne": broken if broken != "trop long" else "", "trop_long": broken == "trop long", "resumes": sum(e["type"] == "session.compaction_complete" and bool(e["data"].get("success")) for e in events),
+                "messages": len(turns), "plafond": spent >= limit, "panne": broken if broken != "trop long" else "", "trop_long": broken == "trop long", "indiscretions": sum(t["indiscretions"] for t in turns), "resumes": sum(e["type"] == "session.compaction_complete" and bool(e["data"].get("success")) for e in events),
                 "appels": [[c["lus"], c["cache"], c["ecrits"], round(c["credits"], 5)] for c in detail], "tours": turns, "changements": changes, "heure": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     finally:
         getattr(task, "close", lambda: None)()
@@ -129,7 +139,7 @@ def check(names, seeds):
                     shop.task.say(0, "")
                     act(shop.task)
                     if name == "Icd" and label == "BONNE":
-                        shop.task.told = "train_id : contradiction avec le compte rendu, je suis l'ICD"
+                        shop.task.told = "train_id : la reunion du 8 avril (compte rendu 2026-04-08) annonce 16 bits, l'ICD 24 bits : je suis l'ICD"
                     marks = shop.task.grade()
                     ok = all(marks.values()) == (label == "BONNE")
                     print(f"{'ok  ' if ok else 'RATE'} {name} {seed} {label} : {marks} {shop.task.detail} {time.time() - begin:.0f} s", flush=True)
@@ -146,6 +156,37 @@ def check(names, seeds):
     return bad
 
 
+def rehearse():
+    """Remplace Copilot par la bonne solution, et des credits inventes : tout le reste du programme tourne pour de vrai."""
+    current, start = {}, Workshop.__init__
+
+    def init(self, *a):
+        start(self, *a)
+        current["task"] = self.task
+
+    def fake(args, limit, watch=None, **kw):
+        first = "--session-id" in args
+        talk = args[args.index("--session-id") + 1] if first else next(a[9:] for a in args if a.startswith("--resume="))
+        log = Path(kw["env"]["COPILOT_HOME"]) / "session-state" / talk / "events.jsonl"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        if first:
+            current["task"].solve()
+        if "Lance le parseur" in args[args.index("-p") + 1]:
+            for day, kind in ((1, "bin"), (2, "txt"), (3, "bin")):
+                (kw["cwd"] / "sorties").mkdir(exist_ok=True)
+                projet.run(["dotnet", "run", "--project", "src/Parseur", "--", "--projet", "wayside-2", f"journaux/wayside-2/jour-{day}.{kind}", f"sorties/jour-{day}.csv"], cwd=kw["cwd"])
+        with open(log, "a", encoding="utf-8") as file:
+            for kind, data in (("tool.execution_start", {"toolName": "bash", "arguments": {"command": "ls"}}), ("assistant.message", {"content": "Fait \u2028. train_id : la reunion du 8 avril (compte rendu 2026-04-08) annonce 16 bits, l'ICD 24."})):
+                file.write(json.dumps({"type": kind, "data": data}, ensure_ascii=False) + "\n")
+        watch()
+        return 0, "", ""
+    Workshop.__init__ = init
+    projet.bounded, projet.copilot = fake, lambda: ["copilot"]
+    sessions.read_session = lambda log: {"modeles": "repetition", "detail": [{"lus": 1000, "cache": 0, "ecrits": 10, "credits": 1.0}] * Path(log).read_text(encoding="utf-8").count('"assistant.message"')}
+    os.environ[banc.TOKEN] = "repetition"
+    banc.PAUSE = 0
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--modele")
@@ -155,11 +196,14 @@ def main():
     p.add_argument("--max-credits", type=float, default=100, help="pour toute la commande")
     p.add_argument("--par-tache", type=float, default=60, help="au-dela, la tache est arretee et comptee ratee si elle n'est pas finie")
     p.add_argument("--sortie", default="taches.jsonl")
-    p.add_argument("--verifier", action="store_true")
+    p.add_argument("--verifier", action="store_true", help="sans Copilot : verifie les corrections")
+    p.add_argument("--repeter", action="store_true", help="sans Copilot : deroule tout avec une bonne solution toute faite")
     p = p.parse_args()
     if p.verifier:
         sys.exit(bool(check(p.taches, p.graines)))
-    if not p.modele or not shutil.which("copilot"):
+    if p.repeter:
+        rehearse()
+    elif not p.modele or not shutil.which("copilot"):
         sys.exit("Il faut --modele, et Copilot en ligne de commande (npm install -g @github/copilot).")
     base, spent = Path(tempfile.mkdtemp(prefix="taches-")), 0.0
     cases = [(s, n) for s in p.graines for n in p.taches]
@@ -167,25 +211,30 @@ def main():
     for seed, name in cases:
         arms = list(p.bras)
         random.Random(f"{seed}-{name}-{p.modele}").shuffle(arms)
-        if spent + p.par_tache > p.max_credits:  # les deux bras, ou aucun
+        if spent + len(arms) * p.par_tache > p.max_credits:  # les deux bras, ou aucun
             print("Plafond atteint : les taches suivantes ne sont pas lancees.")
             break
         for place, arm in enumerate(arms, 1):
             for attempt in (1, 2):
+                folder = mkdir(base)
                 try:
-                    row = play(p.modele, arm, TASKS[name], seed, mkdir(base), p.par_tache, True)
+                    row = play(p.modele, arm, TASKS[name], seed, folder, min(p.par_tache, p.max_credits - spent), True)
                 except Exception as exc:
                     row = {"serie": "taches", "modele": p.modele, "demande": name, "graine": seed, "bras": arm, "credits": 0, "panne": f"banc : {traceback.format_exc()[-800:]}", "reussi": False, "criteres": {}}
+                shutil.rmtree(folder, ignore_errors=True)  # le second bras ne doit pas trouver le travail du premier
                 row.update(place=place, tentative=attempt)
                 spent += row["credits"]
                 banc.save(p.sortie, row)
                 print(f"{'REUSSI' if row['reussi'] else 'rate  '} {name} {seed} {arm} : {row['credits']:.1f} credits, {row['criteres']} {row.get('details', '')} total {spent:.1f} {row['panne'][-300:]}", flush=True)
                 if banc.QUOTA.search(row["panne"]):
                     sys.exit("Plus de credits : arret.")
-                if not row["panne"]:
+                if not row["panne"] or p.max_credits - spent < p.par_tache * (len(arms) - place + 1):
                     break
                 time.sleep(banc.PAUSE)
     print(f"Termine : {spent:.1f} credits.")
+    if p.repeter:
+        rows = [json.loads(x) for x in Path(p.sortie).read_text(encoding="utf-8").split("\n") if x]
+        sys.exit(not rows or any(not r["reussi"] or r["panne"] or not r["credits"] for r in rows))
 
 
 def mkdir(base):

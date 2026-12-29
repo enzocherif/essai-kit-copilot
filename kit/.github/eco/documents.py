@@ -7,16 +7,17 @@
 
 Relancer `preparer` ne relit que les fichiers modifies. Les PDF demandent : pip install pdfplumber
 """
-import argparse, csv, hashlib, io, json, re, sys, unicodedata, zipfile
+import argparse, csv, datetime, hashlib, io, json, re, sys, unicodedata, zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+UNREAD = {".doc": "l'enregistrer en .docx avec Word", ".xls": "l'enregistrer en .xlsx avec Excel", ".xlsb": "l'enregistrer en .xlsx avec Excel", ".rtf": "l'enregistrer en .docx avec Word", ".odt": "l'enregistrer en .docx", ".ods": "l'enregistrer en .xlsx", ".pptx": "l'exporter en PDF", ".ppt": "l'exporter en PDF", ".vsd": "schema, a regarder a la main", ".vsdx": "schema, a regarder a la main"}
 KINDS = {".docx", ".docm", ".xlsx", ".xlsm", ".pdf", ".md", ".txt", ".csv"}
 TWINS = [".docx", ".docm", ".pdf", ".md", ".txt"]  # meme nom : le Word d'abord, car ses tableaux sont exacts
-FORMAT = 1
+FORMAT = 2
 
 
 def cell(text):
@@ -32,6 +33,9 @@ def grid(rows):
 
 
 # ---------------------------------------------------------------- convertir
+SYMBOLS = {0xB1: "±", 0xB3: "≥", 0xA3: "≤", 0xB9: "≠", 0xB0: "°", 0xB4: "×", 0xB8: "÷", 0x6D: "µ", 0x57: "Ω", 0x44: "Δ", 0x64: "δ", 0xAE: "→", 0xDE: "⇒", 0xA5: "∞", 0xBB: "≈", 0xE5: "Σ", 0x70: "π", 0x6C: "λ", 0x61: "α", 0x62: "β", 0xD7: "·", 0xB7: "•"}  # police Symbol
+
+
 def word(path, notes):
     pack = zipfile.ZipFile(path)
     levels, numbered = {}, set()
@@ -54,7 +58,7 @@ def word(path, notes):
                     if up in numbered:
                         numbered.add(key)
                 up = parents.get(up)
-    count, pictures, struck = [0] * 10, [0], [0]
+    count, pictures, struck, symbols = [0] * 10, [0], [0], [0]
 
     def text(node):
         """Le texte tel qu'il s'affiche : insertions gardees, suppressions suivies ignorees."""
@@ -67,6 +71,10 @@ def word(path, notes):
                 out.append(child.text or "")
             elif tag in ("tab", "br", "cr"):
                 out.append(" ")
+            elif tag == "sym":  # un caractere d'une police de symboles
+                symbols[0] += 1
+                code = int(child.get(W + "char") or "0", 16) & 0xFF
+                out.append(SYMBOLS.get(code, f"[symbole {code:02X}]"))
             elif tag == "noBreakHyphen":
                 out.append("-")
             elif tag in ("drawing", "pict", "object"):
@@ -77,6 +85,9 @@ def word(path, notes):
                 if inner.strip() and strike is not None and strike.get(W + "val") not in ("0", "false"):
                     struck[0] += 1
                     inner = f"~~{inner}~~"
+                raised = child.find(f"{W}rPr/{W}vertAlign")
+                if inner.strip() and raised is not None and raised.get(W + "val") in ("superscript", "subscript"):  # 2 puissance -7 ne doit pas devenir 2-7
+                    inner = ("^" if raised.get(W + "val") == "superscript" else "_") + inner.strip()
                 out.append(inner)
             else:
                 out.append(text(child))
@@ -116,6 +127,17 @@ def word(path, notes):
             elif tag in ("sdt", "sdtContent", "ins", "customXml"):
                 yield from blocks(child)
     out = "\n\n".join(filter(None, blocks(ET.fromstring(pack.read("word/document.xml")).find(W + "body"))))
+    edges = []
+    for name in sorted(n for n in pack.namelist() if re.fullmatch(r"word/(header|footer|footnotes|endnotes)\d*\.xml", n)):
+        found = " / ".join(filter(None, (re.sub(r"\s+", " ", text(p)).strip() for p in ET.fromstring(pack.read(name)).iter(W + "p"))))
+        if found and found not in edges:
+            edges.append(found)
+    if edges:
+        out += "\n\n# En-tetes, pieds de page et notes\n\n" + "\n\n".join(edges)
+    if symbols[0]:
+        notes.append(f"{symbols[0]} caracteres speciaux, a verifier")
+    if any(re.match(r"word/comments", n) for n in pack.namelist()):
+        notes.append("des commentaires, non lus")
     if pictures[0]:
         notes.append(f"{pictures[0]} images ou schemas non lus")
     if struck[0]:
@@ -128,8 +150,25 @@ def excel(path, notes):
     names = pack.namelist()
     shared = ["".join(t.text or "" for t in si.iter(ns + "t")) for si in ET.fromstring(pack.read("xl/sharedStrings.xml"))] if "xl/sharedStrings.xml" in names else []
     links = {r.get("Id"): r.get("Target") for r in ET.fromstring(pack.read("xl/_rels/workbook.xml.rels"))}
+    dates, first = set(), datetime.datetime(1899, 12, 30)
+    if "xl/styles.xml" in names:
+        styles = ET.fromstring(pack.read("xl/styles.xml"))
+        custom = {f.get("numFmtId"): re.sub(r'"[^"]*"|\[[^\]]*\]|\\.', "", f.get("formatCode") or "") for f in styles.iter(ns + "numFmt")}
+        for i, x in enumerate(styles.find(ns + "cellXfs") if styles.find(ns + "cellXfs") is not None else []):
+            number = x.get("numFmtId") or "0"
+            if 14 <= int(number) <= 22 or 45 <= int(number) <= 47 or re.search(r"[ymdhs]", custom.get(number, ""), re.I) and not re.search(r"[0#]", custom[number].split(";")[0].replace("ss.0", "")):
+                dates.add(str(i))
+    book = ET.fromstring(pack.read("xl/workbook.xml"))
+    if any(x.get("date1904") in ("1", "true") for x in book.iter(ns + "workbookPr")):
+        first = datetime.datetime(1904, 1, 1)
+    empty = 0
+
+    def moment(number):
+        found = first + datetime.timedelta(days=float(number))
+        found = (found + datetime.timedelta(microseconds=500000)).replace(microsecond=0)
+        return found.strftime("%H:%M:%S") if float(number) < 1 else found.strftime("%Y-%m-%d") if found.time() == datetime.time() else found.strftime("%Y-%m-%d %H:%M:%S")
     out = []
-    for sheet in ET.fromstring(pack.read("xl/workbook.xml")).iter(ns + "sheet"):
+    for sheet in book.iter(ns + "sheet"):
         target = links[sheet.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")]
         target = target.lstrip("/") if target.startswith("/") else "xl/" + target
         if target not in names or "worksheets" not in target:
@@ -143,11 +182,19 @@ def excel(path, notes):
                     col = col * 26 + ord(letter) - 64
                 v = c.find(ns + "v")
                 value = shared[int(v.text)] if c.get("t") == "s" and v is not None else "".join(t.text or "" for t in c.iter(ns + "t")) if c.get("t") == "inlineStr" else v.text or "" if v is not None else ""
+                if c.get("t") in (None, "n") and c.get("s") in dates and re.fullmatch(r"[\d.]+", value):
+                    value = moment(value)
+                empty += c.find(ns + "f") is not None and not value and c.get("t") != "str"
                 line += [""] * (col - 1 - len(line)) + [value]
             if any(x.strip() for x in line):
                 rows.append(line)
         if rows:
-            out.append(f"# {sheet.get('name')}\n\n{grid(rows)}")
+            hidden = sheet.get("state") in ("hidden", "veryHidden")
+            if hidden:
+                notes.append(f"feuille cachee : {sheet.get('name')}")
+            out.append(f"# {sheet.get('name')}{' (feuille cachee)' if hidden else ''}\n\n{grid(rows)}")
+    if empty:
+        notes.append(f"{empty} formules sans valeur : ouvrir et enregistrer le fichier dans Excel")
     return "\n\n".join(out)
 
 
@@ -187,6 +234,8 @@ def pdf(path, notes):
 
 def plain(path):
     raw = path.read_bytes()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16")
     for code in ("utf-8-sig", "cp1252"):
         try:
             return raw.decode(code)
@@ -197,12 +246,21 @@ def plain(path):
 
 def table_file(path):
     text = plain(path)
-    comma = max(";,\t|", key=text[:4000].count)
+    head = [x for x in text.split("\n")[:30] if x.strip()]
+
+    def steady(mark):  # le bon separateur donne le meme nombre de colonnes a chaque ligne
+        wide = [len(r) for r in csv.reader(head, delimiter=mark)]
+        return max(wide, default=0) > 1, sum(w == wide[0] for w in wide) / max(1, len(wide)), max(wide, default=0)
+    comma = max(";\t,|", key=steady)
     rows = [r for r in csv.reader(io.StringIO(text), delimiter=comma) if r]
     return grid(rows) if rows else ""
 
 
 def convert(path, notes):
+    if path.suffix.lower() in (".docx", ".docm", ".xlsx", ".xlsm") and zipfile.is_zipfile(path):
+        main = next((n for n in ("word/document.xml", "xl/workbook.xml") if n in zipfile.ZipFile(path).namelist()), None)
+        if main and b"purl.oclc.org/ooxml" in zipfile.ZipFile(path).read(main)[:4000]:
+            raise RuntimeError("format « Strict Open XML » : l'enregistrer en format normal avec Office")
     kind = path.suffix.lower()
     return word(path, notes) if kind in (".docx", ".docm") else excel(path, notes) if kind in (".xlsx", ".xlsm") else pdf(path, notes) if kind == ".pdf" else table_file(path) if kind == ".csv" else plain(path)
 
@@ -221,8 +279,8 @@ def prepare(folder):
     skipped = {f: min(g, key=lambda x: TWINS.index(x.suffix.lower())) for g in twins.values() for f in g if f != min(g, key=lambda x: TWINS.index(x.suffix.lower()))}
     for f in files:
         name = f.relative_to(folder).as_posix()
-        if f.suffix.lower() == ".doc":
-            print(f"  A FAIRE   {name} : ancien format, l'enregistrer en .docx avec Word")
+        if f.suffix.lower() in UNREAD:
+            print(f"  A FAIRE   {name} : non lu, {UNREAD[f.suffix.lower()]}")
         if f.suffix.lower() not in KINDS or f in skipped:
             continue
         mark = f"{FORMAT} {hashlib.sha256(f.read_bytes()).hexdigest()}"
@@ -233,8 +291,8 @@ def prepare(folder):
         notes = []
         try:
             text = convert(f, notes)
-        except (RuntimeError, OSError, KeyError, ValueError, zipfile.BadZipFile, ET.ParseError) as exc:
-            print(f"  RATE      {name} : {exc or type(exc).__name__}")
+        except Exception as exc:  # un fichier illisible ne doit pas arreter les autres
+            print(f"  RATE      {name} : non lu, {type(exc).__name__} {exc}")
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text + "\n", encoding="utf-8")

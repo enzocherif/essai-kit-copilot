@@ -13,7 +13,7 @@ Vrais modèles, vrai Copilot, vrai compte payant. Les tâches, les corrections e
 | **1. Adapter un parseur C# à un nouveau projet** | 19 documents dans des sous-dossiers, une révision périmée, un compte rendu qui contredit la spécification, des points que seul le document générique décrit | des journaux jamais montrés sont décodés sans une erreur, les anciens projets aussi, la contradiction est signalée |
 | **2. Débloquer une merge request** | quatre causes qui n'apparaissent que l'une après l'autre, une CI lente, une page sur quatre qui plante | le pipeline est vert, sans toucher à la CI ni retirer un test |
 | **3. Travailler sur un site jamais vu** | connexion, session qui expire, pages en panne, noms presque identiques, un piège dans les données | le bon fichier est téléchargé, une seule fiche est créée, avec les bonnes valeurs |
-| **4. Corriger quatre problèmes dans une vraie application .NET** | [eShop](https://github.com/dotnet/eShop), 22 Mo : des symptômes racontés par un support, sans dire où chercher | nos tests cachés passent, ceux d'origine aussi, des tests sont ajoutés |
+| **4. Corriger quatre problèmes dans une vraie application .NET** | [eShop](https://github.com/dotnet/eShop), 22 Mo : des symptômes racontés par un support, sans dire où chercher | nos tests cachés passent, ceux d'origine aussi, au moins trois tests sont ajoutés |
 | **5. Accélérer un tableau de bord** | doublons, corrections de nuit, changement d'heure, valeurs absentes | mêmes chiffres sur une base jamais vue, sans relire les données brutes |
 
 Tout est inventé, sauf eShop. Le numéro de chaque cas change les documents, les valeurs et les pièges.
@@ -39,7 +39,8 @@ La fenêtre est la même des deux côtés, alors que Copilot en ligne de command
 3. **L'étude**, avec des numéros jamais utilisés (1001 et plus). Le nombre de tâches est fixé par le budget restant, d'après le coût moyen des deux côtés ensemble, dans cet ordre : Haiku, GPT-6 Luna, puis Sonnet. Il sera publié ici avant de commencer.
 
 - L'ordre, sans ou avec d'abord, est tiré au sort pour chaque tâche. Chaque tâche part d'une conversation neuve.
-- Une tâche est arrêtée à son plafond de crédits, ou à 45 minutes par message, puis corrigée telle quelle.
+- Une tâche est arrêtée à son plafond de crédits, ou si un message dépasse 45 minutes, puis corrigée telle quelle.
+- Si Copilot ouvre un fichier du programme de l'étude ou de la correction, c'est compté et signalé.
 - Une panne de Copilot est refaite une fois. À la seconde, la tâche est écartée des deux côtés, et c'est dit.
 - Aucun essai n'est ajouté après avoir vu les résultats.
 
