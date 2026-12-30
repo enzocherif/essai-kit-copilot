@@ -290,6 +290,18 @@ def excel_etroit_puis_large(d):
     f=lambda a:[["Message","ID","Periode"],*[[f"M{i}",f"0x{i}",100] for i in range(8)],[],["Champ","Type","Octet","Echelle","Min"],["Vitesse","uint16",0,a,0],["Mode","uint8",2,1,0]]
     X(d/"A.xlsx",f(0.1)); X(d/"B.xlsx",f(0.5))
 
+@cas
+def pdf_valeurs_empilees(d):
+    """« 0 » et « 1 » l'un sous l'autre dans une seule cellule, comme dans les documents ERTMS."""
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Table
+    from reportlab.lib.styles import getSampleStyleSheet
+    for n, last in (("A", "Commanded"), ("B", "Applied")):
+        t = Table([["Name", "Value", "Meaning"], ["Special/reserved\nvalue", "0\n1", f"Not commanded\n{last}"]], colWidths=[120, 14 * 3, 200])
+        t.setStyle([("GRID", (0, 0), (-1, -1), .5, colors.black)])
+        SimpleDocTemplate(str(d / f"{n}.pdf")).build([Paragraph("1.1 Brake", getSampleStyleSheet()["Heading1"]), t])
+
+
 # ce que le rapport doit contenir ; « - » devant : ce qu'il ne doit pas contenir
 WANT = {
     "ordre": ["ORDRE", "Vitesse"], "bandes": ["Octet 0 -> Octet 1"], "deux_messages": ["RETIRE   Champ=Mode", "AJOUTE   Champ=Mode"], "excel_titre": ["Octet : 2 -> 3", "0.1 -> 0.5"], "excel_deux_tableaux": ["0.1 -> 0.5"],
@@ -299,7 +311,7 @@ WANT = {
     "matrice": ["AJOUTE   A=0"], "perime": ["RETIRE   Champ=Mode"], "dossiers": ["bus.doc NON LU", "icd.xml NON LU"], "dossiers_csv": ["AJOUTE   Champ=Verrou", "RETIRE   Champ=Verrou"], "zone_texte": ["Vitesse , 4"], "auto_numero": ["[ ] » -> « Option CRC : [x]"], "revision": ["RETIRE   Champ=Position"],
     "excel_titre_inconnu": ["0.1 -> 0.5"], "message_0x": ["0x12 Etat des portes -> Message 0x13", "0A2h"], "fusion_excel": ["ORDRE"], "entete_une_ligne": ["100 ms -> 200 ms"], "exig_valeurs": ["- 40 a 85 -> Plage de 40", "10.0.0.10", "≠ 1"], "exig_deplacee": ["DEPLACE  SRS-007"], "equation": ["(1)/(28)", "12^8"],
     "ids_numerotes": ["ORDRE", "numeros automatiques"], "bits_dupliques": ["AJOUTE   Champ=Reserved"], "pdf_titre_par_page": ["Telegramme 104 » -> « Telegramme 204"], "pdf_haut_repete": ["Periode : 100 ms » -> « (rien)", "-Texte 3"], "pdf_fiches": ["Periode : 100 ms » -> « (rien)"], "pdf_couche": ["texte couche non lu"],
-    "pdf_image": ["images non lues"], "fichier_supprime": ["q.docx NON LU"], "excel_etroit_puis_large": ["0.1 -> 0.5"], "nom_espaces": ["1 -> 2"], "dupliquee": ["AJOUTE   Champ=Etat"],
+    "pdf_valeurs_empilees": ["RETIRE   Value=1, Meaning=Commanded", "AJOUTE   Value=1, Meaning=Applied"], "pdf_image": ["images non lues"], "fichier_supprime": ["q.docx NON LU"], "excel_etroit_puis_large": ["0.1 -> 0.5"], "nom_espaces": ["1 -> 2"], "dupliquee": ["AJOUTE   Champ=Etat"],
 }
 
 

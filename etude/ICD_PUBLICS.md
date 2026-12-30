@@ -41,4 +41,6 @@ L'outil n'avait pas été réglé sur ceux-ci.
 - **Registres Victron, 3.50 contre 3.66** : 100 lignes ajoutées, 1 retirée, 26 changées, selon un programme séparé. `documents.py` les trouve toutes, sans fausse alerte. Il a fallu lui apprendre que ces fichiers `.xlsx` sont en fait du texte.
 - **ICD radar 2620002Y** (une seule version) : converti proprement, tableaux d'octets compris.
 
-**Limites.** L'outil a été corrigé sur ces mêmes quinze paires : le résultat sera sans doute un peu moins bon sur des documents jamais vus. Les schémas ne sont pas comparés. Pour l'ICD GPS, personne n'a relevé à la main tous les changements de ces trois versions : on ne sait donc pas combien ont pu être manqués. Un tableau sans traits verticaux est lu comme du texte, pas comme un tableau. ERTMS n'a pas encore été essayé.
+- **ERTMS, SUBSET-027 3.3.0** (une seule version pour l'instant) : les 88 numéros de paragraphe sont tous là. Mais des valeurs empilées dans une cellule étaient collées : « 0 » puis « 1 » devenait « 01 ». Corrigé après coup : une ligne par valeur, en face de son libellé.
+
+**Limites.** L'outil a été corrigé sur ces mêmes quinze paires : le résultat sera sans doute un peu moins bon sur des documents jamais vus. Les schémas ne sont pas comparés. Pour l'ICD GPS, personne n'a relevé à la main tous les changements de ces trois versions : on ne sait donc pas combien ont pu être manqués. Un tableau sans traits verticaux est lu comme du texte, pas comme un tableau. ERTMS n'a pas encore été comparé entre deux versions.

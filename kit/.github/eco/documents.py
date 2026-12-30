@@ -275,13 +275,27 @@ def pdf_table(page, table, every):
     out, part = [], []
     for row in table.rows:
         values = [pdf_cell(plain_page, c) for c in row.cells]
-        part += [values] if any(values) or not part else []
+        part += stacked(plain_page, row.cells, values) if any(values) or not part else []
         for t in sorted((t for t in inner if row.bbox[1] <= (t.bbox[1] + t.bbox[3]) / 2 <= row.bbox[3]), key=lambda t: t.bbox[1]):
             out += [part, [[pdf_cell(page, c) for c in x.cells] for x in t.rows]]
             part = [list(out[0][0])]
     if len(part) > 1 or not out:
         out.append(part)
     return [(table.bbox[1] + n * .001, x) for n, x in enumerate(out)]
+
+
+def stacked(page, boxes, values):
+    """Des valeurs empilees dans une seule cellule, « 0 » puis « 1 », en face de leurs libelles : une ligne pour chacune."""
+    if not any(re.fullmatch(r"\d+(?: \d+)+", v or "") for v in values):
+        return [values]
+    lines = [page.within_bbox((max(c[0], page.bbox[0]), max(c[1], page.bbox[1]), min(c[2], page.bbox[2]), min(c[3], page.bbox[3])), strict=False).extract_text_lines(strip=True, x_tolerance_ratio=.15) if c else [] for c in boxes]
+    marks = next((x for x, v in zip(lines, values) if re.fullmatch(r"\d+(?: \d+)+", v or "") and len(x) > 1 and all(y["text"].isdigit() for y in x)), [])
+    faces = [bool(marks) and len(x) == len(marks) and all(abs(a["top"] - b["top"]) < 4 for a, b in zip(x, marks)) for x in lines]
+    if faces[0] and any(x["text"][:1].islower() for x in lines[0][1:]):  # « Special/reserved », puis « value » : un seul intitule
+        faces[0] = False
+    if sum(faces) < 2:  # rien en face : on ne decoupe pas
+        return [values]
+    return [[x[n]["text"] if face else v if not n else "" for x, v, face in zip(lines, values, faces)] for n in range(len(marks))]
 
 
 def pdf_cell(page, box):
@@ -295,7 +309,7 @@ def pdf_cell(page, box):
     edge, out = min(x["x0"] for x in lines) - box[0], lines[0]["text"]
     for before, line in zip(lines, lines[1:]):
         letter = line["chars"][0]["x1"] - line["chars"][0]["x0"]
-        full = " " not in before["text"].strip() and before["x1"] + letter > box[2] - max(edge, 1) - .5
+        full = " " not in before["text"].strip() and before["x1"] + letter > box[2] - max(edge, 1) - .5 and not (before["text"].isdigit() and line["text"].isdigit() and len(line["text"]) >= len(before["text"]))  # « 0 » puis « 1 » : deux valeurs, pas « 01 »
         out += line["text"] if full or re.search(r"\w-$", out) else " " + line["text"]  # « E- » puis « Mail »
     return out
 
