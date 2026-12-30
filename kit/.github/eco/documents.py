@@ -281,28 +281,91 @@ def pdf_table(page, table, every):
             part = [list(out[0][0])]
     if len(part) > 1 or not out:
         out.append(part)
-    return [(table.bbox[1] + n * .001, x) for n, x in enumerate(out)]
+    return [(table.bbox[1] + n * .001, Part(x, table if len(out) == 1 else None)) for n, x in enumerate(out)]
+
+
+class Part(list):
+    """Les lignes d'un tableau de PDF, avec la place de ses colonnes."""
+    def __init__(self, rows, table=None):
+        super().__init__(rows)
+        self.left, self.right = sorted({c[0] for c in table.cells}) if table else [], table.bbox[2] if table else 0
+
+
+def closing(page, tables):
+    """Une ligne coupee par la page n'a pas de bord en haut ou en bas : ce bord, la ou s'arretent les traits verticaux du tableau."""
+    lines, upright = [], [e for e in page.edges if e["orientation"] == "v" and e["bottom"] - e["top"] > 3]
+    flat = [e for e in page.edges if e["orientation"] == "h" and e["x1"] - e["x0"] > 15]  # pas les petits carres des coins
+    for columns in {tuple(sorted({round(c[0]) for c in t.cells} | {round(t.bbox[2])})) for t in tables}:
+        for side, other in (("top", "bottom"), ("bottom", "top")):
+            stops = [{round(e[side]) for e in upright if abs(e["x0"] - x) < 3 and not any(f is not e and abs(f["x0"] - e["x0"]) < 1.5 and abs(f[other] - e[side]) < 3 for f in upright)} for x in columns]
+            for y in set().union(*stops):
+                if sum(any(abs(y - z) < 3 for z in x) for x in stops) >= 2 and not any(abs(e["top"] - y) < 4 and e["x0"] < columns[-1] and e["x1"] > columns[0] for e in flat + lines):
+                    lines.append({"object_type": "line", "orientation": "h", "x0": columns[0], "x1": columns[-1], "top": y, "bottom": y, "width": columns[-1] - columns[0], "height": 0})
+    return lines
+
+
+def tighten(rows):
+    """Deux colonnes voisines jamais remplies en meme temps n'en font qu'une : des cellules decalees par le dessin du tableau."""
+    k = 1
+    while len(rows) > 2 and k + 1 < len(rows[0]):
+        if any(x[k] and x[k + 1] for x in rows) or not any(x[k + 1] for x in rows):
+            k += 1
+        else:
+            for x in rows:
+                x[k:k + 2] = [x[k] or x[k + 1]]
+    return rows
+
+
+def aligned(last, piece):
+    """La suite d'un tableau peut avoir moins de colonnes, ou plus, que son debut : on les remet en face, d'apres leur place dans la page."""
+    if len(last[0]) == len(piece[0]):
+        return True
+    if not (getattr(last, "left", 0) and getattr(piece, "left", 0)) or len(last.left) != len(last[0]) or len(piece.left) != len(piece[0]) or abs(last.right - piece.right) > 4:
+        return False
+    few, many = sorted((last, piece), key=lambda t: len(t.left))
+    places = [next((k for k, x in enumerate(many.left) if abs(x - y) < 4), None) for y in few.left]
+    if None in places or len(few.left) < 2:
+        return False
+    few[:] = [[row[places.index(k)] if k in places else "" for k in range(len(many.left))] for row in few]
+    few.left = many.left
+    return True
+
+
+CODE = r"(?:Bit )?(?:0x)?[\dA-F]+(?: ?(?:-|–|…|\.{2,3}) ?[\dA-F]+)?|[01x]+(?: [01x]+)*|…"
 
 
 def stacked(page, boxes, values):
     """Des valeurs empilees dans une seule cellule, « 0 » puis « 1 », en face de leurs libelles : une ligne pour chacune."""
-    if not any(re.fullmatch(r"\d+(?: \d+)+", v or "") for v in values):
+    if not any(re.match(r"(?:Bit )?[\dx]+\W", v or "") for v in values):
         return [values]
-    lines = [page.within_bbox((max(c[0], page.bbox[0]), max(c[1], page.bbox[1]), min(c[2], page.bbox[2]), min(c[3], page.bbox[3])), strict=False).extract_text_lines(strip=True, x_tolerance_ratio=.15) if c else [] for c in boxes]
-    marks = next((x for x, v in zip(lines, values) if re.fullmatch(r"\d+(?: \d+)+", v or "") and len(x) > 1 and all(y["text"].isdigit() for y in x)), [])
-    faces = [bool(marks) and len(x) == len(marks) and all(abs(a["top"] - b["top"]) < 4 for a, b in zip(x, marks)) for x in lines]
+    lines = [inside_of(page, c).extract_text_lines(strip=True, x_tolerance_ratio=.15) if c else [] for c in boxes]
+    codes = [x for x in lines if len(x) > 1 and all(re.fullmatch(CODE, y["text"]) for y in x)]
+    if not codes:
+        return [values]
+    marks = max(codes, key=len)
+    near = lambda x, m: next((k for k, y in enumerate(x) if abs(y["top"] - m["top"]) < 4), None)
+    faces = [bool(x) and near(x, marks[0]) == 0 and None not in [near(x, m) for m in marks] for x in lines]
     if faces[0] and any(x["text"][:1].islower() for x in lines[0][1:]):  # « Special/reserved », puis « value » : un seul intitule
         faces[0] = False
     if sum(faces) < 2:  # rien en face : on ne decoupe pas
         return [values]
-    return [[x[n]["text"] if face else v if not n else "" for x, v, face in zip(lines, values, faces)] for n in range(len(marks))]
+    out = []
+    for n, m in enumerate(marks):
+        until = marks[n + 1]["top"] - 4 if n + 1 < len(marks) else 1e9
+        out.append([" ".join(y["text"] for y in x if m["top"] - 4 < y["top"] <= until) if face else v if not n else "" for x, v, face in zip(lines, values, faces)])
+    return out
+
+
+def inside_of(page, box):
+    """Les lettres dont le milieu est dans la cellule : la premiere touche parfois le trait."""
+    return page.filter(lambda o: o["object_type"] == "char" and box[0] <= (o["x0"] + o["x1"]) / 2 <= box[2] and box[1] <= (o["top"] + o["bottom"]) / 2 <= box[3])
 
 
 def pdf_cell(page, box):
     """Le texte d'une cellule. Un mot trop long pour la colonne est coupe par le PDF : on le recolle, sans coller deux mots."""
     if not box:
         return ""
-    part = page.within_bbox((max(box[0], page.bbox[0]), max(box[1], page.bbox[1]), min(box[2], page.bbox[2]), min(box[3], page.bbox[3])), strict=False)
+    part = inside_of(page, box)
     lines = part.extract_text_lines(strip=True, return_chars=True, x_tolerance_ratio=.15)
     if not lines:
         return ""
@@ -319,13 +382,13 @@ def joined(last, piece):
     same = lambda a, b: [plain_value(x) for x in a] == [plain_value(x) for x in b]
     while piece and any(same(piece[0], x) for x in last[:2]):
         piece = piece[1:]
-    if piece and len(last) == 1 and 0 < len([x for x in piece[0] if x]) <= len(piece[0]) // 2 and not any(re.search(r"\d", x) for x in piece[0]):
+    if piece and len(last) == 1 and (not piece[0][0] or last[0][0].endswith("-") or not getattr(last, "left", 0)) and 0 < len([x for x in piece[0] if x]) <= len(piece[0]) // 2 and not any(re.search(r"\d", x) for x in piece[0]):
         last[0], piece = [a + b for a, b in zip(last[0], piece[0])], piece[1:]  # l'en-tete elle-meme est coupee
     if piece and len(last) > 1:
         filled = [k for k, x in enumerate(piece[0]) if x]
         shape = lambda x: re.sub(r"\d+", "#", x)
         fresh = bool(re.search(r"\d", piece[0][0])) and shape(piece[0][0]) == shape(last[-1][0])  # « Eu.X.12 » apres « Eu.X.11 » : une nouvelle ligne
-        if not fresh and filled and filled != [0] and len(filled) <= len(piece[0]) // 2 and all(last[-1][k] for k in filled):
+        if not fresh and filled and filled != [0] and len(filled) <= len(piece[0]) // 2 and all(last[-1][k] for k in filled) and not re.fullmatch(CODE, piece[0][filled[0]]):  # « Bit 23 » apres « Bit 22 » : une nouvelle ligne
             for k in filled:
                 last[-1][k] += ("" if re.search(r"_\w*$", last[-1][k]) else " ") + piece[0][k]
             piece = piece[1:]
@@ -346,7 +409,7 @@ def pdf(path, notes):
         import pdfplumber
     except ImportError:
         raise RuntimeError("PDF non converti : lancer d'abord `python -m pip install pdfplumber`")
-    out, empty, last, pages, turned, images = [], 0, None, [], [], 0
+    out, empty, last, pages, turned, images, before = [], 0, None, [], [], 0, []
     with pdfplumber.open(path) as doc:
         letters = [c for page in doc.pages[:30] for c in page.chars]
         usual, bold = Counter(round(c["size"], 1) for c in letters).most_common(1)[0][0] if letters else 0, lambda c: re.search("bold|black|heavy", c["fontname"], re.I)
@@ -355,6 +418,9 @@ def pdf(path, notes):
             if aside:  # un texte couche sortirait en charabia
                 page = page.filter(lambda o: o["object_type"] != "char" or o["upright"])
             tables = page.find_tables()
+            missing = closing(page, tables + before)
+            tables = page.find_tables({"explicit_horizontal_lines": missing}) if missing else tables
+            before = tables[-1:]
             boxes = [t.bbox for t in tables]
             inside = lambda o: any(b[0] <= (o["x0"] + o["x1"]) / 2 <= b[2] and b[1] <= (o["top"] + o["bottom"]) / 2 <= b[3] for b in boxes)
             pieces = [(line["top"], line) for line in page.filter(lambda o: o["object_type"] != "char" or not inside(o)).extract_text_lines(x_tolerance_ratio=.15)]
@@ -375,6 +441,7 @@ def pdf(path, notes):
             summary = len(entries) >= 5 and sum(entries) >= .8 * len(entries)  # une table des matieres
             common_edge = lambda x, side: any(e[0] == side and often[e] >= max(3, len(pages) * (.5 if isinstance(x[0], list) else .2)) for e in x[1])
             top_run = next((n for n, x in enumerate(page) if not common_edge(x, "haut")), len(page))
+            start = next((n for n, x in enumerate(page) if not common_edge(x, "haut")), 0)
             low_run = next((n for n, x in enumerate(reversed(page)) if not common_edge(x, "bas")), len(page))
             for n_piece, (piece, edge) in enumerate(page):
                 edge = edge if n_piece < top_run or n_piece >= len(page) - low_run else set()
@@ -383,7 +450,7 @@ def pdf(path, notes):
                     seen.setdefault(edge, " / ".join(c for r in piece for c in r if c) if isinstance(piece, list) else piece["text"])
                     continue
                 if isinstance(piece, list):
-                    if last and out and out[-1] is last and len(last[0]) == len(piece[0]):  # suite du tableau de la page d'avant
+                    if last and out and out[-1] is last and (len(last[0]) == len(piece[0]) or n_piece == start and aligned(last, piece)):  # suite du tableau de la page d'avant
                         joined(last, piece)
                     elif last and out and out[-1] is last and len(last) == 1 and len(piece[0]) > len(last[0]) and any(piece[0]):  # la page coupe une en-tete sur deux lignes
                         lead, span = next(k for k, x in enumerate(piece[0]) if x), len(piece[0]) - len(last[0])
@@ -412,7 +479,7 @@ def pdf(path, notes):
         notes.append(f"texte couche non lu, pages {', '.join(map(str, turned))}")
     if empty:
         notes.append(f"{empty} pages sans texte (images scannees ?)")
-    return "\n\n".join(grid(x) if isinstance(x, list) else x for x in out)
+    return "\n\n".join(grid(tighten(x)) if isinstance(x, list) else x for x in out).replace("\uf0b7", "•").replace("\uf02d", "-")
 
 
 def plain(path):
