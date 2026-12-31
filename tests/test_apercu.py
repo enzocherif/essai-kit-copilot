@@ -147,8 +147,8 @@ def test_mesures_a_virgule_decimale(tmp_path):
 
 
 @pytest.mark.parametrize("cells, low, high, said", [
-    (['"12,345"', '"13,500"', '"1,234,567"'], "12345", "1234567", ""), (['950', '"1,100"', '"2,250"'], "950", "2250", "un millier"),
-    (['"0,512"', '"1,100"', '"2,250"'], "0.512", "2.25", ""), (['"1,100"', '"2,250"', '"3,500"'], "1.1", "3.5", "une decimale"),
+    (['"12,345"', '"13,500"', '"1,234,567"'], "12345", "1234567", ""), (['950', '"1,100"', '"2,250"'], "950", "2250", ""),
+    (['"0,512"', '"1,100"', '"2,250"'], "0.512", "2.25", ""), (['"1,100"', '"2,250"', '"3,500"'], "1100", "3500", "un millier"),
     (['"1.100,50"', '"2.200,75"', '"900,10"'], "900.1", "2200.75", ""), (["1\u00a0100,50".join('""'), "2\u202f200,75".join('""'), '"900,10"'], "900.1", "2200.75", ""),
     (["1.100", "2.250", "3.500"], "1.1", "3.5", "")])
 def test_milliers(tmp_path, cells, low, high, said):
@@ -229,3 +229,8 @@ def test_grande_liste_json_et_balise_repetee(tmp_path):
     assert "| int | 5000" in see(tmp_path, "l.json", json.dumps({"a": {"b": {"c": list(range(5000))}}}))
     text = see(tmp_path, "x.xml", "<r>" + "".join(f"<o id='{n}'><tag>a</tag><tag>b</tag></o>" for n in range(20)) + "</r>")
     assert "« tag » est repete" in text
+
+
+def test_virgule_ambigue_dans_un_fichier_a_points_virgules(tmp_path):
+    text = see(tmp_path, "n.csv", "nom;prix\n" + "".join(f"objet{n};{n % 8 + 1},{n % 7 + 1}00\n" for n in range(90)))
+    assert "peut avoir une virgule decimale" in text and "une decimale" in text and "| 1.1 … " in text

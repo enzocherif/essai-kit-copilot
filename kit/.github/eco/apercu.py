@@ -160,17 +160,18 @@ class Column:
         self.last = value
         self.span = [value if self.span[0] is None or value < self.span[0] else self.span[0], value if self.span[1] is None or value > self.span[1] else self.span[1]]
 
-    def settle(self):
-        """« 1,100 » vaut 1 100 si d'autres valeurs de la colonne separent surement les milliers ainsi, sinon 1,1. Rend une valeur restee douteuse."""
+    def settle(self, english):
+        """« 1,100 » vaut 1 100 si d'autres valeurs de la colonne separent surement les milliers ainsi, sinon 1,1.
+        `english` : le fichier separe ses colonnes par des virgules, donc une virgule entre guillemets separe plutot des milliers. Rend une valeur restee douteuse."""
         doubt = ""
         for shape, (high, low) in self.unsure.items():
             mark = shape[1]
-            whole = mark == "," and self.styles["entier"] and not self.styles["decimal,"] and self.styles[shape] >= 5  # 950, puis 1,100
+            whole = mark == "," and not self.styles["decimal,"] and (english or self.styles["entier"] and self.styles[shape] >= 5)  # 950, puis 1,100
             times = 1000 if self.styles["mille" + mark] > self.styles["decimal" + mark] or whole and not self.styles["mille."] else 1
             self.sample = [float(v) * times if isinstance(v, Unsure) and v.shape == shape else v for v in self.sample]
             self.high = sorted(self.high + [(float(v) * times, n, t) for v, n, t in high])[-6:]
             self.low = sorted(self.low + [(float(v) * times, n, t) for v, n, t in low])[-6:]
-            if mark == "," and not self.styles["mille,"] and not self.styles["decimal,"]:
+            if mark == "," and not self.styles["mille,"] and not self.styles["decimal,"] and not (english and self.styles["entier"]):
                 doubt = high[0][2], times
         self.unsure = {}
         return doubt
@@ -253,6 +254,7 @@ class View:
     """Ce qui sera affiche : un titre, un tableau, des remarques."""
     def __init__(self, a):
         self.a, self.remarks, self.end = a, [], time.time() + a.secondes
+        self.english = False
         self.stopped, self.errors = "", False  # errors : des erreurs du journal sont deja affichees
 
     def say(self, weight, text, name="", kind=""):
@@ -397,7 +399,7 @@ def table_of(view, cols, word):
     """Le tableau des colonnes, puis les remarques."""
     names = Counter(c.name for c in cols)
     for c in cols:
-        doubt = c.settle()
+        doubt = c.settle(view.english)
         if doubt:
             view.say(6, f"« {view.value(doubt[0])} » peut avoir une virgule decimale ou separer les milliers : lu ici comme {'un millier' if doubt[1] > 1 else 'une decimale'}", c.name, "avec une virgule ambigue")
     for name, n in names.items():
@@ -987,7 +989,7 @@ def look():
             print(f"XML casse : {exc}")
             return
     elif (mark := delimiter(text)) and not (stamp_of(text)[0] and sum(bool(LEVEL.search(x[:120])) for x in text) > .5 * len(text)):
-        quotes = [0]
+        quotes, view.english = [0], mark == ","
 
         def clean():
             for x in lines():
