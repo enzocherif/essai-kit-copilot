@@ -81,7 +81,7 @@ def test_azure_pull_request(repo):
     fake = Fake({})
     sha = repo(f"{fake.url}/Equipe/Mon%20Projet/_git/Depot")
     fake.routes = azure(sha)
-    code, text = run(repo.folder, "--apres-echec", "99", AZURE_DEVOPS_EXT_PAT="secret")
+    code, text = run(repo.folder, "--apres-echec", "99", AZURE_DEVOPS_EXT_PAT="secret", AZURE_DEVOPS_URL=fake.url)
     assert code == 1 and "=== Verifier / Tests Windows / dotnet test : Failed ApiTests.Total" in text and "Attendu 5, recu 6" in text
     assert "Preparer" not in text and "Finishing" not in text and len(text) < 1500 and "2026-12-31T" not in text
     assert fake.seen[0][1]["Authorization"] == "Basic OnNlY3JldA=="
@@ -91,9 +91,9 @@ def test_azure_reussi_et_page_de_connexion(repo):
     fake = Fake({})
     sha = repo(f"{fake.url}/Equipe/Mon%20Projet/_git/Depot")
     fake.routes = azure(sha, "succeeded")
-    assert run(repo.folder)[0] == 0
+    assert run(repo.folder, AZURE_DEVOPS_URL=fake.url)[0] == 0
     fake.routes = {"/": (203, "<html>Sign In</html>")}
-    code, text = run(repo.folder)
+    code, text = run(repo.folder, AZURE_DEVOPS_URL=fake.url)
     assert code == 2 and "demande de se connecter" in text and "AZURE_DEVOPS_EXT_PAT" in text
 
 
@@ -129,7 +129,7 @@ def test_github_journal_ailleurs_sans_le_jeton(repo):
     sha = repo(f"{fake.url}/moi/outil.git", {".github/workflows/a.yml": "x"})
     fake.routes = github(sha, store.url)
     store.routes = fake.routes
-    code, text = run(repo.folder, GH_ENTERPRISE_TOKEN="secret")
+    code, text = run(repo.folder, GH_ENTERPRISE_TOKEN="secret", GH_HOST=fake.url)
     assert code == 1 and "=== windows : Lancer les tests" in text and "FAILED test_a.py::test_total" in text and "rapport" not in text and "checkout" not in text
     assert "Style : success" in text and "secret" not in text
     assert fake.seen[0][1]["Authorization"] == "Bearer secret"
@@ -182,3 +182,53 @@ def test_un_depot_ne_choisit_pas_ou_va_le_jeton(repo):
 def test_cause_donnee_par_gradle():
     log = "\n".join(["* What went wrong:", "Could not determine the dependencies of task ':core:jar'.", *["suite"] * 9])
     assert "2: Could not determine" in W.useful(log, 3)
+
+
+@pytest.mark.parametrize("path, env, names", [("x/y.git", {"GITLAB_TOKEN": "SECRET"}, {".gitlab-ci.yml": "x"}), ("o/p/_git/d", {"AZURE_DEVOPS_EXT_PAT": "SECRET"}, {}),
+                                              ("x/y.git", {"GH_ENTERPRISE_TOKEN": "SECRET", "GITHUB_TOKEN": "SECRET"}, {".github/workflows/a.yml": "x"})])
+def test_jeton_jamais_envoye_a_un_serveur_inconnu(repo, path, env, names):
+    thief = Fake({"/": {}})
+    repo(f"{thief.url}/{path}", names)
+    code, text = run(repo.folder, "--verifier", **env)
+    assert code == 2 and "Serveur inconnu : 127.0.0.1" in text and "SECRET" not in text and not thief.seen
+
+
+def test_serveurs_reconnus(monkeypatch, tmp_path):
+    for name in ("GITLAB_HOST", "GH_HOST", "AZURE_DEVOPS_URL"):
+        monkeypatch.delenv(name, raising=False)
+    assert W.trusted("gitlab", "http://gitlab.com") == "https://gitlab.com"  # jamais en clair
+    assert not W.trusted("gitlab", "https://gitlab.com.voleur.fr") and not W.trusted("github", "https://github.voleur.fr") and not W.trusted("azure", "https://dev.azure.com.fr")
+    assert W.recognize("https://codeberg.org", "a/b", tmp_path) == "" == W.recognize("https://bitbucket.org", "a/b", tmp_path)
+    monkeypatch.setenv("GITLAB_HOST", "git.exemple.com")
+    assert W.recognize("https://git.exemple.com", "a/b", tmp_path) == "gitlab"
+    assert W.trusted("gitlab", "https://git.exemple.com:8443") == "https://git.exemple.com:8443" and W.trusted("gitlab", "http://git.exemple.com") == "https://git.exemple.com"
+    assert W.parse("/srv/x.git") == W.parse("../x.git") == W.parse("C:/repos/x.git") == W.parse("C:\\repos\\x") == W.parse("file:///srv/x.git") == ("", "")
+
+
+def test_jeton_mal_copie(repo):
+    repo("https://gitlab.com/a/b.git")
+    code, text = run(repo.folder, "--verifier", GITLAB_TOKEN="AAA\nBBB")
+    assert code == 2 and "GITLAB_TOKEN contient" in text and "AAA" not in text and "BBB" not in text
+
+
+def test_etape_toleree_puis_vraie_erreur():
+    line = lambda t, x: f"2026-12-31T00:00:{t:02}.0000000Z {x}\n"
+    log = line(1, "##[group]Run lint") + line(1, "##[error]style") + line(9, "##[group]Run pytest") + line(9, "AssertionError: 3 != 4") + line(9, "##[error]exit 1") + line(20, "##[group]Run menage") + line(20, "##[error]absent")
+    text = W.failed_step(log, "2026-12-31T00:00:09Z")
+    assert "3 != 4" in text and "style" not in text and "absent" not in text
+    assert "style" in W.failed_step(log)
+
+
+def test_echec_tolere_ne_fait_pas_partir_avant_la_fin(repo):
+    fake = Fake({})
+    sha = repo(f"{fake.url}/moi/outil.git", {".github/workflows/a.yml": "jobs:\n  a:\n    continue-on-error: true\n"})
+    fake.routes = github(sha, fake.url)
+    base = "/api/v3/repos/moi/outil/actions/runs/2"
+    end = fake.routes[base]
+    fake.routes[base] = lambda n: {**end, "status": "in_progress", "conclusion": None} if n < 5 else {**end, "conclusion": "success"}
+    assert run(repo.folder, "--apres-echec", "0", GH_HOST=fake.url)[0] == 0
+
+
+def test_lignes_repetees_une_seule_fois():
+    text = W.useful("debut\n\n" + "a.c:1: error: boom\n" * 30 + "fin\n" * 5, 5)
+    assert text.count("boom") == 1 and "3: a.c:1: error: boom  (30 fois)" in text

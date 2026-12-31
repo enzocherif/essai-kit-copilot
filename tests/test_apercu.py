@@ -132,3 +132,100 @@ def test_autres_fichiers(tmp_path):
     for i in range(6):
         (tmp_path / f"jour_{i}.txt").write_text("x" * (1000 if i != 4 else 3))
     assert "6 x  jour_#.txt" in look(tmp_path) and "Tres petits : jour_4.txt" in look(tmp_path)
+
+
+def see(folder, name, data, *args):
+    (folder / name).write_bytes(data if isinstance(data, bytes) else data.encode())
+    return look(folder / name, *args)
+
+
+def test_mesures_a_virgule_decimale(tmp_path):
+    text = see(tmp_path, "m.csv", "temps;pression;debit\n" + "".join(f"0,{n % 90 + 10};1,{n % 80 + 10};5,33\n" for n in range(300)))
+    assert "separateur « ; », " in text and "3 colonnes" in text and "temps | nombre" in text and "sans noms" not in text
+    text = see(tmp_path, "s.csv", "".join(f"0,{n % 90 + 10};1,{n % 80 + 10};5,33\n" for n in range(300)))
+    assert "separateur « ; »" in text and "3 colonnes" in text
+
+
+@pytest.mark.parametrize("cells, low, high, said", [
+    (['"12,345"', '"13,500"', '"1,234,567"'], "12345", "1234567", ""), (['950', '"1,100"', '"2,250"'], "950", "2250", "un millier"),
+    (['"0,512"', '"1,100"', '"2,250"'], "0.512", "2.25", ""), (['"1,100"', '"2,250"', '"3,500"'], "1.1", "3.5", "une decimale"),
+    (['"1.100,50"', '"2.200,75"', '"900,10"'], "900.1", "2200.75", ""), (["1\u00a0100,50".join('""'), "2\u202f200,75".join('""'), '"900,10"'], "900.1", "2200.75", ""),
+    (["1.100", "2.250", "3.500"], "1.1", "3.5", "")])
+def test_milliers(tmp_path, cells, low, high, said):
+    text = see(tmp_path, "n.csv", "nom,prix\n" + "".join(f"objet{n},{cells[n % 3]}\n" for n in range(90)))
+    row = next(x for x in text.split("\n") if x.startswith("prix |"))
+    assert "| nombre |" in row and f"| {low} … " in row and f"… {high} |" in row, row
+    assert (said in text) if said else "virgule ambigue" not in text and "peut avoir une virgule" not in text
+    assert "types melanges" not in text
+
+
+@pytest.mark.parametrize("titles", ["pays,2020,2021,2022", "id,a,a,b"])
+def test_titres_avec_annees_ou_doublons(tmp_path, titles):
+    text = see(tmp_path, "t.csv", titles + "\n" + "".join(f"p{n},{n * 3},{n * 5 + 1},{n * 7 + 2}\n" for n in range(300)))
+    assert "300 lignes de donnees" in text and "sans noms" not in text
+    assert "« a » : 2 colonnes portent ce nom" in text or "2020" in titles
+
+
+def test_colonne_d_annees_sans_titre(tmp_path):
+    assert "sans noms de colonnes" in see(tmp_path, "t.csv", "".join(f"ville{n},{2000 + n % 20},{n}\n" for n in range(100)))
+
+
+def test_erreur_sans_heure_visible(tmp_path):
+    text = see(tmp_path, "a.log", "".join(f"2024-03-01 00:{n // 60:02}:{n % 60:02} INFO hello {n}\n" for n in range(300)) + "FATAL: out of memory\n")
+    assert "FATAL: out of memory" in text and "FATAL 1" in text and "ecrites sans heure" in text and "suite" not in text
+
+
+def test_deux_formats_d_heure(tmp_path):
+    text = see(tmp_path, "a.log", "".join(f"2024-03-01 00:{n % 60:02}:00 INFO hello\n10.0.0.1 - [01/Mar/2024:00:{n % 60:02}:00] GET /a\n" for n in range(50)))
+    assert "suite" not in text and "heure ecrite autrement" in text
+
+
+def test_pas_d_erreur_inventee(tmp_path):
+    text = see(tmp_path, "a.log", "".join(f"build {n}: no error\n" for n in range(300)))
+    assert "Erreurs" not in text and "ERROR" not in text
+    text = see(tmp_path, "b.log", "".join(f"2024-03-01 00:{n // 60:02}:{n % 60:02} [trace=ab{n}] ERROR payment refused\n" for n in range(100)) + "2024-03-01 01:00:00 compilation finished with 12 errors\n")
+    assert "ERROR 100" in text and "TRACE" not in text and "12 errors" in text.split("Erreurs :")[1] and "Rien d'anormal" not in text
+
+
+def test_minuit(tmp_path):
+    text = see(tmp_path, "a.log", "".join(f"{(22 + n // 60) % 24:02}:{n % 60:02}:00 INFO x\n" for n in range(200)))
+    assert "3.3 h" in text and "recule" not in text
+
+
+def test_sans_valeurs_ne_montre_rien(tmp_path):
+    for name, data in {"a.bin": b"\0\1password=Tr0ub4dor;\0\0\1" * 20, "a.json": '{"clients": {"paul0@acme.fr": {"solde": 5}, "33612345678": 4}}', "a.csv": "".join(f"Paul{n};Martin\n" for n in "abcdefghijklmnop")}.items():
+        text = see(tmp_path, name, data, "--sans-valeurs")
+        assert not any(x in text for x in ("password", "7061", "paul", "336", "Paul", "Martin")), text
+
+
+def test_fichiers_abimes_en_une_phrase(tmp_path):
+    whole = gzip.compress("".join(f"2024-03-01 00:00:{n % 60:02} INFO x{random.random()}\n" for n in range(20000)).encode())
+    assert "coupee" in see(tmp_path, "a.log.gz", whole[:-2000]) and "coupee" in see(tmp_path, "c.log.gz", whole[:3000])
+    for name, data in {"b.gz": b"pas une archive", "p.json": "[" * 100000 + "]" * 100000}.items():
+        (tmp_path / name).write_bytes(data.encode() if isinstance(data, str) else data)
+        done = subprocess.run([sys.executable, str(TOOL), str(tmp_path / name)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        assert "Traceback" not in done.stderr and len(done.stdout + done.stderr) < 1500, done.stderr[-500:]
+
+
+QUOTE = '"'
+
+
+def test_guillemet_jamais_ferme(tmp_path):
+    text = see(tmp_path, "q.csv", "a,b,c\n" + "".join(f"{n},{QUOTE if n == 100 else ''}x{n},{n}\n" for n in range(300)))
+    assert "guillemet ouvert ligne 102 n'est jamais ferme : les 200 dernieres lignes" in text and "coupee" not in text
+
+
+def test_barre_de_progression_et_numero_de_ligne(tmp_path):
+    text = see(tmp_path, "a.log", "".join(f"{n}%\r{n + 1}%\rfait {n}\n" for n in range(100)) + "etape\nERROR boom\n")
+    assert "ERROR boom" in text and "ligne 102" in text
+
+
+def test_encodage_tardif(tmp_path):
+    text = see(tmp_path, "v.csv", ("nom;n\n" + "Paris;1\n" * 60000 + "Orl\u00e9ans;2\n" * 30).encode("cp1252"), "--colonne", "nom")
+    assert "Orl\u00e9ans x30" in text and "lus comme du Windows-1252" in text
+
+
+def test_grande_liste_json_et_balise_repetee(tmp_path):
+    assert "| int | 5000" in see(tmp_path, "l.json", json.dumps({"a": {"b": {"c": list(range(5000))}}}))
+    text = see(tmp_path, "x.xml", "<r>" + "".join(f"<o id='{n}'><tag>a</tag><tag>b</tag></o>" for n in range(20)) + "</r>")
+    assert "« tag » est repete" in text

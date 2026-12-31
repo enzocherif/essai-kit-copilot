@@ -11,16 +11,22 @@ Le service est reconnu d'apres l'adresse du depot. Le script lit, il ne modifie 
   Azure DevOps   rien si `az` est connecte (az login), sinon AZURE_DEVOPS_EXT_PAT : un jeton limite a « Build (read) »
   Jenkins        JENKINS_URL, JENKINS_USER et JENKINS_TOKEN, puis dans .github/eco/config.json : "ci": {"service": "jenkins", "project": "DOSSIER/TRAVAIL"}
 
+Serveur de votre entreprise : le nommer une fois sur votre PC, sinon le jeton n'est pas envoye.
+  GITLAB_HOST=gitlab.exemple.com     GH_HOST=github.exemple.com     AZURE_DEVOPS_URL=https://tfs.exemple.com
+
 Code dans GitHub mais pipelines dans Azure DevOps : "ci": {"service": "azure", "project": "ORGANISATION/PROJET"}
 Code de sortie : 0 reussi, 1 echec, 2 pas de resultat (encore en cours, ou reglage a revoir).
 """
-import argparse, base64, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, base64, http.client, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime
 from pathlib import Path
 
 ERROR = re.compile(r"\b(?:errors?|erreurs?|failed|failures?|failing|echec|échec|exception|fatal|traceback|panic|panicked|assert\w*|cannot|not found|introuvable|npm err!)(?!\w)|\b[\w.]*(?:Error|Exception)\b(?=:| )|\bFAIL\b|✖|✕", re.I)
 CALM = re.compile(r"\b(?:0|no|aucune?) +(?:\w+ +)?(?:errors?|failures?|failed|erreurs?)\b|\b(?:errors?|failures?|failed) *[:=] *0\b|\[ +(?:OK|RUN) +\]|\bPASS(?:ED)?\b", re.I)
 RUNNING, SUCCESS, FAILED, OTHER = "en cours", "reussi", "en echec", "ni reussi ni en echec"
+# La variable qui nomme le serveur de l'entreprise, et les serveurs publics connus
+HOSTS = {"gitlab": ("GITLAB_HOST", r"gitlab\.com"), "github": ("GH_HOST", r"github\.com|[\w-]+\.ghe\.com"),
+         "azure": ("AZURE_DEVOPS_URL", r"(?:ssh\.)?dev\.azure\.com|[\w-]+\.visualstudio\.com")}
 quote = lambda text: urllib.parse.quote(text, safe="")
 
 
@@ -46,15 +52,45 @@ def git(*args):
     return done.stdout.strip()
 
 
-def place(remote):
-    """L'adresse du service et le projet, d'apres l'adresse du depot (https ou ssh)."""
+def secret(name):
+    """Une variable d'environnement qui sert a se connecter. Mal copiee, elle est refusee ici, sans jamais etre affichee."""
+    value = os.environ.get(name, "").strip()
+    if re.search(r"[^\x21-\x7e]", value):
+        stop(f"La variable {name} contient un espace, un retour a la ligne ou un accent : la copier a nouveau.")
+    return value
+
+
+def parse(remote):
+    """(adresse du service, projet), d'apres l'adresse du depot (https ou ssh). Rien pour un dossier de ce PC."""
     m = re.match(r"(https?)://(?:[^@/]+@)?([^/]+)/(.+?)(?:\.git)?/?$", remote)
     if m:
         return f"{m[1]}://{m[2]}", m[3]
-    m = re.match(r"ssh://(?:[^@/]+@)?([^/:]+)(?::\d+)?/(.+?)(?:\.git)?/?$", remote) or re.match(r"(?:[^@/]+@)?([^/:]+):(.+?)(?:\.git)?/?$", remote)
-    if m:
-        return f"https://{m[1]}", m[2]
-    stop("Adresse du depot non reconnue. Ajouter --service, --url et --projet.")
+    m = re.match(r"ssh://(?:[^@/]+@)?([^/:]+)(?::\d+)?/(.+?)(?:\.git)?/?$", remote) or "://" not in remote and re.match(r"(?:[^@/\\]+@)?([^/:\\]{2,}):(.+?)(?:\.git)?/?$", remote)
+    return (f"https://{m[1]}", m[2]) if m else ("", "")
+
+
+def place(remote):
+    url, project = parse(remote)
+    return (url, project) if url else stop("Adresse du depot non reconnue. Ajouter --service, --url et --projet.")
+
+
+def host_of(url):
+    return (urllib.parse.urlsplit(url).hostname or "").lower()
+
+
+def declared(name):
+    """Le serveur que l'utilisateur a nomme sur son PC pour ce service."""
+    said = os.environ.get(HOSTS[name][0], "").strip().rstrip("/") if name in HOSTS else ""
+    return said if "://" in said or not said else "https://" + said
+
+
+def trusted(name, url):
+    """L'adresse ou le jeton peut partir, ou rien. L'adresse d'un depot ne suffit pas : n'importe qui peut en ecrire une."""
+    host, said = host_of(url), declared(name)
+    if said and host_of(said) == host:
+        own = urllib.parse.urlsplit(said)
+        return url if url.startswith("https:") and own.scheme == "https" and not own.port else f"{own.scheme}://{own.netloc}"
+    return "https://" + url.partition("://")[2] if re.fullmatch(HOSTS[name][1], host) else ""
 
 
 class SameHost(urllib.request.HTTPRedirectHandler):
@@ -97,9 +133,9 @@ class Service:
                     stop(f"{self.name} repond {exc.code} : projet introuvable, ou jeton sans acces a ce projet. {self.help}")
                 if wait is None or exc.code < 500 and exc.code != 429:
                     stop(f"{self.name} repond {exc.code}.")
-            except (urllib.error.URLError, OSError, ValueError) as exc:
+            except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as exc:
                 if wait is None:
-                    stop(f"{self.name} ne repond pas : {exc}")
+                    stop(f"{self.name} ne repond pas : " + ("reponse illisible" if isinstance(exc, ValueError) else f"{getattr(exc, 'reason', '') or type(exc).__name__}"))
             time.sleep(wait)
 
 
@@ -108,7 +144,7 @@ class GitLab(Service):
     STATES = {"success": SUCCESS, "failed": FAILED, **dict.fromkeys(("created", "waiting_for_resource", "preparing", "pending", "running", "scheduled", "canceling"), RUNNING)}
 
     def __init__(self, url, project):
-        token = os.environ.get("GITLAB_TOKEN", "").strip()
+        token = secret("GITLAB_TOKEN")
         if not token:
             stop("La variable GITLAB_TOKEN est vide. Creer un jeton read_api dans GitLab, puis le ranger dans cette variable.")
         self.headers = {"PRIVATE-TOKEN": token}
@@ -152,12 +188,12 @@ class GitHub(Service):
 
     def __init__(self, url, project):
         host = urllib.parse.urlsplit(url).netloc
-        public = host == "github.com"
-        names = ("GH_TOKEN", "GITHUB_TOKEN") if public else ("GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
-        token = next((os.environ[n].strip() for n in names if os.environ.get(n, "").strip()), "") or output("gh", "auth", "token", "--hostname", host)
+        public, cloud = host == "github.com", host.endswith(".ghe.com")
+        names = ("GH_TOKEN", "GITHUB_TOKEN") if public or cloud else ("GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
+        token = next(filter(None, map(secret, names)), "") or output("gh", "auth", "token", "--hostname", host)
         self.headers = {"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {token}"} if token else {})}
         api = os.environ.get("GITHUB_API_URL", "").rstrip("/") if public else ""
-        self.base = f"{api or ('https://api.github.com' if public else url + '/api/v3')}/repos/{project}"
+        self.base = f"{api or ('https://api.github.com' if public else f'https://api.{host}' if cloud else url + '/api/v3')}/repos/{project}"
 
     def ready(self):
         found = self.get(self.base)["full_name"]
@@ -180,15 +216,17 @@ class GitHub(Service):
         out = []
         for job in self.get(f"{self.base}/actions/runs/{run}/jobs?per_page=100")["jobs"]:
             if job.get("conclusion") in ("failure", "timed_out"):
-                step = next((s["name"] for s in job.get("steps") or [] if s.get("conclusion") in ("failure", "timed_out")), "")
-                out.append((job["name"], step or job["conclusion"], lambda j=job: failed_step(self.get(f"{self.base}/actions/jobs/{j['id']}/logs", True, True)) or "(journal non lisible. " + self.help + ")"))
+                step = next((s for s in job.get("steps") or [] if s.get("conclusion") in ("failure", "timed_out")), {})
+                out.append((job["name"], step.get("name") or job["conclusion"], lambda j=job, step=step: failed_step(self.get(f"{self.base}/actions/jobs/{j['id']}/logs", True, True), step.get("started_at") or "") or "(journal non lisible. " + self.help + ")"))
         return out
 
 
-def failed_step(log):
-    """GitHub donne le journal de tout le travail. La cause est dans la premiere etape en erreur : les suivantes sont souvent du menage."""
+def failed_step(log, since=""):
+    """GitHub donne le journal de tout le travail. La cause est dans la premiere etape en erreur a partir de celle qui a echoue (`since`) :
+    avant, une etape dont l'echec est tolere ; apres, souvent du menage."""
     steps = re.split(r"(?m)^(?=(?:\S+Z )?##\[group\]Run )", log)
-    step = next((x for x in steps if "##[error]" in x), log)
+    wrong = [x for x in steps if "##[error]" in x]
+    step = next((x for x in wrong if x[:19] >= since[:19]), wrong[0] if wrong else log)
     return re.sub(r"(?ms)^(?:\S+Z )?##\[group\]Run .*?##\[endgroup\]\r?\n", "", step, count=1)
 
 
@@ -211,7 +249,7 @@ class Azure(Service):
         if len(parts) < 2:
             stop("Projet Azure DevOps non reconnu. Ajouter --projet ORGANISATION/PROJET")
         self.repo, self.base = repo, url.rstrip("/") + "/" + "/".join(quote(p) for p in parts) + "/_apis/build"
-        pat = os.environ.get("AZURE_DEVOPS_EXT_PAT", "").strip()
+        pat = secret("AZURE_DEVOPS_EXT_PAT")
         bearer = "" if pat or urllib.parse.urlsplit(url).netloc != "dev.azure.com" else output("az", "account", "get-access-token", "--resource", "499b84ac-1321-427f-aa17-267ca6975798", "--query", "accessToken", "-o", "tsv")
         self.headers = {"Authorization": "Basic " + base64.b64encode(f":{pat}".encode()).decode()} if pat else {"Authorization": f"Bearer {bearer}"} if bearer else {}
 
@@ -259,7 +297,7 @@ class Jenkins(Service):
 
     def __init__(self, url, project):
         """L'adresse vient de votre PC, jamais du projet : un depot ne peut pas faire envoyer votre jeton ailleurs."""
-        user, token = os.environ.get("JENKINS_USER", "").strip(), os.environ.get("JENKINS_TOKEN", "").strip()
+        user, token = secret("JENKINS_USER"), secret("JENKINS_TOKEN")
         if not url:
             stop(f"La variable JENKINS_URL est vide. {self.help}")
         if not project:
@@ -310,15 +348,24 @@ SERVICES = {"gitlab": GitLab, "github": GitHub, "azure": Azure, "jenkins": Jenki
 
 
 def recognize(url, project, root):
-    """Le service qui heberge le depot."""
-    host = urllib.parse.urlsplit(url).netloc.lower().rpartition("@")[2]
-    if host == "bitbucket.org":
-        stop("Bitbucket n'est pas pris en charge. Attendre avec une petite boucle dans le terminal, ou la page du pipeline.")
-    if re.search(r"(^|\.)(dev\.azure\.com|visualstudio\.com)$", host) or "/_git/" in f"/{project}":
+    """Le service qui heberge le depot, ou rien. Ne dit pas si le jeton peut y partir : voir trusted."""
+    host = host_of(url)
+    for name in HOSTS:
+        if trusted(name, url):
+            return name
+    if "/_git/" in f"/{project}":
         return "azure"
-    if host == "github.com" or "github" in host or "gitlab" not in host and (root / ".github/workflows").is_dir() and not (root / ".gitlab-ci.yml").exists():
-        return "github"
-    return "gitlab"
+    if re.search(r"bitbucket|codeberg|gitea|forgejo", host):
+        return ""
+    if "gitlab" in host or (root / ".gitlab-ci.yml").exists():
+        return "gitlab"
+    return "github" if "github" in host or (root / ".github/workflows").is_dir() else ""
+
+
+def tolerates(root):
+    """Un echec peut etre voulu : alors, seul l'etat final du pipeline compte."""
+    files = [root / "Jenkinsfile", *(root / ".github/workflows").glob("*.y*ml")]
+    return any(re.search(r"continue-on-error:|catchError|warnError", f.read_text(encoding="utf-8", errors="replace")) for f in files if f.is_file())
 
 
 def settings(root):
@@ -341,7 +388,9 @@ def connect(a):
         return Jenkins(a.url or os.environ.get("JENKINS_URL", "").strip(), project)
     url, found = (a.url, project) if a.url and project else place(git("config", "--get", f"remote.{a.distant}.url"))
     hosted = recognize(url, found, root)
-    if name and name != hosted and not a.url:
+    if not hosted and not name:
+        stop("Aucun service de pipelines reconnu pour ce depot (GitLab, GitHub, Azure DevOps, Jenkins). Voir --help.")
+    if name and hosted and name != hosted and not a.url:
         if name != "azure":
             stop(f"Le depot est chez {hosted}, pas chez {name} : ajouter --url et --projet. Le jeton n'est pas envoye.")
         url = "https://dev.azure.com"
@@ -349,7 +398,13 @@ def connect(a):
         for file, other in (("azure-pipelines.yml", "azure"), ("Jenkinsfile", "jenkins")):
             if (root / file).exists():
                 stop(f'{file} trouve : dire quel projet suivre dans .github/eco/config.json, "ci": {{"service": "{other}", "project": "..."}}. Voir --help.')
-    return SERVICES[name or hosted](a.url or url, project or found)
+    name = name or hosted
+    if not a.url:  # une adresse tapee a la main est un choix ; celle du depot n'en est pas un
+        safe = trusted(name, url)
+        if not safe:
+            stop(f"Serveur inconnu : {host_of(url)}. Le jeton n'est pas envoye. Si c'est bien le serveur de votre entreprise, le dire une fois sur ce PC : {HOSTS[name][0]}={url if url.startswith('http:') else host_of(url)}")
+        url = safe
+    return SERVICES[name](a.url or url, project or found)
 
 
 def useful(log, size):
@@ -359,12 +414,15 @@ def useful(log, size):
     if "##[error]" in log:  # apres la derniere erreur, il n'y a que du menage
         head, mark, tail = log.rpartition("##[error]")
         log = head + mark + tail.split("\n")[0]
-    lines = [x.split("\r")[-1].rstrip()[:300] for x in log.split("\n")]
-    lines = [x for x in lines if x and not x.startswith(("##[group]", "##[endgroup]"))]
-    early = [f"{i + 1}: {x}" for i, x in enumerate(lines[:-size]) if is_error(x) or i and re.search(r"went wrong:?$", lines[i - 1])]  # Gradle : la cause est a la ligne suivante
-    early = list(dict.fromkeys(early))
+    lines = [(n, x.split("\r")[-1].rstrip()[:300]) for n, x in enumerate(log.split("\n"), 1)]
+    lines = [(n, x) for n, x in lines if x and not x.startswith(("##[group]", "##[endgroup]"))]
+    found = {}  # texte : [premiere ligne, combien de fois]
+    for i, (n, x) in enumerate(lines[:-size]):
+        if is_error(x) or i and re.search(r"went wrong:?$", lines[i - 1][1]):  # Gradle : la cause est a la ligne suivante
+            found.setdefault(x, [n, 0])[1] += 1
+    early = [f"{n}: {x}" + (f"  ({times} fois)" if times > 1 else "") for x, (n, times) in found.items()]
     kept = early if len(early) <= 20 else early[:10] + [f"[... {len(early) - 20} autres lignes d'erreur]"] + early[-10:]
-    return "\n".join((["Lignes d'erreur plus haut :", *kept, "", "Fin du journal :"] if kept else []) + lines[-size:])
+    return "\n".join((["Lignes d'erreur plus haut :", *kept, "", "Fin du journal :"] if kept else []) + [x for _, x in lines[-size:]])
 
 
 def main():
@@ -386,7 +444,7 @@ def main():
         print(f"Tout est pret : {service.ready()}")
         return 0
     sha, branch, since = git("rev-parse", a.commit or "HEAD"), git("rev-parse", "--abbrev-ref", "HEAD"), int(git("log", "-1", "--format=%ct", a.commit or "HEAD"))
-    begin, broken, before = time.time(), None, None
+    begin, broken, before, patient = time.time(), None, None, tolerates(Path(git("rev-parse", "--show-toplevel")))
     while True:
         runs = service.runs(sha, branch, since)
         seen = {r: service.look(r) for r in runs}
@@ -394,7 +452,7 @@ def main():
         if runs and RUNNING not in states and before == runs:  # un second regard : un autre pipeline a pu demarrer entre-temps
             break
         if RUNNING in states:
-            broken = broken or (time.time() if FAILED in states or any(service.failures(r) for r in runs if seen[r][0] == RUNNING) else None)
+            broken = broken or (time.time() if FAILED in states or not patient and any(service.failures(r) for r in runs if seen[r][0] == RUNNING) else None)
             if broken and time.time() - broken > a.apres_echec:  # inutile d'attendre les autres travaux pour commencer a corriger
                 break
         elif not runs and time.time() - begin > min(service.patience, a.minutes * 60):

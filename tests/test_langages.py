@@ -172,3 +172,15 @@ def test_premiere_compilation_longue(tmp_path, monkeypatch, answers, kept):
     command, groups, refused, note = installer.find_tests(here)
     assert bool(command) == bool(kept) and len(refused) == 1 - kept
     assert len(answers) - len(left) <= 4
+
+
+def test_cas_de_la_relecture(tmp_path):
+    got = {g["command"] for g in fake(tmp_path, {"rb/Gemfile": "", "rb/Rakefile": "", "rb/test/test_foo.rb": "", "mk/Makefile": "lint test: a\n", "js/package.json": '{"scripts": {"test": 1}}'})}
+    assert got == {'cd "rb" && bundle exec rake test', 'cd "mk" && make test'}
+
+
+def test_cmake_dans_un_worktree(tmp_path):
+    main = project(tmp_path / "a", {"CMakeLists.txt": "add_test(NAME a COMMAND a)\n"})
+    subprocess.run(["git", "-C", str(main), "worktree", "add", "-q", str(tmp_path / "b"), "-b", "b"], check=True)
+    command = detecter.all_groups(tmp_path / "b")[0]["command"]
+    assert "worktrees/b/eco-build" in command and '".git/eco-build' not in command

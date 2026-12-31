@@ -97,7 +97,7 @@ def node_groups(project, files):
                 scripts = json.loads((project / name).read_text(encoding="utf-8-sig"))["scripts"]
             except (OSError, ValueError, KeyError, TypeError):
                 continue
-            if isinstance(scripts, dict) and scripts.get("test") and "no test specified" not in scripts["test"]:
+            if isinstance(scripts, dict) and isinstance(scripts.get("test"), str) and scripts["test"] and "no test specified" not in scripts["test"]:
                 root = folder_of(name)
                 yield {"paths": [root], "command": f'npm --prefix "{root}" test --silent' if root else "npm test --silent"}
 
@@ -157,13 +157,15 @@ def rust_groups(project, files):
 
 def cmake_groups(project, files):
     """Le dossier de construction deja prepare s'il y en a un, sinon un dossier dans .git : rien n'apparait dans le projet."""
+    done = subprocess.run(["git", "-C", str(project), "rev-parse", "--git-dir"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    hidden = done.stdout.strip().replace("\\", "/") or ".git"  # dans un worktree ou un sous-module, .git n'est pas un dossier
     for root in tops(folder_of(n) for n in named(files, "CMakeLists.txt")):
         if not any(re.search(r"\b(?:add_test|gtest_discover_tests|catch_discover_tests|gtest_add_tests|doctest_discover_tests)\s*\(", text_of(project, n), re.I)
                    for n in under(root, named(files, "CMakeLists.txt")) + [n for n in under(root, files) if n.endswith(".cmake")]):
             continue
         base = project / root
         ready = sorted((c.parent for g in ("*/CMakeCache.txt", "out/build/*/CMakeCache.txt", "build/*/CMakeCache.txt") for c in base.glob(g)), key=lambda p: -p.stat().st_mtime)
-        where = ready[0].relative_to(project).as_posix() if ready else ".git/eco-build" + ("-" + re.sub(r"\W+", "-", root) if root else "")
+        where = ready[0].relative_to(project).as_posix() if ready else hidden + "/eco-build" + ("-" + re.sub(r"\W+", "-", root) if root else "")
         steps = [] if ready else [f'cmake -S "{root or "."}" -B "{where}"']
         steps += [f'cmake --build "{where}" --config Debug --parallel 4', f'ctest --test-dir "{where}" -C Debug --no-tests=error --output-on-failure']
         yield {"paths": [root], "command": " && ".join(steps), "tool": "cmake"}
@@ -186,7 +188,7 @@ def ruby_groups(project, files):
         mine = [n[len(root) + 1 if root else 0:] for n in under(root, files)]
         if any(re.match(r"spec/.*_spec\.rb$", n) for n in mine):
             yield {"paths": [root], "command": go_to(root, "bundle exec rspec --no-color"), "tool": "bundle"}
-        elif "Rakefile" in mine and any(re.match(r"test/.*(?:_test|/test_\w+)\.rb$", n) for n in mine):
+        elif "Rakefile" in mine and any(re.match(r"test/(?:.*/)?(?:\w+_test|test_\w+)\.rb$", n) for n in mine):
             yield {"paths": [root], "command": go_to(root, "bundle exec rake test"), "tool": "bundle"}
 
 
@@ -205,7 +207,7 @@ def make_groups(project, files, known):
     """En dernier : un Makefile appelle souvent un des outils ci-dessus."""
     found = {}
     for name in named(files, "Makefile", "makefile", "GNUmakefile"):
-        target = re.search(r"^(test|tests|check)\s*:(?!=)", text_of(project, name), re.M)
+        target = re.search(r"^(?:[\w.-]+[ \t]+)*(test|tests|check)(?:[ \t]+[\w.-]+)*[ \t]*:(?!=)", text_of(project, name), re.M)
         if target:
             found[folder_of(name)] = target[1]
     for root in tops(found):

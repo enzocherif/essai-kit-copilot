@@ -65,32 +65,27 @@ def service(project):
     said = ci.settings(project).get("service")
     remote = subprocess.run(["git", "-C", str(project), "config", "--get", "remote.origin.url"], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL).stdout.strip()
     files = {name: next((f for f in names if (project / f).exists()), "") for name, names in CI_FILES.items()}
-    host = ""
-    if remote:
-        address = re.match(r"(?:\w+://)?(?:[^@/]+@)?([^/:]+)", remote)
-        host = address[1].lower() if address else ""
-    if said in CI_FILES:
-        name = said
-    elif host == "bitbucket.org" or not remote:
-        name = next((n for n, f in files.items() if f and n != "github"), "") if not host else ""
-    else:
-        url, where = ci.place(remote)
-        name = ci.recognize(url, where, project)
-        if name == "github" and not files["github"]:
-            name = next((n for n in ("azure", "jenkins") if files[n]), "")
+    url, where = ci.parse(remote)
+    name = said if said in CI_FILES else ci.recognize(url, where, project) if url else ""
+    if said not in CI_FILES and (not name or name == "github" and not files["github"]):  # le code est ici, les pipelines ailleurs
+        name = next((n for n in ("azure", "jenkins") if files[n]), "")
     env = lambda *names: all(os.environ.get(n, "").strip() for n in names)
-    lacks = ""
+    lacks = []
+    hosted = name in ci.HOSTS and url and (name == ci.recognize(url, where, project))
+    if hosted and not ci.trusted(name, url):
+        lacks.append(f"la variable {ci.HOSTS[name][0]}={ci.host_of(url)}, si c'est bien le serveur de votre entreprise")
+    own = name == "github" and hosted and not re.fullmatch(ci.HOSTS["github"][1], ci.host_of(url))
     if name == "gitlab" and not env("GITLAB_TOKEN"):
-        lacks = "la variable GITLAB_TOKEN : un jeton GitLab limite au droit read_api"
-    elif name == "github" and not (env("GITHUB_TOKEN") or env("GH_TOKEN") or has("gh")):
-        lacks = "le programme gh (puis « gh auth login »), ou la variable GITHUB_TOKEN avec un jeton qui lit les Actions"
+        lacks.append("la variable GITLAB_TOKEN : un jeton GitLab limite au droit read_api")
+    elif name == "github" and not (has("gh") or any(map(env, ("GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN") if own else ("GITHUB_TOKEN", "GH_TOKEN")))):
+        lacks.append(f"le programme gh (puis « gh auth login »), ou la variable {'GH_ENTERPRISE_TOKEN' if own else 'GITHUB_TOKEN'} avec un jeton qui lit les Actions")
     elif name == "azure" and not (env("AZURE_DEVOPS_EXT_PAT") or has("az")):
-        lacks = "le programme az (puis « az login »), ou la variable AZURE_DEVOPS_EXT_PAT avec un jeton limite a Build, lecture"
+        lacks.append("le programme az (puis « az login »), ou la variable AZURE_DEVOPS_EXT_PAT avec un jeton limite a Build, lecture")
     elif name == "jenkins" and not env("JENKINS_URL", "JENKINS_USER", "JENKINS_TOKEN"):
-        lacks = "les variables JENKINS_URL, JENKINS_USER et JENKINS_TOKEN"
-    if name in ("azure", "jenkins") and not said and (name == "jenkins" or host in ("github.com", "") or "github" in host):
-        lacks = (lacks + ", et " if lacks else "") + f'dans .github/eco/config.json, la ligne "ci": {{"service": "{name}", "project": "{"ORGANISATION/PROJET" if name == "azure" else "DOSSIER/TRAVAIL"}"}}'
-    return name, files.get(name, ""), not lacks, lacks
+        lacks.append("les variables JENKINS_URL, JENKINS_USER et JENKINS_TOKEN")
+    if not said and (name == "jenkins" or name == "azure" and not hosted):
+        lacks.append(f'dans .github/eco/config.json, la ligne "ci": {{"service": "{name}", "project": "{"ORGANISATION/PROJET" if name == "azure" else "DOSSIER/TRAVAIL"}"}}')
+    return name, files.get(name, ""), not lacks, ", et ".join(lacks)
 
 
 def documents(project):
@@ -171,8 +166,14 @@ def parser(project):
 To check new results: run the program on a real file, look at the output with `{py} .github/eco/apercu.py OUTPUT`, then compare a few values with the specification by hand, field by field, including byte order, sign and scale."""
 
 
+def notes():
+    """Dans .git, donc jamais dans un commit. Dans un worktree ou un sous-module, .git n'est pas un dossier."""
+    done = subprocess.run(["git", "rev-parse", "--git-path", "notes-eco.md"], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    return done.stdout.strip() or ".git/notes-eco.md"
+
+
 def stages(project):
-    return "Write the decisions and what remains in `.git/notes-eco.md`. Read it again after a summary of the conversation."
+    return "Write the decisions and what remains in `" + notes() + "`. Read it again after a summary of the conversation."
 
 
 def company_rules():

@@ -24,7 +24,7 @@ class H(http.server.BaseHTTPRequestHandler):
 v=http.server.ThreadingHTTPServer(('127.0.0.1',0),H);threading.Thread(target=v.serve_forever,daemon=True).start()
 g('remote','add','origin',f'http://127.0.0.1:{v.server_port}/a/b.git')
 def run(mode,*a,token='bon'):
-    C.clear();C['mode']=mode;r=subprocess.run([sys.executable,S,'--pause','0.1',*a],cwd=d,env={**os.environ,'GITLAB_TOKEN':token,'NO_PROXY':'127.0.0.1','no_proxy':'127.0.0.1'},capture_output=True,text=True);assert 'Traceback' not in r.stderr,r.stderr;return r.returncode,r.stdout
+    C.clear();C['mode']=mode;r=subprocess.run([sys.executable,S,'--pause','0.1',*a],cwd=d,env={**os.environ,'GITLAB_TOKEN':token,'GITLAB_HOST':f'http://127.0.0.1:{v.server_port}','NO_PROXY':'127.0.0.1','no_proxy':'127.0.0.1'},capture_output=True,text=True);assert 'Traceback' not in r.stderr,r.stderr;return r.returncode,r.stdout
 for m,c,t in(('ok',0,'success'),('ko',1,'2: error CS0246'),('enfant',1,'enfant KO'),('mr',1,'1 failed'),('panne',1,'1 failed'),('main',2,'action a la main')):
     x=run(m);assert x[0]==c and t in x[1] and 'lint' not in x[1] and len(x[1])<900,(m,x);print(m,'ok')
 assert run('lent','--minutes','0.01')[0]==2 and 'Encore en cours' in run('lent','--minutes','0.01')[1]

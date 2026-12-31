@@ -40,7 +40,7 @@ L'installation finit par **ce que Copilot pourra faire sur ce PC**, et ce qu'il 
 |---|---|
 | Presque tout | agent **Eco**, modèle **Haiku** |
 | Architecture, plusieurs langages, erreur qui résiste | agent **Expert** (Sonnet, sinon Opus) |
-| Gros journal, CSV, JSON, Excel | agent **Donnees** : un script lit le fichier, pas le modèle. Ou, sans aucun crédit : `python .github/eco/apercu.py FICHIER` |
+| Gros journal, CSV, JSON, Excel | agent **Donnees** : un script lit le fichier, pas le modèle. Ou, sans aucun crédit : `python .github/eco/apercu.py FICHIER`, avec `--sans-valeurs` si le contenu est confidentiel |
 | Relire un document Markdown | **Eco**. Ou, sans aucun crédit : `python .github/eco/relire.py FICHIER.md` |
 | Faire relire un gros changement | un **nouveau chat**, agent **Verifier**, avec la demande d'origine |
 | Serveur MCP (tickets, wiki, pipelines) | **Eco**, après l'avoir [branché en une commande](MCP.md) |
@@ -62,6 +62,8 @@ L'installation finit par **ce que Copilot pourra faire sur ce PC**, et ce qu'il 
 | **GitHub** | Le programme `gh`, puis `gh auth login`. Ou un jeton dans `GITHUB_TOKEN` |
 | **Azure DevOps** | Le programme `az`, puis `az login`. Ou un jeton « Build, lecture » dans `AZURE_DEVOPS_EXT_PAT` |
 | **Jenkins** | `JENKINS_URL`, `JENKINS_USER` et `JENKINS_TOKEN`, et le nom du travail dans `config.json` |
+
+**Serveur de votre entreprise ?** Le nommer une fois sur votre PC : `GITLAB_HOST=gitlab.exemple.com`, `GH_HOST=...` (avec `GH_ENTERPRISE_TOKEN` si `gh` n'est pas connecté) ou `AZURE_DEVOPS_URL=https://...`. Sans cela, le jeton n'est pas envoyé : l'adresse d'un dépôt ne prouve rien.
 
 Le service est reconnu tout seul d'après l'adresse du dépôt. Si le code est ailleurs que les pipelines, l'écrire dans `.github/eco/config.json` : `"ci": {"service": "jenkins", "project": "DOSSIER/TRAVAIL"}` (pour Azure : `ORGANISATION/PROJET`).
 
@@ -102,7 +104,7 @@ Pour en créer un : copier un fichier de `.github/agents`, garder moins de 15 li
 | Témoins | `temoin.py` rejoue vos anciens fichiers et ne montre que les résultats qui changent |
 | Aperçu sans IA | `apercu.py` résume un gros fichier : colonnes, messages fréquents, anomalies avec leur ligne |
 | Attente sans crédit | `attendre_ci.py` attend le pipeline (GitLab, GitHub, Azure DevOps, Jenkins) et ne montre que les échecs |
-| Guide du PC | `guide.py` ne donne à Copilot que les commandes qui marchent sur votre PC |
+| Guide du PC | `guide.py` donne à Copilot les commandes adaptées aux programmes de votre PC |
 | Contrôle final | Lance vos tests une fois, quand l'agent dit avoir fini. S'ils échouent, l'agent corrige. S'ils passent, aucun crédit |
 | Alerte de longueur | À 50 000 tokens, puis à 90 000 : la conversation devient chère |
 | Fenêtre au tarif normal | En ligne de commande, Copilot résume la conversation avant 100 000 tokens, où Haiku devient cinq fois plus cher |

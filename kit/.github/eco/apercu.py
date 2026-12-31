@@ -9,7 +9,7 @@
 
 Python seul, rien a installer. Le fichier n'est ni modifie ni envoye. Une remarque n'est pas une erreur : c'est une ligne a regarder.
 """
-import argparse, bz2, codecs, csv, datetime, functools, gzip, heapq, io, json, lzma, random, re, sys, time, zipfile
+import argparse, bz2, codecs, csv, datetime, functools, gzip, heapq, io, json, lzma, random, re, sys, time, zipfile, zlib
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
@@ -18,7 +18,10 @@ csv.field_size_limit(2 ** 31 - 1)
 NOTHING = {"", "na", "n/a", "nan", "null", "none", "nil", "-", "--", "#n/a", "(null)", "\\n", "vide"}
 SENTINELS = {-999999.0, -99999.0, -9999.0, -999.0, -99.0, 999.0, 9999.0, 99999.0, 999999.0, 9999999.0, 127.0, 255.0, 32767.0, 65535.0, -32768.0, 2147483647.0, -2147483648.0, 4294967295.0}
 LEVEL = re.compile(r"\b(FATAL|CRITICAL|CRITIQUE|EMERG|SEVERE|PANIC|ERROR|ERREUR|ERR|FAILURE|WARNING|WARN|AVERTISSEMENT|NOTICE|INFO|DEBUG|TRACE|VERBOSE)\b", re.I)
-BAD = re.compile(r"\b(fatal|critical|critique|severe|panic|error|erreur|err|failure|failed|exception|traceback|echec|échec|denied|refus\w*|timeout|unreachable|corrupt\w*)\b", re.I)
+BAD = re.compile(r"\b(fatal|critical|critique|severe|panic|errors?|erreurs?|err|failures?|failed|exceptions?|traceback|echecs?|échecs?|denied|refus\w*|timeout|unreachable|corrupt\w*)\b", re.I)
+CALM = re.compile(r"\b(?:0|no|without|aucune?|sans) +(?:\w+ +)?(?:errors?|erreurs?|failures?|failed|exceptions?|echecs?|échecs?)\b|\b(?:errors?|erreurs?|failures?|failed|echecs?|échecs?) *[:=] *0\b", re.I)
+LOOSE = re.compile(r"\W{0,3}(?:FATAL|CRITICAL|CRITIQUE|EMERG|SEVERE|PANIC|ERROR|ERREUR|FAILURE)\b")  # une erreur ecrite sans heure, au bord de la ligne
+SPACE = "\u00a0\u202f\u2009 '\u2019"  # ce qui separe les milliers
 number_text = lambda n: f"{n:,}".replace(",", " ")
 
 
@@ -35,6 +38,28 @@ def opened(path):
     return {".gz": gzip.open, ".bz2": bz2.open, ".xz": lzma.open}.get(kind, open)(path, "rb")
 
 
+def rescue(problem):
+    """Un octet qui n'est pas de l'UTF-8, loin dans le fichier : le lire comme Windows-1252, et le compter."""
+    rescue.count += 1
+    return problem.object[problem.start:problem.end].decode("cp1252", "replace"), problem.end
+
+
+rescue.count = 0
+codecs.register_error("secours", rescue)
+
+
+def beginning(raw, size):
+    """Le debut du fichier, meme si l'archive est coupee : (octets, coupee ?)."""
+    parts = []
+    try:
+        while size > 0 and (part := raw.read1(min(size, 65536))):
+            parts.append(part)
+            size -= len(part)
+    except EOFError:
+        return b"".join(parts), True
+    return b"".join(parts), False
+
+
 def encoding(sample):
     """(encodage, son nom pour un humain), ou (None, "") pour un fichier qui n'est pas du texte."""
     for mark, code, name in ((codecs.BOM_UTF8, "utf-8-sig", "UTF-8 avec marque"), (codecs.BOM_UTF16_LE, "utf-16", "UTF-16"), (codecs.BOM_UTF16_BE, "utf-16", "UTF-16")):
@@ -49,9 +74,13 @@ def encoding(sample):
         return None, ""
     try:
         codecs.getincrementaldecoder("utf-8")().decode(sample)
-        return "utf-8", "ASCII" if max(sample, default=0) < 128 else "UTF-8"
+        return "utf-8", "ASCII" if len(sample) < 400_000 and max(sample, default=0) < 128 else "UTF-8"
     except UnicodeDecodeError:
         return "cp1252", "Windows-1252 (supposé)"
+
+
+class Unsure(float):
+    """Un nombre dont la virgule ou le point peut separer les milliers."""
 
 
 class Column:
@@ -62,6 +91,7 @@ class Column:
         self.low, self.high, self.sample, self.numbers, self.zeros = [], [], [], 0, 0
         self.back, self.gap, self.last, self.span, self.dates, self.spaces, self.print = [0, 0], (0, 0), None, [None, None], Counter(), [0, 0], 0
         self.changes, self.before = 0, None
+        self.styles, self.unsure = Counter(), {}
 
     def feed(self, text, line):
         self.count += 1
@@ -93,16 +123,23 @@ class Column:
         if kind == "nombre":
             self.numbers += 1
             self.zeros += value == 0
+            high, low = self.high, self.low
+            if shape:
+                self.styles[shape] += 1
+                if shape[0] == "?":  # « 1,100 » : la suite de la colonne dira si c'est 1,1 ou 1 100
+                    high, low = self.unsure.setdefault(shape, ([], []))
+                    value = Unsure(value)
+                    value.shape = shape
             entry = (value, -line, text)
-            if len(self.high) < 6:
-                heapq.heappush(self.high, entry)
-            elif value > self.high[0][0]:
-                heapq.heapreplace(self.high, entry)
+            if len(high) < 6:
+                heapq.heappush(high, entry)
+            elif value > high[0][0]:
+                heapq.heapreplace(high, entry)
             entry = (-value, -line, text)
-            if len(self.low) < 6:
-                heapq.heappush(self.low, entry)
-            elif -value > self.low[0][0]:
-                heapq.heapreplace(self.low, entry)
+            if len(low) < 6:
+                heapq.heappush(low, entry)
+            elif -value > low[0][0]:
+                heapq.heapreplace(low, entry)
             if len(self.sample) < 20000:
                 self.sample.append(value)
             elif (k := random.randrange(self.numbers)) < 20000:
@@ -123,6 +160,21 @@ class Column:
         self.last = value
         self.span = [value if self.span[0] is None or value < self.span[0] else self.span[0], value if self.span[1] is None or value > self.span[1] else self.span[1]]
 
+    def settle(self):
+        """« 1,100 » vaut 1 100 si d'autres valeurs de la colonne separent surement les milliers ainsi, sinon 1,1. Rend une valeur restee douteuse."""
+        doubt = ""
+        for shape, (high, low) in self.unsure.items():
+            mark = shape[1]
+            whole = mark == "," and self.styles["entier"] and not self.styles["decimal,"] and self.styles[shape] >= 5  # 950, puis 1,100
+            times = 1000 if self.styles["mille" + mark] > self.styles["decimal" + mark] or whole and not self.styles["mille."] else 1
+            self.sample = [float(v) * times if isinstance(v, Unsure) and v.shape == shape else v for v in self.sample]
+            self.high = sorted(self.high + [(float(v) * times, n, t) for v, n, t in high])[-6:]
+            self.low = sorted(self.low + [(float(v) * times, n, t) for v, n, t in low])[-6:]
+            if mark == "," and not self.styles["mille,"] and not self.styles["decimal,"]:
+                doubt = high[0][2], times
+        self.unsure = {}
+        return doubt
+
     @property
     def filled(self):
         return self.count - self.empty
@@ -136,7 +188,7 @@ DATES = [(re.compile(p), f, n) for p, f, n in (
     (r"\d{4}-\d\d-\d\d", "%Y-%m-%d", "AAAA-MM-JJ"), (r"\d{4}/\d\d/\d\d", "%Y/%m/%d", "AAAA/MM/JJ"), (r"\d{1,2}/\d{1,2}/\d{4}", None, "JJ/MM/AAAA"),
     (r"\d{1,2}\.\d{1,2}\.\d{4}", "%d.%m.%Y", "JJ.MM.AAAA"), (r"\d{4}\.\d\d\.\d\d", "%Y.%m.%d", "AAAA.MM.JJ"), (r"\d{1,2}-\d{1,2}-\d{4}", "%d-%m-%Y", "JJ-MM-AAAA"), (r"\d{1,2}[- ][A-Za-z]{3}[- ]\d{4}", "%d-%b-%Y", "JJ-mois-AAAA"))]
 CLOCK = re.compile(r"[T _]?(\d\d):(\d\d)(?::(\d\d)(?:[.,](\d{1,9}))?)?\s*(Z|UTC|[+-]\d\d:?\d\d|AM|PM)?$", re.I)
-NUMBER = re.compile(r"[+-]?(?:\d+(?:[  ]\d{3})*|\d{1,3}(?:,\d{3})+|\d*)(?:[.,]\d+)?(?:[eE][+-]?\d+)?")
+NUMBER = re.compile(rf"[+-]?(?:\d{{1,3}}(?:\.\d{{3}})+,\d+|(?:\d{{1,3}}(?:[{SPACE}]\d{{3}})+|\d{{1,3}}(?:,\d{{3}})+|\d*)(?:[.,]\d+)?(?:[eE][+-]?\d+)?)")
 
 
 @functools.lru_cache(maxsize=300_000)
@@ -147,12 +199,22 @@ def sort_out(text):
         return "vide", None, ""
     if t[0].isdigit() or t[0] in "+-.,":
         if NUMBER.fullmatch(t) and any(c.isdigit() for c in t):
-            n = re.sub(r"[  ]", "", t)
-            n = n.replace(",", "") if re.fullmatch(r"[+-]?\d{1,3}(,\d{3}){2,}(\.\d+)?|[+-]?\d{1,3}(,\d{3})+\.\d+", n) else n.replace(",", ".")
+            n, shape = re.sub(f"[{SPACE}]", "", t), ""
+            if re.fullmatch(r"[+-]?\d{1,3}(\.\d{3})+,\d+", n):
+                n, shape = n.replace(".", "").replace(",", "."), "mille."
+            elif re.fullmatch(r"[+-]?\d{1,3}(,\d{3}){2,}(\.\d+)?|[+-]?\d{1,3}(,\d{3})+\.\d+", n):
+                n, shape = n.replace(",", ""), "mille,"
+            elif "," in n:
+                shape = "?," if re.fullmatch(r"[+-]?[1-9]\d{0,2},\d{3}", n) and n == t else "decimal,"
+                n = n.replace(",", ".")
+            elif "." in n:
+                shape = "?." if re.fullmatch(r"[+-]?[1-9]\d{0,2}\.\d{3}", n) else "decimal."
+            else:
+                shape = "entier"
             try:
                 if len(n) > 1 and n[0] == "0" and n[1].isdigit():  # 0042 : un code, pas un nombre
                     return "code", None, ""
-                return "nombre", float(n), ""
+                return "nombre", float(n), shape
             except ValueError:
                 pass
         clock = CLOCK.search(t)
@@ -191,7 +253,7 @@ class View:
     """Ce qui sera affiche : un titre, un tableau, des remarques."""
     def __init__(self, a):
         self.a, self.remarks, self.end = a, [], time.time() + a.secondes
-        self.stopped = ""
+        self.stopped, self.errors = "", False  # errors : des erreurs du journal sont deja affichees
 
     def say(self, weight, text, name="", kind=""):
         """`kind` : la meme remarque sur beaucoup de colonnes `name` ne fait qu'une ligne."""
@@ -214,10 +276,15 @@ class View:
         text = " ".join(str(text).split())
         return "***" if self.a.sans_valeurs else text if len(text) <= size else text[:size - 1] + "…"
 
+    def field(self, name):
+        """Un nom de champ JSON. Avec --sans-valeurs, un nom qui ressemble a une donnee (adresse, numero, phrase) est cache."""
+        return "***" if self.a.sans_valeurs and re.search(r"[@\s]|\d{2}|^\d|[^\x00-\x7f]", str(name)) else str(name)
+
     def late(self, line, share):
         """Un fichier enorme : s'arreter plutot que faire attendre, et le dire."""
         if line % 5000 == 0 and time.time() > self.end:
-            self.stopped = f"ARRET apres {self.a.secondes:g} s, a la ligne {number_text(line)} ({share():.0%} du fichier). Pour tout lire : --secondes 3600"
+            part = share()
+            self.stopped = f"ARRET apres {self.a.secondes:g} s, a la ligne {number_text(line)}{f' ({part:.0%} du fichier)' if part else ''}. Pour tout lire : --secondes 3600"
             return True
         return False
 
@@ -226,7 +293,7 @@ class View:
             print("\n" + self.stopped)
         found = self.grouped()
         if not found:
-            print("\nRien d'anormal parmi ce que cet outil sait verifier.")
+            print("\nRien d'autre a signaler parmi ce que cet outil sait verifier." if self.errors else "\nRien d'anormal parmi ce que cet outil sait verifier.")
             return
         kept = found if self.a.tout else found[:20]
         print(f"\nA REGARDER ({len(found)})")
@@ -329,6 +396,10 @@ def judge_time(view, col, word, total):
 def table_of(view, cols, word):
     """Le tableau des colonnes, puis les remarques."""
     names = Counter(c.name for c in cols)
+    for c in cols:
+        doubt = c.settle()
+        if doubt:
+            view.say(6, f"« {view.value(doubt[0])} » peut avoir une virgule decimale ou separer les milliers : lu ici comme {'un millier' if doubt[1] > 1 else 'une decimale'}", c.name, "avec une virgule ambigue")
     for name, n in names.items():
         if n > 1:
             view.say(6, f"« {name} » : {n} colonnes portent ce nom")
@@ -369,10 +440,19 @@ def table_of(view, cols, word):
 def is_header(row, after):
     """La premiere ligne donne-t-elle des noms ? Du texte partout, et pas les memes valeurs que dessous."""
     cells = [c.strip() for c in row]
-    if not all(cells) and sum(map(bool, cells)) < max(2, .5 * len(cells)) or any(sort_out(c)[0] in ("nombre", "date", "hexa", "code") for c in cells if c):
+    if not all(cells) and sum(map(bool, cells)) < max(2, .5 * len(cells)):
         return False
     below = [{r[k].strip() for r in after if k < len(r)} for k in range(len(cells))]
-    return len(set(cells)) > .8 * len(cells) and sum(bool(c) and c in b for c, b in zip(cells, below)) <= .1 * len(cells)
+    kinds = [sort_out(c)[0] for c in cells]
+    year = lambda c: bool(re.fullmatch(r"(?:19|20)\d\d", c))
+    for c, kind, under_it in zip(cells, kinds, below):
+        if kind in ("hexa", "code") or kind == "nombre" and not year(c) or kind == "date" and any(sort_out(v)[0] == "date" for v in under_it):
+            return False
+        if year(c) and sum(map(year, under_it)) > .5 * len(under_it):  # une colonne d'annees, pas un titre
+            return False
+    if "texte" not in kinds:
+        return False
+    return len(set(cells)) > .5 * len(cells) and sum(bool(c) and c in b for c, b in zip(cells, below)) <= .1 * len(cells)
 
 
 def rows_view(view, rows, word, title):
@@ -390,6 +470,9 @@ def rows_view(view, rows, word, title):
     first = next((n for n, (_, r) in enumerate(head) if len(r) == usual and sum(bool(c.strip()) for c in r) >= .6 * usual), 0)
     above = [" ".join(filter(None, map(str.strip, r))) for _, r in head[:first]]
     titled = is_header(head[first][1], [r for _, r in head[first + 1:first + 40]])
+    if titled and view.a.sans_valeurs and all(sort_out(c)[0] in ("texte", "vide") for _, r in head[first + 1:first + 40] for c in r):
+        titled = False  # que du texte partout : cette ligne est peut-etre une donnee, donc rien n'en est montre
+        view.say(2, f"noms de colonnes non montres : {word} {head[first][0]} est peut-etre une donnee")
     names = [c.strip() or f"(colonne {k + 1})" for k, c in enumerate(head[first][1])] if titled else [f"colonne {k + 1}" for k in range(usual)]
     cols, count, blank, lengths, repeated, seen, copies = [Column(n) for n in names], 0, 0, {}, [], set(), []
     start, last = first + titled, 0
@@ -434,18 +517,19 @@ def rows_view(view, rows, word, title):
 # ---------------------------------------------------------------- les differents fichiers
 def delimiter(lines):
     """Le separateur qui donne le meme nombre de colonnes presque partout."""
-    best = (0, 0, "")
+    best = (0,)
     for mark in ";\t,|":
         try:
-            wide = Counter(len(r) for r in csv.reader(lines, delimiter=mark) if r)
+            rows = [r for r in csv.reader(lines, delimiter=mark) if r]
         except csv.Error:
             continue
-        if wide:
-            columns, same = wide.most_common(1)[0]
-            share = same / sum(wide.values())
-            if columns > 1 and share > .8 and (columns > 2 or share == 1):
-                best = max(best, (round(share, 1), columns, mark))
-    return best[2]
+        if rows:
+            columns, same = Counter(map(len, rows)).most_common(1)[0]
+            share, cells = same / len(rows), [c for r in rows[1:60] for c in r]
+            if columns > 1 and share > .8 and (columns > 2 or share == 1):  # « 0,01;1,10 » : la virgule est decimale, et les titres le confirment
+                clean = sum(sort_out(c)[0] != "texte" for c in cells) / max(1, len(cells))
+                best = max(best, (round(share, 1), len(rows[0]) == columns, round(clean, 1), columns, mark))
+    return best[-1] or ""
 
 
 def excel_rows(path, sheet):
@@ -476,7 +560,10 @@ def excel_rows(path, sheet):
                 dates.add(str(i))
 
     def moment(text):
-        found = base + datetime.timedelta(days=float(text)) + datetime.timedelta(microseconds=500)
+        try:
+            found = base + datetime.timedelta(days=float(text)) + datetime.timedelta(microseconds=500)
+        except OverflowError:  # Excel affiche alors #####
+            return text
         return found.strftime("%H:%M:%S") if float(text) < 1 else found.strftime("%Y-%m-%d") if (found.hour, found.minute, found.second) == (0, 0, 0) else found.strftime("%Y-%m-%d %H:%M:%S")
 
     def rows():
@@ -508,12 +595,16 @@ def json_view(view, data, title):
     def walk(x, path, depth=0):
         if isinstance(x, dict):
             for k, v in x.items():
-                walk(v, f"{path}.{k}" if path else str(k), depth + 1)
+                k = view.field(k)
+                walk(v, f"{path}.{k}" if path else k, depth + 1)
         elif isinstance(x, list):
             if x and sum(isinstance(i, dict) for i in x) > .8 * len(x):
                 lists.append((len(x), path, x))
-            for v in x[:2000] if depth > 2 else x:
-                walk(v, path + "[]", depth + 1)
+            for v in x:
+                if isinstance(v, (dict, list)):
+                    walk(v, path + "[]", depth + 1)
+                else:
+                    paths[path + "[]", type(v).__name__] += 1
         else:
             paths[path, type(x).__name__] += 1
     walk(data, "")
@@ -527,7 +618,13 @@ def json_view(view, data, title):
         return
     _, path, items = max(lists, key=lambda x: x[0])
     others = [f"{p or '(racine)'} ({n})" for n, p, _ in sorted(lists, key=lambda x: -x[0]) if p != path]
-    objects_view(view, enumerate(items, 1), f"{title}, liste « {path or '(racine)'} »" + (f". Autres listes : {', '.join(list(dict.fromkeys(others))[:6])}" if others else ""), "element")
+    at = [0]
+    view.share = lambda: at[0] / len(items)
+
+    def each():
+        for at[0], x in enumerate(items, 1):
+            yield at[0], x
+    objects_view(view, each(), f"{title}, liste « {path or '(racine)'} »" + (f". Autres listes : {', '.join(list(dict.fromkeys(others))[:6])}" if others else ""), "element")
 
 
 def objects_view(view, items, title, word):
@@ -536,7 +633,8 @@ def objects_view(view, items, title, word):
 
     def flat(x, path=""):
         for k, v in x.items():
-            name = f"{path}.{k}" if path else str(k)
+            k = view.field(k)
+            name = f"{path}.{k}" if path else k
             if isinstance(v, dict) and v:
                 yield from flat(v, name)
             elif isinstance(v, (list, dict)):
@@ -577,6 +675,8 @@ STAMPS = [(re.compile(p), f) for p, f in (  # la premiere forme qui marche sur l
 
 def stamp_of(lines):
     """La forme de l'heure dans ce journal, cherchee dans les 90 premiers caracteres."""
+    own = [x for x in lines if not re.match(r"\s|at |Caused by|Traceback|\.\.\.", x)]  # sans les piles d'appels
+    lines = own if len(own) >= 5 else lines
     for pattern, form in STAMPS:
         good = 0
         for x in lines:
@@ -604,15 +704,23 @@ def read_stamp(text, form):
         return None
 
 
+def level_of(body):
+    """Le niveau ecrit en majuscules d'abord : dans « [trace=ab1] ERROR refus », c'est ERROR."""
+    found = [m for m in LEVEL.finditer(body[:120]) if body[m.end():m.end() + 1] != "="]
+    level = next((m for m in found if m[1].isupper()), found[0] if found else None)
+    level = level[1].upper() if level else ""
+    return {"WARNING": "WARN", "AVERTISSEMENT": "WARN", "ERR": "ERROR", "ERREUR": "ERROR", "CRITIQUE": "CRITICAL"}.get(level, level)
+
+
 def log_view(view, lines, title, sample):
     """Un journal : periode, niveaux, messages regroupes par modele, trous et retours en arriere."""
     clock, levels, kinds, count, blank, follow, wide = Column("heure"), Counter(), {}, 0, 0, 0, 0
-    stamped, too_many, quiet = 0, 0, [0, 0]
+    stamped, too_many, quiet, other, loose = 0, 0, [0, 0], [0, 0], [0, 0]
     pattern, form = stamp_of(sample)
     no_year = bool(form) and form != "epoch" and "%Y" not in form and "%y" not in form
     years = datetime.timedelta(0)
     for line, text in enumerate(lines, 1):
-        text = text.rstrip("\r\n")
+        text = text.rstrip("\r\n").rpartition("\r")[2]  # une barre de progression se reecrit sur la meme ligne
         count = line
         if view.late(line, view.share):
             break
@@ -627,14 +735,24 @@ def log_view(view, lines, title, sample):
                 if clock.last and (clock.last - moment - years).days > 180:  # le journal passe d'une annee a la suivante
                     years += datetime.timedelta(days=366)
                 moment += years
+            elif moment.year == 1900:  # l'heure seule : apres minuit, un jour de plus
+                if clock.last and (clock.last - moment - years).total_seconds() > 43200:
+                    years += datetime.timedelta(days=1)
+                moment += years
             clock.note(moment, line)
-        elif pattern and stamped > .5 * line and stamped > 3:  # la suite d'un message : pile d'appels, bloc de donnees
-            follow += 1
-            continue
+        elif pattern:
+            m = next((m for p, f in STAMPS[:-1] if (m := p.search(text[:60])) and m.start() < 30 and read_stamp(m[0], f)), None) if text[:1] not in " \t" and any(c.isdigit() for c in text[:30]) else None
+            if m:  # une heure, mais ecrite autrement
+                other = [other[0] + 1, other[1] or line]
+                text = text[:m.start()] + text[m.end():]
+            elif LOOSE.match(text):
+                loose = [loose[0] + 1, loose[1] or line]
+            else:  # la suite d'un message : pile d'appels, bloc de donnees
+                follow += 1
+                continue
         body = text[:m.start()] + text[m.end():] if moment else text
-        level = LEVEL.search(body[:120])
-        level = level[1].upper() if level else ""
-        level = {"WARNING": "WARN", "AVERTISSEMENT": "WARN", "ERR": "ERROR", "ERREUR": "ERROR", "CRITIQUE": "CRITICAL"}.get(level, level)
+        meant = CALM.sub(" ", body)  # « no error », « 0 failed »
+        level = level_of(meant)
         levels[level] += 1
         shape = body[:300]
         for varies, mark in VARIES:
@@ -645,14 +763,14 @@ def log_view(view, lines, title, sample):
             entry[0] += 1
             entry[2] = line
         elif len(kinds) < 20000:
-            kinds[shape] = [1, line, line, level, body.strip()]
+            kinds[shape] = [1, line, line, level, body.strip(), bool(BAD.search(meant))]
         else:
             too_many += 1
-        if level in ("INFO", "DEBUG", "TRACE", "VERBOSE", "NOTICE") and BAD.search(body):
+        if level in ("INFO", "DEBUG", "TRACE", "VERBOSE", "NOTICE") and BAD.search(meant):
             quiet = [quiet[0] + 1, quiet[1] or line]
     print(f"{title}, {number_text(count)} lignes" + (f", dont {number_text(follow)} de suite (piles d'appels, blocs)" if follow else ""))
     if clock.span[0] and not view.a.sans_valeurs:
-        shown = "%H:%M:%S" if clock.span[1].year == 1900 else "%m-%d %H:%M:%S" if no_year else "%Y-%m-%d %H:%M:%S"
+        shown = "%H:%M:%S" if clock.span[0].year == 1900 else "%m-%d %H:%M:%S" if no_year else "%Y-%m-%d %H:%M:%S"
         print(f"Du {clock.span[0].strftime(shown)} au {clock.span[1].strftime(shown)} ({length((clock.span[1] - clock.span[0]).total_seconds())})" + (", annee absente du journal" if no_year else ""))
     if any(levels):
         print("Niveaux : " + ", ".join(f"{k or 'sans niveau'} {number_text(n)}" for k, n in levels.most_common()))
@@ -663,8 +781,9 @@ def log_view(view, lines, title, sample):
         print(f"{number_text(e[0]):>9} x  {show(shape, e)}  (lignes {e[1]} a {e[2]})" if e[0] > 1 else f"        1 x  {show(shape, e)}  (ligne {e[1]})")
     grave = ("FATAL", "CRITICAL", "EMERG", "SEVERE", "PANIC", "ERROR", "FAILURE")
     calm = ("INFO", "DEBUG", "TRACE", "VERBOSE", "NOTICE")
-    bad = [(s, e) for s, e in ranked if e[3] in grave or e[3] not in calm and BAD.search(e[4])]
+    bad = [(s, e) for s, e in ranked if e[3] in grave or e[3] not in calm and e[5]]
     if bad:
+        view.errors = True
         print(f"\nErreurs : {number_text(sum(e[0] for _, e in bad))} lignes, {len(bad)} sortes")
         for shape, e in sorted(bad, key=lambda x: x[1][1])[:12] if len(bad) <= 12 else sorted(bad[:12], key=lambda x: x[1][1]):
             print(f"{number_text(e[0]):>9} x  {show(shape, e)}  (premiere : ligne {e[1]}, derniere : ligne {e[2]})")
@@ -680,6 +799,10 @@ def log_view(view, lines, title, sample):
             print(f"          … lignes {', '.join(str(e[1]) for _, e in rare[8:30])}")
     if too_many:
         view.say(5, f"plus de 20 000 sortes de messages : {number_text(too_many)} lignes ne sont pas regroupees")
+    if other[0]:
+        view.say(6, f"{number_text(other[0])} lignes ont une heure ecrite autrement, la premiere : ligne {other[1]}. Elles ne comptent pas dans la periode")
+    if loose[0]:
+        view.say(8, f"{number_text(loose[0])} erreurs ecrites sans heure, la premiere : ligne {loose[1]}")
     if quiet[0]:
         view.say(6, f"{number_text(quiet[0])} lignes de niveau INFO ou moins contiennent un mot d'erreur, la premiere : ligne {quiet[1]}")
     judge_time(view, clock, "ligne", clock.count)
@@ -687,11 +810,13 @@ def log_view(view, lines, title, sample):
         view.say(1, f"{number_text(blank)} lignes vides")
 
 
-def binary_view(path, sample):
+def binary_view(path, sample, hidden):
     print(f"{path.name} : fichier binaire, {size_text(path.stat().st_size)}. Il faut son programme de lecture, ou la description de son format.")
     known = {b"%PDF": "PDF : python .github/eco/documents.py", b"PK\x03\x04": "archive ZIP ou document Office", b"\xd0\xcf\x11\xe0": "ancien format Office : l'enregistrer en .xlsx ou .docx", b"SQLite f": "base SQLite : sqlite3",
              b"PAR1": "Parquet : pandas ou duckdb", b"\x7fELF": "programme Linux", b"MZ": "programme Windows", b"\xd4\xc3\xb2\xa1": "capture reseau : tshark", b"\x0a\x0d\x0d\x0a": "capture reseau : tshark", b"\x89HDF": "HDF5 : h5py", b"\x89PNG": "image PNG"}
-    print(next((f"Reconnu : {name}" for mark, name in known.items() if sample.startswith(mark)), "Format non reconnu. Premiers octets :"))
+    print(next((f"Reconnu : {name}" for mark, name in known.items() if sample.startswith(mark)), "Format non reconnu." + ("" if hidden else " Premiers octets :")))
+    if hidden:
+        return
     for n in range(0, 64, 16):
         part = sample[n:n + 16]
         print(f"  {n:04x}  {part.hex(' '):<48}  {''.join(chr(c) if 32 <= c < 127 else '.' for c in part)}")
@@ -719,6 +844,8 @@ def xml_view(view, open_again):
     if counts[chosen] < 5 or not detail[chosen]:
         return
 
+    again = {}
+
     def items():
         stack.clear()
         n = 0
@@ -730,6 +857,8 @@ def xml_view(view, open_again):
                 n += 1
                 found = {f"@{short_name(k)}": v for k, v in x.attrib.items()}
                 for c in x:
+                    if short_name(c.tag) in found:
+                        again[short_name(c.tag)] = again.get(short_name(c.tag)) or n
                     found.setdefault(short_name(c.tag), " ".join((c.text or "").split()) if not len(c) else f"[{len(c)} elements]")
                 if (x.text or "").strip() and not len(x):
                     found["(texte)"] = " ".join(x.text.split())
@@ -739,6 +868,8 @@ def xml_view(view, open_again):
                 x.clear()
     print()
     objects_view(view, items(), f"Balise « {chosen} »", "element")
+    for tag, n in list(again.items())[:5]:
+        view.say(5, f"« {tag} » est repete dans un meme element (le premier : element {n}) : seul le premier est lu ici")
 
 
 def size_text(n):
@@ -766,6 +897,15 @@ def folder_view(folder):
 
 
 def main():
+    try:
+        look()
+    except (EOFError, zlib.error, lzma.LZMAError, zipfile.BadZipFile, gzip.BadGzipFile) as exc:
+        sys.exit(f"Archive ou classeur abime : {exc}")
+    except RecursionError:
+        sys.exit("Donnees imbriquees trop profondement pour cet outil : ecrire un petit script.")
+
+
+def look():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("fichier", type=Path)
@@ -784,29 +924,43 @@ def main():
     view, size = View(a), path.stat().st_size
     view.share = lambda: 0
     if path.suffix.lower() in (".xlsx", ".xlsm") and zipfile.is_zipfile(path):
-        sheets, chosen, rows = excel_rows(path, a.feuille)
+        try:
+            sheets, chosen, rows = excel_rows(path, a.feuille)
+        except (KeyError, ET.ParseError) as exc:
+            sys.exit(f"Classeur Excel illisible : {exc}")
         rows_view(view, rows, "ligne", f"{path.name} : Excel, {size_text(size)}, feuille « {chosen} »" + (f" (autres : {', '.join(s for s in sheets if s != chosen)})" if len(sheets) > 1 else ""))
         return view.finish()
     raw = opened(path)
-    sample = raw.read(400_000)
+    try:
+        sample, cut = beginning(raw, 400_000)
+    except OSError as exc:
+        sys.exit(f"{path.name} n'est pas une archive valide : {exc}")
+    if cut:
+        view.say(10, "l'archive est coupee : la fin manque")
     if not sample:
         print(f"{path.name} : fichier vide")
         return
     code, name = encoding(sample)
     if not code:
-        return binary_view(path, sample)
+        return binary_view(path, sample, a.sans_valeurs)
     raw.seek(0)
     head = codecs.getincrementaldecoder(code)("replace").decode(sample)
-    file = io.TextIOWrapper(raw, encoding=code, errors="replace", newline="")
-    done = [0]
-    view.share = lambda: min(1, done[0] / max(1, size)) if path.suffix.lower() not in (".gz", ".bz2", ".xz", ".zip") else 0
+    file = io.TextIOWrapper(raw, encoding=code, errors="secours" if code.startswith("utf-8") else "replace", newline="\n" if "\n" in head else "")
+    reading = [raw]
+    view.share = lambda: min(1, reading[-1].tell() / max(1, size)) if path.suffix.lower() not in (".gz", ".bz2", ".xz", ".zip") else 0
+
+    def again():
+        reading.append(opened(path))
+        return reading[-1]
 
     def lines():
-        for text in file:
-            done[0] += len(text)
-            yield text
+        try:
+            yield from file
+        except EOFError:
+            view.say(10, "l'archive est coupee : la fin manque") if not cut else None
     title, start = f"{path.name} : {{}}, {name}, {size_text(size)}", head.lstrip("\ufeff \t\r\n")
-    whole = head.splitlines()[:-1] or head.splitlines()
+    whole = (head if "\n" in head else head.replace("\r", "\n")).split("\n")
+    whole = whole[:-1] or whole
     text = [x for x in whole if x.strip()][:200]
 
     def is_json(x):
@@ -828,15 +982,38 @@ def main():
     elif start[:1] == "<" and re.match(r"<(\?xml|!--|[A-Za-z_][\w:.-]*[\s>/])", start) and not re.match(r"<(!doctype )?html", start, re.I) and not re.match(r"<\d+>", start):
         print(title.format("XML"))
         try:
-            xml_view(view, lambda: opened(path))
+            xml_view(view, again)
         except ET.ParseError as exc:
             print(f"XML casse : {exc}")
             return
     elif (mark := delimiter(text)) and not (stamp_of(text)[0] and sum(bool(LEVEL.search(x[:120])) for x in text) > .5 * len(text)):
-        reader = csv.reader(lines(), delimiter=mark)
-        rows_view(view, ((reader.line_num, r) for r in reader), "ligne", title.format(f"tableau, separateur « {'tabulation' if mark == chr(9) else mark} »"))
+        quotes = [0]
+
+        def clean():
+            for x in lines():
+                quotes[0] += x.count('"')
+                yield x.replace("\r\n", "\n").replace("\r", " ") if "\r" in x[:-1] else x
+        reader = csv.reader(clean(), delimiter=mark)
+
+        def rows():
+            """Un guillemet jamais ferme avale la fin du fichier : le dire, et ne pas compter ce morceau comme une ligne."""
+            kept, start, end = None, 0, 0
+            for row in reader:
+                if kept:
+                    yield end, kept
+                kept, start, end = row, end + 1, reader.line_num
+                if end - start > 200:
+                    view.say(7, f"une cellule s'etend de la ligne {start} a la ligne {end} : un guillemet de trop ?")
+            if kept and end > start and quotes[0] % 2:
+                view.remarks = [x for x in view.remarks if f"de la ligne {start} a la ligne {end}" not in x[2]]
+                view.say(10, f"un guillemet ouvert ligne {start} n'est jamais ferme : les {number_text(end - start + 1)} dernieres lignes n'ont pas pu etre lues comme un tableau")
+            elif kept:
+                yield end, kept
+        rows_view(view, rows(), "ligne", title.format(f"tableau, separateur « {'tabulation' if mark == chr(9) else mark} »"))
     else:
         log_view(view, lines(), title.format("texte ou journal"), text)
+    if rescue.count:
+        view.say(6, f"{number_text(rescue.count)} caracteres ne sont pas en UTF-8 : lus comme du Windows-1252")
     if code != "utf-16" and "\ufffd" in head and "�".encode() not in sample:
         view.say(6, "des caracteres ne se lisent pas dans cet encodage")
     view.finish()
@@ -847,7 +1024,7 @@ def load_json(file, path, size, start):
         sys.exit(f"{path.name} : JSON de {size_text(size)}, trop gros pour etre lu d'un coup. Le convertir en un objet par ligne (jq -c '.[]').")
     try:
         return json.load(file)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         file.seek(0)
         if path.suffix.lower() in (".json", ".geojson"):
             print(f"JSON casse : {exc}. Lu comme du texte.")

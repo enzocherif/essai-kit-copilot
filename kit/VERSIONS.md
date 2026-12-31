@@ -5,11 +5,11 @@
 Pour que la boîte à outils serve à toutes les équipes, quels que soient le langage, le service et le PC. **Pas encore mesurée avec un vrai modèle.**
 
 - **Tests automatiques dans plus de langages** : Java et Kotlin (Maven, Gradle), C et C++ (CMake), Go, Rust, PHP, Ruby, Swift, Dart et Flutter, en plus de C#, Python et JavaScript. Une commande n'est gardée que si elle réussit sur votre PC. S'il manque un programme, l'installation le nomme.
-- **Attendre un pipeline partout** : `attendre_ci.py` lit aussi GitHub, Azure DevOps et Jenkins. Il montre l'étape en échec et les vraies lignes d'erreur, pas la fin du journal.
+- **Attendre un pipeline partout** : `attendre_ci.py` lit aussi GitHub, Azure DevOps et Jenkins. Il montre l'étape en échec, les lignes d'erreur du journal, puis sa fin. **À faire une fois** si le serveur est celui de votre entreprise : le nommer dans `GITLAB_HOST`, `GH_HOST` ou `AZURE_DEVOPS_URL`. Votre jeton ne part plus vers un serveur que vous n'avez pas nommé.
 - **Nouveau : `apercu.py`** résume un gros fichier sans IA : journal, CSV, JSON, XML, Excel, fichier compressé ou dossier entier. Il donne les colonnes, les messages les plus fréquents et ce qui semble anormal, avec les numéros de ligne.
-- **Nouveau : `guide.py`** donne à Copilot les seules commandes qui marchent sur ce PC, pour la tâche en cours. Il remplace `long-tasks.md`. Pour vous : `guide.py pc` dit ce que ce PC sait faire et quoi installer.
+- **Nouveau : `guide.py`** donne à Copilot les commandes adaptées aux programmes de ce PC, pour la tâche en cours. Il remplace `long-tasks.md`. Pour vous : `guide.py pc` dit ce que ce PC sait faire et quoi installer.
 - **Tableaux de PDF mieux lus** : cases à plusieurs lignes, tableaux coupés par un saut de page.
-- **Si votre entreprise interdit les serveurs MCP ou les hooks**, l'installation le signale au lieu de laisser croire que tout marche.
+- **Si votre entreprise interdit les serveurs MCP ou les hooks**, l'installation le signale (sous Windows) au lieu de laisser croire que tout marche.
 
 ## 13.1 (29 décembre 2026)
 

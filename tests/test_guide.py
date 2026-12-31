@@ -10,7 +10,7 @@ KIT = Path(__file__).resolve().parents[1] / "kit"
 sys.path[:0] = [str(KIT / ".github/eco"), str(KIT)]
 import guide as G  # noqa: E402
 
-TOKENS = ["GITLAB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "AZURE_DEVOPS_EXT_PAT", "JENKINS_URL", "JENKINS_USER", "JENKINS_TOKEN"]
+TOKENS = ["GITLAB_HOST", "GH_HOST", "AZURE_DEVOPS_URL", "GITLAB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "AZURE_DEVOPS_EXT_PAT", "JENKINS_URL", "JENKINS_USER", "JENKINS_TOKEN"]
 
 
 @pytest.fixture
@@ -42,6 +42,10 @@ def pc(monkeypatch, tmp_path):
     ("https://github.com/a/b.git", ["Jenkinsfile"], "jenkins", "JENKINS_URL"),
     ("https://dev.azure.com/org/projet/_git/b", ["azure-pipelines.yml"], "azure", "az login"),
     ("https://bitbucket.org/a/b.git", [], "", ""),
+    ("https://codeberg.org/a/b.git", [], "", ""),
+    ("https://git.exemple.com/a/b.git", [".gitlab-ci.yml"], "gitlab", "GITLAB_HOST=git.exemple.com"),
+    ("https://github.exemple.com/a/b.git", [".github/workflows/x.yml"], "github", "GH_ENTERPRISE_TOKEN"),
+    ("/srv/git/x.git", [], "", ""), ("../x.git", ["Jenkinsfile"], "jenkins", "JENKINS_URL"), ("C:/repos/x.git", [], "", ""),
     ("", [], "", "")])
 def test_service(pc, remote, files, name, missing):
     project = pc(remote=remote, files=files)
@@ -53,6 +57,8 @@ def test_token_makes_it_ready(pc, monkeypatch):
     project = pc(remote="https://gitlab.example.com/a/b.git")
     assert "not ready" in G.pipeline(project)
     monkeypatch.setenv("GITLAB_TOKEN", "x")
+    assert "GITLAB_HOST" in G.pipeline(project)
+    monkeypatch.setenv("GITLAB_HOST", "gitlab.example.com")
     text = G.pipeline(project)
     assert "not ready" not in text and "attendre_ci.py" in text and "GitLab" in text
 
@@ -60,7 +66,7 @@ def test_token_makes_it_ready(pc, monkeypatch):
 def test_choice_in_config_wins(pc, monkeypatch):
     project = pc(remote="https://github.com/a/b.git", files=[".github/workflows/x.yml", ".github/eco/config.json"])
     (project / ".github/eco/config.json").write_text('{"ci": {"service": "jenkins", "project": "Dossier/travail"}}', encoding="utf-8")
-    for name in TOKENS[4:]:
+    for name in TOKENS[-3:]:
         monkeypatch.setenv(name, "x")
     assert G.service(project)[0] == "jenkins" and G.service(project)[2]
 
