@@ -52,7 +52,7 @@ CASES = {
              "lib/calc.dart": "int add(int a, int b) => a + b;\n", "test/calc_test.dart": "import 'package:calc/calc.dart';\nimport 'package:test/test.dart';\nvoid main() { test('adds two', () => expect(add(2, 3), 5)); }\n"},
              "lib/calc.dart", "a + b", "a - b", "adds two", "test/calc_test.dart"),
     "kotlin": ("gradle", True, {"settings.gradle.kts": "rootProject.name = \"calc\"\n", ".gitignore": "build/\n.gradle/\n.kotlin/\n",
-               "build.gradle.kts": "plugins { kotlin(\"jvm\") version \"2.2.20\" }\nrepositories { mavenCentral() }\ndependencies { testImplementation(kotlin(\"test\")) }\ntasks.test { useJUnitPlatform() }\n",
+               "build.gradle.kts": "plugins { kotlin(\"jvm\") version \"2.2.20\" }\nrepositories { mavenCentral() }\ndependencies { testImplementation(kotlin(\"test\")) }\ntasks.test { useJUnitPlatform() }\nkotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }\njava { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }\n",
                "src/main/kotlin/Calc.kt": "fun add(a: Int, b: Int) = a + b\n",
                "src/test/kotlin/CalcTest.kt": "import kotlin.test.Test\nimport kotlin.test.assertEquals\n\nclass CalcTest {\n    @Test fun addsTwoNumbers() { assertEquals(5, add(2, 3)) }\n}\n"},
                "src/main/kotlin/Calc.kt", "a + b", "a - b", "addsTwoNumbers", "src/test/kotlin/CalcTest.kt"),
