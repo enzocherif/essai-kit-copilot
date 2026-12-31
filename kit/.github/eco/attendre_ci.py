@@ -157,10 +157,14 @@ class GitLab(Service):
         return self.ask("")["path_with_namespace"]
 
     def runs(self, sha, branch, since):
-        """Le dernier pipeline de ce commit, y compris celui d'une merge request."""
-        found = self.ask(f"/pipelines?sha={sha}&order_by=id&sort=desc&per_page=1")
+        """Le dernier pipeline de ce commit. Un envoi peut en lancer deux, pour la branche et pour la merge request : les deux comptent.
+        Un pipeline programme sur le meme commit ne cache pas le votre."""
+        found = self.ask(f"/pipelines?sha={sha}&order_by=id&sort=desc&per_page=20")
+        found = [p for p in found if p.get("source") != "schedule"] or found[:1]
         if found:
-            return [found[0]["id"]]
+            pair = {"push", "merge_request_event"}
+            other = next((p for p in found if {p.get("source"), found[0].get("source")} == pair), None)
+            return [p["id"] for p in (found[0], other) if p]
         for mr in self.ask(f"/merge_requests?state=opened&source_branch={quote(branch)}"):
             head = self.ask(f"/merge_requests/{mr['iid']}").get("head_pipeline") if mr["sha"] == sha else None
             if head and datetime.fromisoformat(head["created_at"].replace("Z", "+00:00")).timestamp() >= since:

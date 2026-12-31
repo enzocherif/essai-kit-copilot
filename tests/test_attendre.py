@@ -232,3 +232,10 @@ def test_echec_tolere_ne_fait_pas_partir_avant_la_fin(repo):
 def test_lignes_repetees_une_seule_fois():
     text = W.useful("debut\n\n" + "a.c:1: error: boom\n" * 30 + "fin\n" * 5, 5)
     assert text.count("boom") == 1 and "3: a.c:1: error: boom  (30 fois)" in text
+
+
+@pytest.mark.parametrize("sources, kept", [(["schedule", "push"], [1]), (["merge_request_event", "push", "push"], [0, 1]), (["web", "push"], [0]), (["schedule"], [0]), (["push", "push"], [0]), ([None], [0])])
+def test_pipelines_gitlab_du_meme_commit(sources, kept):
+    lab = W.GitLab.__new__(W.GitLab)
+    lab.ask = lambda path: [{"id": n, "source": s} for n, s in enumerate(sources)]
+    assert lab.runs("abc", "main", 0) == kept
