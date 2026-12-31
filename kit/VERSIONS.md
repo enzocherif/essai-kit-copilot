@@ -1,5 +1,16 @@
 # Versions
 
+## 14.0 (31 décembre 2026)
+
+Pour que la boîte à outils serve à toutes les équipes, quels que soient le langage, le service et le PC. **Pas encore mesurée avec un vrai modèle.**
+
+- **Tests automatiques dans plus de langages** : Java et Kotlin (Maven, Gradle), C et C++ (CMake), Go, Rust, PHP, Ruby, Swift, Dart et Flutter, en plus de C#, Python et JavaScript. Une commande n'est gardée que si elle réussit sur votre PC. S'il manque un programme, l'installation le nomme.
+- **Attendre un pipeline partout** : `attendre_ci.py` lit aussi GitHub, Azure DevOps et Jenkins. Il montre l'étape en échec et les vraies lignes d'erreur, pas la fin du journal.
+- **Nouveau : `apercu.py`** résume un gros fichier sans IA : journal, CSV, JSON, XML, Excel, fichier compressé ou dossier entier. Il donne les colonnes, les messages les plus fréquents et ce qui semble anormal, avec les numéros de ligne.
+- **Nouveau : `guide.py`** donne à Copilot les seules commandes qui marchent sur ce PC, pour la tâche en cours. Il remplace `long-tasks.md`. Pour vous : `guide.py pc` dit ce que ce PC sait faire et quoi installer.
+- **Tableaux de PDF mieux lus** : cases à plusieurs lignes, tableaux coupés par un saut de page.
+- **Si votre entreprise interdit les serveurs MCP ou les hooks**, l'installation le signale au lieu de laisser croire que tout marche.
+
 ## 13.1 (29 décembre 2026)
 
 Après la relecture de deux relecteurs extérieurs (des agents d'IA) et des essais sur de vrais documents. **Pas encore mesurée avec un vrai modèle.**

@@ -28,7 +28,14 @@ assert shown, "aucun echec lu"
 
 print("=== Jenkins")
 read = 0
-for url, project in (("https://ci-builds.apache.org", "Maven/maven-box/maven"), ("https://ci-builds.apache.org", "Lucene/Lucene-Check-main"), ("https://ci.eclipse.org/jgit", "jgit"), ("https://hub.spigotmc.org/jenkins", "BuildTools"), ("https://ci.jenkins.io", "Core/jenkins")):
+places = [("https://ci-builds.apache.org", "Lucene/Lucene-Check-main"), ("https://ci.jenkins.io", "Core/jenkins")]
+for folder in ("Lucene", "Solr", "Tomcat", "Kafka", "HBase", "Hadoop", "Maven"):  # un travail en echec aujourd'hui, pour lire un vrai journal rouge
+    try:
+        jk = W.Jenkins("https://ci-builds.apache.org", folder)
+        places += [("https://ci-builds.apache.org", f"{folder}/{j['name']}") for j in jk.get(jk.base + "/api/json?tree=jobs[name,color]").get("jobs") or [] if str(j.get("color", "")) in ("red", "yellow")][:2]
+    except SystemExit:
+        pass
+for url, project in places[:9]:
     print("---", url, project)
     try:
         jk = W.Jenkins(url, project)

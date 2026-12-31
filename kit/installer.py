@@ -27,8 +27,9 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(HERE), str(HERE / ".github" / "eco")]
 from eco import SIGNAL, WEAK, execute  # noqa: E402
+from guide import computer  # noqa: E402
 from detecter import all_groups, python_command, tracked  # noqa: E402
-VERSION = "13.1"
+VERSION = "14.0"
 MANIFEST = Path(".github/eco/manifest.json")
 RULES = Path(".github/copilot-instructions.md")
 BLOCK = re.compile(r"<!-- eco -->\n.*?<!-- fin eco -->\n", re.S)
@@ -175,11 +176,8 @@ def full_check(project):
         say(code == 0, f"{'reussi' if code == 0 else 'trop long' if code is None else 'echoue'} en {time.time() - begin:.0f} s", "lancer cette commande a la main, reparer, ou la changer dans config.json")
     for group in config.get("tests_to_fix") or []:
         say(None, f"tests non retenus : {group.get('command')}", "les reparer, puis relancer l'installation")
-    from importlib.util import find_spec
-    say(True if find_spec("pdfplumber") else None, "lecture des PDF par documents.py", "si vos specifications sont en PDF : python -m pip install pdfplumber")
-    remote = subprocess.run(["git", "-C", str(project), "remote", "get-url", "origin"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
-    if remote and not re.search(r"github\.com|dev\.azure\.com|visualstudio\.com|bitbucket\.org", remote):
-        say(True if os.environ.get("GITLAB_TOKEN") else None, "jeton GitLab, pour attendre les pipelines sans credit", "creer un jeton read_api, puis le ranger dans la variable GITLAB_TOKEN. Essai : python .github/eco/attendre_ci.py --verifier")
+    for ok, what, advice in computer(project):
+        say(ok, what, advice)
     names = re.findall(r"^## (.+)$", (re.search(r"<!-- serveurs -->(.*?)<!-- fin serveurs -->", text, re.S) or [0, ""])[1], re.M)
     for name in names:
         done = subprocess.run([sys.executable, str(project / ".github/eco/mcp_econome.py"), "appel", name], cwd=project, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -415,6 +413,9 @@ def main():
     print("\nEssai du controle final sur un petit projet jetable :")
     works = check(project)
     active = merged["test_command"] or merged["tests"]
+    print("\nCe que Copilot pourra faire sur ce PC, en plus :")
+    for ok, what, advice in computer(project):
+        print(f"  {'oui' if ok else 'pas encore'} : {what}" + ("" if ok else f"\n      -> {advice}"))
     print("\nCONTROLE FINAL : " + ("ACTIF, vos tests seront lances a la fin de chaque tache." if works and active else "INACTIF. " + ("Voir l'echec ci-dessus." if not works else f"Ecrire la commande de vos tests dans test_command, dans {CONFIG.as_posix()}.")))
     print(f"""
 Installe : version {VERSION}. Ensuite, dans VS Code :

@@ -14,6 +14,8 @@ Le modèle sait déjà écrire des commandes. On lui donne donc **une commande**
 
 Dans nos mesures, une demande qui passe par un serveur coûte environ **deux fois moins** ainsi ([détails](https://github.com/enzocherif/essai-kit-copilot/blob/main/ETUDE.md)).
 
+> **Votre entreprise a interdit les serveurs MCP ?** Cette commande sert à payer moins, pas à passer outre. Demander d'abord à l'informatique, serveur par serveur.
+
 ## Le faire (dans un projet où la boîte à outils est installée)
 
 1. **Voir ce que pèsent vos serveurs** : `python .github/eco/mcp_econome.py mesurer`. Il lit `.vscode/mcp.json`. Ajouter `--serveur NOM` pour le détail.
