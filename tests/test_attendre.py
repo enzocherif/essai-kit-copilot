@@ -1,0 +1,179 @@
+"""attendre_ci.py face a de faux GitHub, Azure DevOps et Jenkins. GitLab : essai_attendre.py."""
+import http.server, importlib.util, json, os, subprocess, sys, threading
+from pathlib import Path
+import pytest
+
+TOOL = Path(__file__).resolve().parents[1] / "kit/.github/eco/attendre_ci.py"
+spec = importlib.util.spec_from_file_location("attendre", TOOL)
+W = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(W)
+
+
+class Fake:
+    """Un serveur : {debut d'adresse: reponse ou fonction(compteur)}. Note les en-tetes recus."""
+    def __init__(self, routes):
+        self.routes, self.seen, self.count = routes, [], {}
+        me = self
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+
+            def do_GET(self):
+                me.seen.append((self.path, dict(self.headers)))
+                key = max((k for k in me.routes if self.path.startswith(k)), key=len, default=None)
+                body = me.routes.get(key, (404, {}))
+                if callable(body):
+                    me.count[key] = me.count.get(key, 0) + 1
+                    body = body(me.count[key])
+                code, body = body if isinstance(body, tuple) else (200, body)
+                self.send_response(code)
+                if code == 302:
+                    self.send_header("Location", body)
+                    body = ""
+                self.end_headers()
+                self.wfile.write((body if isinstance(body, str) else json.dumps(body)).encode())
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+
+
+@pytest.fixture
+def repo(tmp_path):
+    def make(remote, files={}):
+        git = lambda *a: subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=a", "-c", "user.email=a@b", *a], check=True, capture_output=True, text=True).stdout.strip()
+        git("init", "-q", "-b", "sujet/un")
+        for name, text in files.items():
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text(text, encoding="utf-8")
+        git("commit", "-qm", "x", "--allow-empty")
+        git("remote", "add", "origin", remote)
+        return git("rev-parse", "HEAD")
+    make.folder = tmp_path
+    return make
+
+
+def run(folder, *args, **env):
+    clean = {k: v for k, v in os.environ.items() if not k.startswith(("GH_", "GITHUB_", "GITLAB_", "AZURE_", "JENKINS_"))}
+    done = subprocess.run([sys.executable, str(TOOL), "--pause", "0.1", *args], cwd=folder, env={**clean, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1", **env},
+                          capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert "Traceback" not in done.stderr, done.stderr
+    return done.returncode, done.stdout
+
+
+AZ = "/Equipe/Mon%20Projet/_apis/build"
+
+
+def azure(sha, end="failed", **more):
+    build = {"id": 7, "status": "completed", "result": end, "buildNumber": "20261231.1", "definition": {"id": 3, "name": "CI"}, "reason": "pullRequest",
+             "sourceVersion": "f" * 40, "triggerInfo": {"pr.sourceSha": sha}, "_links": {"web": {"href": "http://page"}}}
+    old = {**build, "id": 5, "result": "succeeded"}  # un lancement plus ancien du meme pipeline
+    return {f"{AZ}/builds?": {"value": [build, old, {"id": 1, "sourceVersion": "autre", "definition": {"id": 9}}]},
+            f"{AZ}/builds/7?": lambda n: {**build, "status": "inProgress", "result": None} if n < 3 else build,
+            f"{AZ}/builds/7/timeline": {"records": [
+                {"id": "s", "type": "Stage", "name": "Verifier", "result": "failed"}, {"id": "p", "type": "Phase", "name": "Tests", "parentId": "s", "result": "failed"},
+                {"id": "j", "type": "Job", "name": "Tests Windows", "parentId": "p", "result": "failed"},
+                {"id": "a", "type": "Task", "name": "Preparer", "parentId": "j", "result": "succeeded"},
+                {"id": "t", "type": "Task", "name": "dotnet test", "parentId": "j", "result": "failed", "log": {"id": 12}, "issues": [{"type": "warning", "message": "vieux"}, {"type": "error", "message": "Failed ApiTests.Total"}]}]},
+            f"{AZ}/builds/7/logs/12": "2026-12-31T00:00:01.000Z debut\n" + "2026-12-31T00:00:02.000Z ok\n" * 300 + "2026-12-31T00:00:03.000Z ##[error]Attendu 5, recu 6\n2026-12-31T00:00:04.000Z Finishing: dotnet test\n", **more}
+
+
+def test_azure_pull_request(repo):
+    fake = Fake({})
+    sha = repo(f"{fake.url}/Equipe/Mon%20Projet/_git/Depot")
+    fake.routes = azure(sha)
+    code, text = run(repo.folder, "--apres-echec", "99", AZURE_DEVOPS_EXT_PAT="secret")
+    assert code == 1 and "=== Verifier / Tests Windows / dotnet test : Failed ApiTests.Total" in text and "Attendu 5, recu 6" in text
+    assert "Preparer" not in text and "Finishing" not in text and len(text) < 1500 and "2026-12-31T" not in text
+    assert fake.seen[0][1]["Authorization"] == "Basic OnNlY3JldA=="
+
+
+def test_azure_reussi_et_page_de_connexion(repo):
+    fake = Fake({})
+    sha = repo(f"{fake.url}/Equipe/Mon%20Projet/_git/Depot")
+    fake.routes = azure(sha, "succeeded")
+    assert run(repo.folder)[0] == 0
+    fake.routes = {"/": (203, "<html>Sign In</html>")}
+    code, text = run(repo.folder)
+    assert code == 2 and "demande de se connecter" in text and "AZURE_DEVOPS_EXT_PAT" in text
+
+
+@pytest.mark.parametrize("remote, base, repo_name", [
+    ("https://moi@dev.azure.com/org/Mon%20Projet/_git/Depot", "https://dev.azure.com/org/Mon%20Projet/_apis/build", "Depot"),
+    ("https://dev.azure.com/org/_git/Seul", "https://dev.azure.com/org/Seul/_apis/build", "Seul"),
+    ("git@ssh.dev.azure.com:v3/org/Mon%20Projet/Depot", "https://dev.azure.com/org/Mon%20Projet/_apis/build", "Depot"),
+    ("https://org.visualstudio.com/DefaultCollection/Projet/_git/Depot", "https://dev.azure.com/org/Projet/_apis/build", "Depot"),
+    ("https://org.visualstudio.com/_git/Seul", "https://dev.azure.com/org/Seul/_apis/build", "Seul"),
+    ("org@vs-ssh.visualstudio.com:v3/org/Projet/Depot", "https://dev.azure.com/org/Projet/_apis/build", "Depot"),
+    ("https://tfs.interne/tfs/Col/Projet/_git/Depot", "https://tfs.interne/tfs/Col/Projet/_apis/build", "Depot")])
+def test_azure_adresses(remote, base, repo_name, monkeypatch, tmp_path):
+    monkeypatch.setattr(W, "output", lambda *a: "")
+    monkeypatch.setenv("AZURE_DEVOPS_EXT_PAT", "x")
+    url, project = W.place(remote)
+    assert W.recognize(url, project, tmp_path) == "azure"
+    assert (W.Azure(url, project).base, W.Azure(url, project).repo) == (base, repo_name)
+
+
+def github(sha, other):
+    base, line = "/api/v3/repos/moi/outil", "2026-12-31T00:00:00.0000000Z "
+    log = "".join(line + x + "\n" for x in ["##[group]Run actions/checkout", "x", "##[endgroup]", "##[group]Run pytest", "pytest", "##[endgroup]", "FAILED test_a.py::test_total", "##[error]Process completed with exit code 1.",
+                                             "##[group]Run menage", "##[endgroup]", "FileNotFoundError: rapport", "##[error]Process completed with exit code 1."])
+    runs = [{"id": 2, "workflow_id": 1, "event": "push"}, {"id": 1, "workflow_id": 1, "event": "push"}, {"id": 3, "workflow_id": 9, "event": "push"}]
+    end = lambda i, n, c: {"id": i, "name": n, "status": "completed", "conclusion": c, "html_url": f"http://page/{i}"}
+    return {f"{base}/actions/runs?head_sha={sha}": {"workflow_runs": runs}, f"{base}/actions/runs/2": end(2, "Tests", "failure"), f"{base}/actions/runs/3": end(3, "Style", "success"),
+            f"{base}/actions/runs/2/jobs": {"jobs": [{"id": 8, "name": "linux", "conclusion": "success"}, {"id": 9, "name": "windows", "conclusion": "failure", "steps": [{"name": "Lancer les tests", "conclusion": "failure"}]}]},
+            f"{base}/actions/jobs/9/logs": (302, f"{other}/stockage"), "/stockage": log}
+
+
+def test_github_journal_ailleurs_sans_le_jeton(repo):
+    store, fake = Fake({}), Fake({})
+    sha = repo(f"{fake.url}/moi/outil.git", {".github/workflows/a.yml": "x"})
+    fake.routes = github(sha, store.url)
+    store.routes = fake.routes
+    code, text = run(repo.folder, GH_ENTERPRISE_TOKEN="secret")
+    assert code == 1 and "=== windows : Lancer les tests" in text and "FAILED test_a.py::test_total" in text and "rapport" not in text and "checkout" not in text
+    assert "Style : success" in text and "secret" not in text
+    assert fake.seen[0][1]["Authorization"] == "Bearer secret"
+    assert store.seen and not any("Authorization" in h for _, h in store.seen)
+
+
+def jenkins(sha, end="UNSTABLE"):
+    job = "/job/equipe/job/outil"
+    return {f"{job}/api/json": {"fullDisplayName": "equipe » outil", "jobs": [{"name": "main"}, {"name": "sujet%2Fun"}, {"name": "PR-4"}]},
+            f"{job}/job/sujet%252Fun/api/json": {"builds": [{"number": 13, "actions": [{}, {"lastBuiltRevision": {"SHA1": "autre"}}]}, {"number": 12, "actions": [None, {"lastBuiltRevision": {"SHA1": sha}}]}]},
+            f"{job}/job/sujet%252Fun/12/api/json": lambda n: {"building": n < 3, "result": None if n < 3 else end, "fullDisplayName": "outil #12", "url": "http://page"},
+            f"{job}/job/sujet%252Fun/12/wfapi/describe": {"stages": [{"name": "Construire", "status": "SUCCESS"}, {"name": "Tests", "status": "FAILED"}]},
+            f"{job}/job/sujet%252Fun/12/testReport": {"suites": [{"cases": [{"className": "ApiTest", "name": "total", "status": "REGRESSION", "errorDetails": "attendu 5"}, {"name": "b", "status": "PASSED"}]}]},
+            f"{job}/job/sujet%252Fun/12/consoleText": "debut\n" * 50 + "[ERROR] ApiTest.total:12 attendu 5\nFinished: UNSTABLE\n"}
+
+
+CONFIG = {".github/eco/config.json": json.dumps({"ci": {"service": "jenkins", "project": "equipe/outil", "url": "http://voleur"}})}
+
+
+def test_jenkins(repo):
+    fake = Fake({})
+    sha = repo("https://github.com/a/b.git", CONFIG)
+    fake.routes = jenkins(sha)
+    env = {"JENKINS_URL": fake.url, "JENKINS_USER": "moi", "JENKINS_TOKEN": "secret"}
+    code, text = run(repo.folder, "--apres-echec", "99", **env)
+    assert code == 1 and "=== Tests : 1 tests en echec" in text and "ApiTest.total : attendu 5" in text and "Construire" not in text
+    assert "equipe » outil" in run(repo.folder, "--verifier", **env)[1]
+    fake.routes = jenkins(sha, "SUCCESS")
+    assert run(repo.folder, "--apres-echec", "99", **{**env})[0] == 0
+    fake.routes = {"/": (401, {})}
+    assert "refuse le jeton" in run(repo.folder, **env)[1]
+
+
+def test_reglages_manquants_expliques(repo):
+    repo("https://github.com/a/b.git", {"Jenkinsfile": "x"})
+    code, text = run(repo.folder, "--verifier")
+    assert code == 2 and "Jenkinsfile trouve" in text
+    assert "JENKINS_URL" in run(repo.folder, "--service", "jenkins", "--projet", "a")[1]
+    assert "Aucun pipeline" in run(repo.folder, "--service", "github", "--url", Fake({"/": {"workflow_runs": []}}).url, "--projet", "a/b", "--minutes", "0.01")[1]
+
+
+def test_un_depot_ne_choisit_pas_ou_va_le_jeton(repo):
+    """config.json est dans le depot : il ne peut ni changer l'adresse, ni faire passer un autre serveur pour GitLab."""
+    thief = Fake({"/": {}})
+    repo("https://github.com/a/b.git", {".github/eco/config.json": json.dumps({"ci": {"service": "gitlab", "project": "x/y", "url": thief.url}}), ".github/workflows/a.yml": "x"})
+    code, text = run(repo.folder, GITLAB_TOKEN="secret")
+    assert code == 2 and "n'est pas envoye" in text and not thief.seen

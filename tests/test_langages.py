@@ -1,0 +1,131 @@
+"""Un vrai petit projet par langage : ses tests sont trouves, passent, puis echouent quand le code est casse.
+
+Sans l'outil du langage sur la machine, le cas est saute. ECO_RESEAU=1 ajoute ceux qui telechargent des paquets (Maven, Gradle, PHP, Ruby, Dart).
+"""
+import os, shutil, subprocess, sys, time
+from pathlib import Path
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "kit"), str(ROOT / "kit/.github/eco")]
+import detecter, eco, installer  # noqa: E402
+
+POM = """<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>x</groupId><artifactId>calc</artifactId><version>1</version>
+<properties><maven.compiler.source>17</maven.compiler.source><maven.compiler.target>17</maven.compiler.target><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+<dependencies><dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.11.4</version><scope>test</scope></dependency></dependencies>
+<build><plugins><plugin><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin></plugins></build></project>"""
+JAVA = "public class Calc { static int add(int a, int b) { return a + b; } }\n"
+JTEST = "import org.junit.jupiter.api.*;\nclass CalcTest {\n  @Test\n  void addsTwoNumbers() { Assertions.assertEquals(5, Calc.add(2, 3)); }\n}\n"
+
+# nom : (outil, telecharge ?, fichiers, fichier a casser, bon texte, texte casse, ce que l'echec doit montrer, fichier de test)
+CASES = {
+    "go": ("go", False, {"go.mod": "module calc\n\ngo 1.20\n", "calc.go": "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
+                         "calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif got := Add(2, 3); got != 5 {\n\t\tt.Errorf(\"Add = %d, want 5\", got)\n\t}\n}\n"},
+           "calc.go", "a + b", "a - b", "TestAdd", "calc_test.go"),
+    "rust": ("cargo", False, {"Cargo.toml": "[package]\nname = \"calc\"\nversion = \"0.1.0\"\nedition = \"2021\"\n", ".gitignore": "target/\n",
+                              "src/lib.rs": "pub fn add(a: i32, b: i32) -> i32 { a + b }\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn adds_two() {\n        assert_eq!(super::add(2, 3), 5);\n    }\n}\n"},
+             "src/lib.rs", "a + b", "a - b", "adds_two", "src/lib.rs"),
+    "rust plusieurs modules": ("cargo", False, {"code/Cargo.toml": "[workspace]\nmembers = [\"un\"]\nresolver = \"2\"\n", ".gitignore": "target/\n",
+                               "code/un/Cargo.toml": "[package]\nname = \"un\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+                               "code/un/src/lib.rs": "pub fn add(a: i32, b: i32) -> i32 { a + b }\n#[test]\nfn adds_two() { assert_eq!(add(2, 3), 5); }\n"},
+                               "code/un/src/lib.rs", "a + b", "a - b", "adds_two", "code/un/src/lib.rs"),
+    "c++": ("cmake", False, {"CMakeLists.txt": "cmake_minimum_required(VERSION 3.15)\nproject(calc CXX)\nenable_testing()\nadd_executable(t test_calc.cpp)\nadd_test(NAME additions COMMAND t)\n",
+                             "calc.h": "inline int add(int a, int b) { return a + b; }\n", "test_calc.cpp": "#include \"calc.h\"\n#include <cstdio>\nint main() { if (add(2, 3) != 5) { std::puts(\"add(2,3) faux\"); return 1; } return 0; }\n"},
+            "calc.h", "a + b", "a - b", "add(2,3) faux", "test_calc.cpp"),
+    "make": ("make", False, {"Makefile": "test:\n\t@grep -q bon a.txt || (echo valeur fausse; exit 1)\n", "a.c": "// bon\n", "a.txt": "bon\n"}, "a.txt", "bon", "mauvais", "valeur fausse", None),
+    "java maven": ("mvn", True, {"pom.xml": POM, ".gitignore": "target/\n", "src/main/java/Calc.java": JAVA, "src/test/java/CalcTest.java": JTEST},
+                   "src/main/java/Calc.java", "a + b", "a - b", "addsTwoNumbers", "src/test/java/CalcTest.java"),
+    "java gradle": ("gradle", True, {"settings.gradle": "rootProject.name='calc'\n", ".gitignore": "build/\n.gradle/\n",
+                    "build.gradle": "plugins { id 'java' }\nrepositories { mavenCentral() }\ndependencies { testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'\n testRuntimeOnly 'org.junit.platform:junit-platform-launcher' }\ntest { useJUnitPlatform() }\n",
+                    "src/main/java/Calc.java": JAVA, "src/test/java/CalcTest.java": JTEST}, "src/main/java/Calc.java", "a + b", "a - b", "addsTwoNumbers", "src/test/java/CalcTest.java"),
+    "python sans pytest": (None, False, {"calc.py": "def add(a, b):\n    return a + b\n", "tests/__init__.py": "",
+                           "tests/test_calc.py": "import unittest\nfrom calc import add\n\nclass T(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(add(2, 3), 5)\n"},
+                           "calc.py", "a + b", "a - b", "test_add", "tests/test_calc.py"),
+}
+
+
+def project(folder, files):
+    for name, text in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text, encoding="utf-8", newline="\n")
+    for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=a", "-c", "user.email=a@b", "commit", "-qm", "x"]):
+        subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True)
+    return folder
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_langage(name, tmp_path, monkeypatch):
+    tool, net, files, broken, good, bad, proof, test_file = CASES[name]
+    if tool and not shutil.which(tool) or net and not os.environ.get("ECO_RESEAU"):
+        pytest.skip(f"{tool} absent, ou reseau non demande")
+    here = project(tmp_path / "le projet", files)
+    if name == "python sans pytest":  # le Python du PC n'a pas pytest
+        real = installer.execute
+        monkeypatch.setattr(installer, "execute", lambda c, r, n: (1, "No module named pytest") if "pytest" in c else real(c, r, n))
+    command, groups, refused, note = installer.find_tests(here)
+    assert not refused, note
+    status = subprocess.run(["git", "-C", str(here), "status", "--porcelain"], capture_output=True, text=True).stdout
+    assert status.strip() in ("", "?? Cargo.lock", "?? code/Cargo.lock", "?? __pycache__/\n?? tests/__pycache__/"), status
+    command = command or groups[0]["command"]
+    (here / broken).write_text(files[broken].replace(good, bad), encoding="utf-8")
+    os.utime(here / broken, (time.time() + 5,) * 2)  # meme taille, meme seconde : Python relirait sa copie compilee
+    code, text = eco.execute(command, here, 270)
+    assert code not in (0, None)
+    short = eco.shorten(eco.tidy(text)[0], 2500)
+    assert proof in short, short
+
+
+def fake(tmp_path, files):
+    return detecter.all_groups(project(tmp_path, files))
+
+
+def test_commandes_sans_outil(tmp_path, monkeypatch):
+    monkeypatch.setattr(detecter, "WINDOWS", False)
+    got = {g["command"] for g in fake(tmp_path, {
+        "a/pom.xml": "<project/>", "a/mvnw": "", "a/m1/pom.xml": "<project/>", "a/m1/src/test/java/XTest.java": "x",
+        "b/build.gradle.kts": "", "b/app/build.gradle.kts": "", "b/app/src/test/kotlin/XTest.kt": "x",
+        "php/composer.json": "{\"scripts\": {\"test\": \"phpunit\"}}", "php2/composer.json": "{}", "php2/phpunit.xml.dist": "",
+        "rb/Gemfile": "", "rb/spec/a_spec.rb": "", "sw/Package.swift": "", "sw/Tests/aTests/a.swift": "",
+        "da/pubspec.yaml": "dependencies:\n  flutter:\n    sdk: flutter\n", "da/test/a_test.dart": "", "vide/go.mod": "module x\n"})}
+    assert got == {'cd "a" && sh mvnw -B -q test', 'cd "b" && gradle test --console=plain -q', 'cd "php" && composer test', 'cd "php2" && php vendor/bin/phpunit',
+                   'cd "rb" && bundle exec rspec --no-color', 'cd "sw" && swift test', 'cd "da" && flutter test'}
+
+
+def test_make_seulement_sans_autre_outil(tmp_path):
+    got = [g["command"] for g in fake(tmp_path, {"Makefile": "test:\n\tgo test ./...\n", "go.mod": "module x\n", "x_test.go": "package x\n", "bas/Makefile": "check: all\n", "var/Makefile": "test := 1\n"})]
+    assert got == ["go test ./..."]
+
+
+def test_paquets_installes_ignores(tmp_path):
+    assert not fake(tmp_path, {"vendor/lib/go.mod": "module x\n", "vendor/lib/a_test.go": "package x\n", "third_party/gtest/CMakeLists.txt": "add_test(NAME a COMMAND a)\n"})
+
+
+def test_meme_reglage_sous_windows_et_ailleurs(monkeypatch):
+    monkeypatch.setattr(eco, "on_path", lambda n: n == "python")
+    assert eco.adapted('cd "a" && sh mvnw -B test', True) == 'cd "a" && mvnw.cmd -B test'
+    assert eco.adapted("gradlew.bat test", False) == "sh gradlew test"
+    assert eco.adapted('"..\\.venv\\Scripts\\python.exe" -m pytest', False) == '"../.venv/bin/python" -m pytest'
+    assert eco.adapted('"../.venv/bin/python" -m pytest', True) == '"..\\.venv\\Scripts\\python.exe" -m pytest'
+    assert eco.adapted("python3 -m pytest", True) == "python -m pytest"
+    monkeypatch.setattr(eco, "on_path", lambda n: n == "python3")
+    assert eco.adapted("py -3 -m pytest", False) == "python3 -m pytest"
+
+
+@pytest.mark.parametrize("path, removed, name", [
+    ("src/test/java/ATest.java", ["  @Test", "  void adds() {"], "adds"), ("a_test.go", ["func TestAdd(t *testing.T) {"], "TestAdd"),
+    ("src/lib.rs", ["    #[tokio::test]", "    async fn adds() {"], "adds"), ("test_calc.cpp", ["TEST(Calc, Adds) {"], "Calc, Adds"),
+    ("src/test/kotlin/ATest.kt", ["    @Test", "    fun `adds two`() {"], "`adds two`"), ("spec/a_spec.rb", ["  it 'adds' do"], "adds"),
+    ("tests/ATest.php", ["    public function testAdds(): void"], "testAdds"), ("Api.Tests/A.cs", ["    [Fact]", "    public async Task Adds()"], "Adds")])
+def test_test_supprime(path, removed, name):
+    assert name in dict(eco.static_problems({path: ([], removed)}, {}))["tests_removed"]
+
+
+@pytest.mark.parametrize("path, line", [("a_test.go", '\tt.Skip("plus tard")'), ("src/lib.rs", "    #[ignore]"), ("test_a.cpp", "TEST(Calc, DISABLED_Adds) {"),
+                                        ("test_a.cpp", "  GTEST_SKIP() << 1;"), ("src/test/java/ATest.java", "  @Disabled"), ("tests/ATest.php", "    $this->markTestSkipped('x');")])
+def test_test_saute(path, line):
+    assert "test_skipped" in dict(eco.static_problems({path: ([line], [])}, {}))
+
+
+def test_code_ordinaire_sans_alerte():
+    lines = ["void adds() {", "fn main() {", "int skip = 1;", "public void Save()", "list.skip(3)", "exit(1)"]
+    assert not eco.static_problems({"src/test/java/Aide.java": (lines, lines[:1] + ["void other() {"]), "src/main.rs": (lines, ["fn old() {"])}, {})

@@ -1,22 +1,41 @@
-"""Attend la fin du pipeline GitLab du dernier commit publie, puis affiche seulement ce qui a echoue. Aucun credit pendant l'attente.
+"""Attend la fin des pipelines du dernier commit publie, puis affiche seulement ce qui a echoue. Aucun credit pendant l'attente.
 
   python attendre_ci.py                 attend, 25 minutes au plus
   python attendre_ci.py --minutes 60    attend plus longtemps
   python attendre_ci.py --verifier      dit seulement si tout est pret
 
-Il faut un jeton GitLab limite au droit « read_api », dans la variable GITLAB_TOKEN. Le script lit, il ne modifie rien.
+Le service est reconnu d'apres l'adresse du depot. Le script lit, il ne modifie rien. Ce qu'il faut, une fois, sur votre PC :
+
+  GitLab         GITLAB_TOKEN : un jeton limite a « read_api »
+  GitHub         rien si `gh` est connecte (gh auth login), sinon GITHUB_TOKEN : un jeton avec Actions en lecture
+  Azure DevOps   rien si `az` est connecte (az login), sinon AZURE_DEVOPS_EXT_PAT : un jeton limite a « Build (read) »
+  Jenkins        JENKINS_URL, JENKINS_USER et JENKINS_TOKEN, puis dans .github/eco/config.json : "ci": {"service": "jenkins", "project": "DOSSIER/TRAVAIL"}
+
+Code dans GitHub mais pipelines dans Azure DevOps : "ci": {"service": "azure", "project": "ORGANISATION/PROJET"}
 Code de sortie : 0 reussi, 1 echec, 2 pas de resultat (encore en cours, ou reglage a revoir).
 """
-import argparse, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, base64, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime
+from pathlib import Path
 
-RUNNING = {"created", "waiting_for_resource", "preparing", "pending", "running", "scheduled", "canceling"}
 ERROR = re.compile(r"error|erreur|failed|failure|echec|exception|fatal|traceback|assert", re.I)
+RUNNING, SUCCESS, FAILED, OTHER = "en cours", "reussi", "en echec", "ni reussi ni en echec"
+quote = lambda text: urllib.parse.quote(text, safe="")
 
 
 def stop(text):
     print(text)
     sys.exit(2)
+
+
+def output(*command):
+    """La reponse d'un programme, ou rien s'il est absent ou refuse."""
+    program = shutil.which(command[0])
+    try:
+        done = subprocess.run([program, *command[1:]], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL) if program else None
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done and done.returncode == 0 else ""
 
 
 def git(*args):
@@ -27,68 +46,313 @@ def git(*args):
 
 
 def place(remote):
-    """L'adresse de GitLab et le projet, d'apres l'adresse du depot (https ou ssh)."""
+    """L'adresse du service et le projet, d'apres l'adresse du depot (https ou ssh)."""
     m = re.match(r"(https?)://(?:[^@/]+@)?([^/]+)/(.+?)(?:\.git)?/?$", remote)
     if m:
         return f"{m[1]}://{m[2]}", m[3]
     m = re.match(r"ssh://(?:[^@/]+@)?([^/:]+)(?::\d+)?/(.+?)(?:\.git)?/?$", remote) or re.match(r"(?:[^@/]+@)?([^/:]+):(.+?)(?:\.git)?/?$", remote)
     if m:
         return f"https://{m[1]}", m[2]
-    stop("Adresse du depot non reconnue. Ajouter --url https://VOTRE-GITLAB --projet groupe/projet")
+    stop("Adresse du depot non reconnue. Ajouter --service, --url et --projet.")
 
 
-class GitLab:
-    def __init__(self, url, project, token):
-        self.base, self.token = f"{url.rstrip('/')}/api/v4/projects/", token
-        self.project = urllib.parse.quote(project, safe="")
+class SameHost(urllib.request.HTTPRedirectHandler):
+    """Un journal est souvent range sur un autre serveur : le jeton n'y est jamais envoye."""
+    def redirect_request(self, request, *rest):
+        new = super().redirect_request(request, *rest)
+        if new and urllib.parse.urlsplit(new.full_url)[:2] != urllib.parse.urlsplit(request.full_url)[:2]:
+            new.headers = {k: v for k, v in new.headers.items() if k.lower() not in ("authorization", "private-token")}
+        return new
 
-    def get(self, path, project=None, text=False):
-        """Une lecture. Une coupure passagere est reessayee : la page qui plante ne coute rien."""
-        request = urllib.request.Request(f"{self.base}{project or self.project}{path}", headers={"PRIVATE-TOKEN": self.token})
+
+class Service:
+    """Ce que chaque service sait dire : ses pipelines pour un commit, leur etat, et leurs echecs."""
+    name = help = ""
+    patience = 180  # secondes laissees au pipeline pour apparaitre
+
+    def get(self, url, text=False, missing=False):
+        """Une lecture. Une coupure passagere est reessayee : la page qui plante ne coute rien. `missing` : une absence est normale."""
+        request = urllib.request.Request(url, headers={"User-Agent": "attendre-ci", "Accept": "*/*" if text else "application/json", **self.headers})
         for wait in (3, 10, 30, 60, None):
             try:
-                with urllib.request.urlopen(request, timeout=60) as answer:
-                    raw = answer.read().decode("utf-8", "replace")
+                with urllib.request.build_opener(SameHost).open(request, timeout=60) as answer:
+                    raw = answer.read().decode("utf-8-sig", "replace")
+                    if not text and (answer.status == 203 or raw.lstrip()[:1] == "<"):  # une page de connexion a la place des donnees
+                        stop(f"{self.name} demande de se connecter. {self.help}")
                     return raw if text else json.loads(raw)
             except urllib.error.HTTPError as exc:
+                if missing and exc.code in (403, 404, 410):
+                    return "" if text else {}
                 if exc.code == 401:
-                    stop("GitLab refuse le jeton : il est faux ou expire. Il faut le droit read_api.")
+                    stop(f"{self.name} refuse le jeton : il est faux, expire ou absent. {self.help}")
+                if exc.code == 403 and exc.headers.get("X-RateLimit-Remaining") == "0":
+                    stop(f"{self.name} : trop de demandes sans jeton. {self.help}")
                 if exc.code in (403, 404):
-                    stop(f"GitLab repond {exc.code} : projet introuvable, ou jeton sans acces a ce projet.")
+                    stop(f"{self.name} repond {exc.code} : projet introuvable, ou jeton sans acces a ce projet. {self.help}")
                 if wait is None or exc.code < 500 and exc.code != 429:
-                    stop(f"GitLab repond {exc.code}.")
+                    stop(f"{self.name} repond {exc.code}.")
             except (urllib.error.URLError, OSError, ValueError) as exc:
                 if wait is None:
-                    stop(f"GitLab ne repond pas : {exc}")
+                    stop(f"{self.name} ne repond pas : {exc}")
             time.sleep(wait)
 
-    def pipeline(self, sha, branch, since):
-        """Le dernier pipeline de ce commit, y compris celui d'une merge request."""
-        found = self.get(f"/pipelines?sha={sha}&order_by=id&sort=desc&per_page=1")
-        if found:
-            return found[0]["id"]
-        for mr in self.get(f"/merge_requests?state=opened&source_branch={urllib.parse.quote(branch, safe='')}"):
-            head = self.get(f"/merge_requests/{mr['iid']}").get("head_pipeline") if mr["sha"] == sha else None
-            if head and datetime.fromisoformat(head["created_at"].replace("Z", "+00:00")).timestamp() >= since:
-                return head["id"]
-        return None
 
-    def failures(self, pipeline, project=None):
+class GitLab(Service):
+    name, help = "GitLab", "Il faut un jeton read_api dans la variable GITLAB_TOKEN."
+    STATES = {"success": SUCCESS, "failed": FAILED, **dict.fromkeys(("created", "waiting_for_resource", "preparing", "pending", "running", "scheduled", "canceling"), RUNNING)}
+
+    def __init__(self, url, project):
+        token = os.environ.get("GITLAB_TOKEN", "").strip()
+        if not token:
+            stop("La variable GITLAB_TOKEN est vide. Creer un jeton read_api dans GitLab, puis le ranger dans cette variable.")
+        self.headers = {"PRIVATE-TOKEN": token}
+        self.base, self.project = f"{url.rstrip('/')}/api/v4/projects/", quote(project)
+
+    def ask(self, path, project=None, text=False):
+        return self.get(f"{self.base}{project or self.project}{path}", text)
+
+    def ready(self):
+        return self.ask("")["path_with_namespace"]
+
+    def runs(self, sha, branch, since):
+        """Le dernier pipeline de ce commit, y compris celui d'une merge request."""
+        found = self.ask(f"/pipelines?sha={sha}&order_by=id&sort=desc&per_page=1")
+        if found:
+            return [found[0]["id"]]
+        for mr in self.ask(f"/merge_requests?state=opened&source_branch={quote(branch)}"):
+            head = self.ask(f"/merge_requests/{mr['iid']}").get("head_pipeline") if mr["sha"] == sha else None
+            if head and datetime.fromisoformat(head["created_at"].replace("Z", "+00:00")).timestamp() >= since:
+                return [head["id"]]
+        return []
+
+    def look(self, run):
+        pipeline = self.ask(f"/pipelines/{run}")
+        state = self.STATES.get(pipeline["status"], OTHER)
+        return state, f"Pipeline {run} : {pipeline['status']}", pipeline.get("web_url") or "", pipeline.get("yaml_errors") or ""
+
+    def failures(self, run, project=None):
         """Les travaux en echec, aussi dans les pipelines enfants."""
-        jobs = self.get(f"/pipelines/{pipeline}/jobs?scope[]=failed&per_page=100", project)
-        out = [(project, j) for j in jobs if not j.get("allow_failure")]
-        for bridge in self.get(f"/pipelines/{pipeline}/bridges?per_page=100", project):
+        jobs = self.ask(f"/pipelines/{run}/jobs?scope[]=failed&per_page=100", project)
+        out = [(f"{j['stage']} / {j['name']}", j.get("failure_reason") or "echec", lambda j=j: self.ask(f"/jobs/{j['id']}/trace", project, True)) for j in jobs if not j.get("allow_failure")]
+        for bridge in self.ask(f"/pipelines/{run}/bridges?per_page=100", project):
             child = bridge.get("downstream_pipeline")
             if child and child["status"] == "failed":
                 out += self.failures(child["id"], str(child.get("project_id") or project or self.project))
         return out
 
 
+class GitHub(Service):
+    name, help = "GitHub", "Se connecter avec « gh auth login », ou ranger un jeton (Actions en lecture) dans la variable GITHUB_TOKEN."
+
+    def __init__(self, url, project):
+        host = urllib.parse.urlsplit(url).netloc
+        public = host == "github.com"
+        names = ("GH_TOKEN", "GITHUB_TOKEN") if public else ("GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
+        token = next((os.environ[n].strip() for n in names if os.environ.get(n, "").strip()), "") or output("gh", "auth", "token", "--hostname", host)
+        self.headers = {"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {token}"} if token else {})}
+        api = os.environ.get("GITHUB_API_URL", "").rstrip("/") if public else ""
+        self.base = f"{api or ('https://api.github.com' if public else url + '/api/v3')}/repos/{project}"
+
+    def ready(self):
+        found = self.get(self.base)["full_name"]
+        return found if "Authorization" in self.headers else f"{found}, mais sans jeton : les journaux ne seront pas lisibles. {self.help}"
+
+    def runs(self, sha, branch, since):
+        """Le dernier lancement de chaque workflow pour ce commit."""
+        last = {}
+        for run in self.get(f"{self.base}/actions/runs?head_sha={sha}&per_page=100")["workflow_runs"]:
+            last.setdefault((run["workflow_id"], run["event"]), run["id"])
+        return list(last.values())
+
+    def look(self, run):
+        r = self.get(f"{self.base}/actions/runs/{run}")
+        end = r.get("conclusion")
+        state = RUNNING if r["status"] != "completed" else SUCCESS if end in ("success", "neutral", "skipped") else FAILED if end in ("failure", "timed_out", "startup_failure") else OTHER
+        return state, f"{r['name']} : {end or r['status']}", r["html_url"], "fichier de workflow refuse par GitHub" if end == "startup_failure" else ""
+
+    def failures(self, run):
+        out = []
+        for job in self.get(f"{self.base}/actions/runs/{run}/jobs?per_page=100")["jobs"]:
+            if job.get("conclusion") in ("failure", "timed_out"):
+                step = next((s["name"] for s in job.get("steps") or [] if s.get("conclusion") in ("failure", "timed_out")), "")
+                out.append((job["name"], step or job["conclusion"], lambda j=job: failed_step(self.get(f"{self.base}/actions/jobs/{j['id']}/logs", True, True)) or "(journal non lisible. " + self.help + ")"))
+        return out
+
+
+def failed_step(log):
+    """GitHub donne le journal de tout le travail. La cause est dans la premiere etape en erreur : les suivantes sont souvent du menage."""
+    steps = re.split(r"(?m)^(?=(?:\S+Z )?##\[group\]Run )", log)
+    step = next((x for x in steps if "##[error]" in x), log)
+    return re.sub(r"(?ms)^(?:\S+Z )?##\[group\]Run .*?##\[endgroup\]\r?\n", "", step, count=1)
+
+
+class Azure(Service):
+    name, help = "Azure DevOps", "Se connecter avec « az login », ou ranger un jeton (Build, lecture) dans la variable AZURE_DEVOPS_EXT_PAT."
+
+    def __init__(self, url, project):
+        """`project` : ORGANISATION/PROJET, avec ou sans /_git/DEPOT derriere."""
+        host = urllib.parse.urlsplit(url).netloc
+        where, _, repo = f"/{project}".partition("/_git/")
+        parts = [urllib.parse.unquote(p) for p in where.split("/") if p and p != "DefaultCollection"]
+        if host == "ssh.dev.azure.com" or host.endswith("vs-ssh.visualstudio.com"):  # v3/ORGANISATION/PROJET/DEPOT
+            parts, repo = parts[1:3], urllib.parse.unquote(project.split("/")[-1])
+            url = "https://dev.azure.com"
+        elif host.endswith(".visualstudio.com"):
+            url, parts = "https://dev.azure.com", [host.split(".")[0], *parts]
+        repo = urllib.parse.unquote(repo.partition("/")[0])
+        if repo and (len(parts) == 1 or urllib.parse.urlsplit(url).netloc != "dev.azure.com" and len(parts) < 2):  # le projet et le depot ont le meme nom
+            parts.append(repo)
+        if len(parts) < 2:
+            stop("Projet Azure DevOps non reconnu. Ajouter --projet ORGANISATION/PROJET")
+        self.repo, self.base = repo, url.rstrip("/") + "/" + "/".join(quote(p) for p in parts) + "/_apis/build"
+        pat = os.environ.get("AZURE_DEVOPS_EXT_PAT", "").strip()
+        bearer = "" if pat or urllib.parse.urlsplit(url).netloc != "dev.azure.com" else output("az", "account", "get-access-token", "--resource", "499b84ac-1321-427f-aa17-267ca6975798", "--query", "accessToken", "-o", "tsv")
+        self.headers = {"Authorization": "Basic " + base64.b64encode(f":{pat}".encode()).decode()} if pat else {"Authorization": f"Bearer {bearer}"} if bearer else {}
+
+    def ask(self, path, text=False):
+        return self.get(f"{self.base}/{path}{'&' if '?' in path else '?'}api-version=6.0", text)
+
+    def ready(self):
+        self.ask("builds?$top=1")
+        return "/".join(urllib.parse.unquote(p) for p in self.base.split("/")[3:-2])
+
+    def runs(self, sha, branch, since):
+        """Le dernier lancement de chaque pipeline. Pour une pull request, Azure construit une fusion : le commit d'origine est dans triggerInfo."""
+        last = {}  # la liste est celle de tout le projet : un pipeline deja vu est garde, meme pousse hors des 200 derniers
+        for build in self.ask("builds?$top=200&queryOrder=queueTimeDescending")["value"]:
+            if sha in (build.get("sourceVersion"), (build.get("triggerInfo") or {}).get("pr.sourceSha"), (build.get("triggerInfo") or {}).get("ci.sourceSha")):
+                last.setdefault((build["definition"]["id"], build.get("reason")), build["id"])
+        self.known = {**getattr(self, "known", {}), **last}
+        return list(self.known.values())
+
+    def look(self, run):
+        b = self.ask(f"builds/{run}")
+        end = b.get("result")
+        state = RUNNING if b["status"] != "completed" else SUCCESS if end in ("succeeded", "partiallySucceeded") else FAILED if end == "failed" else OTHER
+        return state, f"{b['definition']['name']} {b.get('buildNumber', run)} : {end or b['status']}", ((b.get("_links") or {}).get("web") or {}).get("href", ""), \
+            " ".join(str(v.get("message")) for v in b.get("validationResults") or [] if v.get("result") == "error")
+
+    def failures(self, run):
+        records = (self.ask(f"builds/{run}/timeline") or {}).get("records") or []
+        names = {r["id"]: r for r in records}
+        bad = [r for r in records if r.get("result") == "failed"]
+        out = []
+        for r in [r for r in bad if r["type"] == "Task"] or [r for r in bad if r["type"] == "Job"]:
+            up, path = r, [r["name"]]
+            while (up := names.get(up.get("parentId"))):
+                path += [up["name"]] if up["type"] in ("Job", "Stage") and up["name"] not in (path[-1], "__default") else []
+            said = [i["message"].strip() for i in r.get("issues") or [] if i.get("type") == "error" and i.get("message")]
+            log = (r.get("log") or {}).get("id")
+            out.append((" / ".join(reversed(path)), said[0][:300] if said else "echec", lambda log=log, said=said: self.ask(f"builds/{run}/logs/{log}", True) if log else "\n".join(said)))
+        return out
+
+
+class Jenkins(Service):
+    name, help, patience = "Jenkins", "Il faut JENKINS_URL, JENKINS_USER et JENKINS_TOKEN (votre page Jenkins > Security > API Token).", 300
+
+    def __init__(self, url, project):
+        """L'adresse vient de votre PC, jamais du projet : un depot ne peut pas faire envoyer votre jeton ailleurs."""
+        user, token = os.environ.get("JENKINS_USER", "").strip(), os.environ.get("JENKINS_TOKEN", "").strip()
+        if not url:
+            stop(f"La variable JENKINS_URL est vide. {self.help}")
+        if not project:
+            stop('Dire quel travail Jenkins suivre, dans .github/eco/config.json : "ci": {"service": "jenkins", "project": "DOSSIER/TRAVAIL"}')
+        self.headers = {"Authorization": "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode()} if token else {}
+        self.base = url.rstrip("/") + "".join("/job/" + quote(p) for p in re.sub(r"(^|/)job/", r"\1", project).split("/") if p)
+
+    def ready(self):
+        return self.get(f"{self.base}/api/json?tree=fullDisplayName")["fullDisplayName"]
+
+    def builds(self, job, sha):
+        found = self.get(f"{job}/api/json?tree=builds[number,actions[lastBuiltRevision[SHA1],revision[hash,pullHash]]]" + quote("{0,30}")).get("builds") or []
+        for b in found:
+            seen = {v for a in b.get("actions") or [] for part in ("lastBuiltRevision", "revision") for v in ((a or {}).get(part) or {}).values()}
+            if sha in seen:
+                return [f"{job}/{b['number']}"]
+        return []
+
+    def runs(self, sha, branch, since):
+        jobs = {urllib.parse.unquote(j["name"]): j["name"] for j in self.get(f"{self.base}/api/json?tree=jobs[name]").get("jobs") or []}
+        if not jobs:
+            return self.builds(self.base, sha)
+        chosen = [jobs[branch]] if branch in jobs else []  # un travail par branche, ou par pull request
+        for name in chosen + [n for t, n in jobs.items() if re.match(r"(?:PR|MR|CHANGE)-\d+", t)][-30:]:
+            found = self.builds(f"{self.base}/job/{quote(name)}", sha)
+            if found:
+                return found
+        return []
+
+    def look(self, run):
+        b = self.get(f"{run}/api/json?tree=building,result,fullDisplayName,url")
+        end = b.get("result")
+        state = RUNNING if b.get("building") or not end else SUCCESS if end == "SUCCESS" else FAILED if end in ("FAILURE", "UNSTABLE") else OTHER
+        return state, f"{b.get('fullDisplayName', run)} : {end or 'en cours'}", b.get("url") or run, ""
+
+    def failures(self, run):
+        report = self.get(f"{run}/testReport/api/json?tree=suites[cases[className,name,status,errorDetails]]", missing=True)
+        tests = [c for s in report.get("suites") or [] for c in s.get("cases") or [] if c.get("status") in ("FAILED", "REGRESSION")]
+        stages = [s["name"] for s in self.get(f"{run}/wfapi/describe", missing=True).get("stages") or [] if s.get("status") == "FAILED"]
+        if self.look(run)[0] != FAILED and not stages and not tests:
+            return []
+        listed = "\n".join(f"{c.get('className')}.{c.get('name')} : {' '.join(str(c.get('errorDetails') or '').split())[:300]}" for c in tests[:20])
+        return [(", ".join(stages) or "travail", f"{len(tests)} tests en echec" if tests else "echec", lambda: "\n".join(filter(None, (self.get(f"{run}/consoleText", True), listed))))]
+
+
+SERVICES = {"gitlab": GitLab, "github": GitHub, "azure": Azure, "jenkins": Jenkins}
+
+
+def recognize(url, project, root):
+    """Le service qui heberge le depot."""
+    host = urllib.parse.urlsplit(url).netloc.lower().rpartition("@")[2]
+    if host == "bitbucket.org":
+        stop("Bitbucket n'est pas pris en charge. Attendre avec une petite boucle dans le terminal, ou la page du pipeline.")
+    if re.search(r"(^|\.)(dev\.azure\.com|visualstudio\.com)$", host) or "/_git/" in f"/{project}":
+        return "azure"
+    if host == "github.com" or "github" in host or "gitlab" not in host and (root / ".github/workflows").is_dir() and not (root / ".gitlab-ci.yml").exists():
+        return "github"
+    return "gitlab"
+
+
+def settings(root):
+    try:
+        found = json.loads((root / ".github/eco/config.json").read_text(encoding="utf-8-sig")).get("ci") or {}
+        return found if isinstance(found, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def connect(a):
+    """Le service a interroger : ce qui est demande, sinon config.json, sinon l'adresse du depot."""
+    root = Path(git("rev-parse", "--show-toplevel"))
+    said = settings(root)
+    name = a.service or said.get("service") or ""
+    if name and name not in SERVICES:
+        stop(f"Service inconnu : {name}. Choix : {', '.join(SERVICES)}")
+    project = a.projet or said.get("project") or ""
+    if name == "jenkins":
+        return Jenkins(a.url or os.environ.get("JENKINS_URL", "").strip(), project)
+    url, found = (a.url, project) if a.url and project else place(git("config", "--get", f"remote.{a.distant}.url"))
+    hosted = recognize(url, found, root)
+    if name and name != hosted and not a.url:
+        if name != "azure":
+            stop(f"Le depot est chez {hosted}, pas chez {name} : ajouter --url et --projet. Le jeton n'est pas envoye.")
+        url = "https://dev.azure.com"
+    elif not name and hosted == "github" and not (root / ".github/workflows").is_dir():
+        for file, other in (("azure-pipelines.yml", "azure"), ("Jenkinsfile", "jenkins")):
+            if (root / file).exists():
+                stop(f'{file} trouve : dire quel projet suivre dans .github/eco/config.json, "ci": {{"service": "{other}", "project": "..."}}. Voir --help.')
+    return SERVICES[name or hosted](a.url or url, project or found)
+
+
 def useful(log, size):
     """La fin du journal, et les lignes d'erreur situees avant."""
-    log = re.sub(r"\x1b\[[0-9;]*[A-Za-z]|section_(?:start|end):\d+:[^\r\n]*\r?", "", log)
-    lines = [x.split("\r")[-1].rstrip()[:300] for x in log.replace("\r\n", "\n").split("\n")]
-    lines = [x for x in lines if x]
+    log = re.sub(r"\x1b\[[0-9;]*[A-Za-z]|section_(?:start|end):\d+:[^\r\n]*\r?", "", log).replace("\r\n", "\n")
+    log = re.sub(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?", "", log, flags=re.M)
+    if "##[error]" in log:  # apres la derniere erreur, il n'y a que du menage
+        head, mark, tail = log.rpartition("##[error]")
+        log = head + mark + tail.split("\n")[0]
+    lines = [x.split("\r")[-1].rstrip()[:300] for x in log.split("\n")]
+    lines = [x for x in lines if x and not x.startswith(("##[group]", "##[endgroup]"))]
     early = [f"{i + 1}: {x}" for i, x in enumerate(lines[:-size]) if ERROR.search(x)]
     early = list(dict.fromkeys(early))
     kept = early if len(early) <= 20 else early[:10] + [f"[... {len(early) - 20} autres lignes d'erreur]"] + early[-10:]
@@ -103,53 +367,51 @@ def main():
     p.add_argument("--apres-echec", type=float, default=60, help="secondes laissees aux autres travaux apres le premier echec")
     p.add_argument("--lignes", type=int, default=40, help="lignes gardees a la fin de chaque journal")
     p.add_argument("--distant", default="origin")
+    p.add_argument("--service", choices=SERVICES)
     p.add_argument("--url")
     p.add_argument("--projet")
+    p.add_argument("--commit", help="un autre commit que le dernier")
     p.add_argument("--verifier", action="store_true")
     a = p.parse_args()
-    token = os.environ.get("GITLAB_TOKEN", "").strip()
-    if not token:
-        stop("La variable GITLAB_TOKEN est vide. Creer un jeton read_api dans GitLab, puis le ranger dans cette variable.")
-    url, project = (a.url, a.projet) if a.url and a.projet else place(git("config", "--get", f"remote.{a.distant}.url"))
-    if re.search(r"(^|[./@])(github\.com|bitbucket\.org|dev\.azure\.com|visualstudio\.com)", a.url or url):
-        stop(f"{a.url or url} n'est pas un GitLab : le jeton n'est pas envoye. Pour GitHub : gh run watch --exit-status")
-    lab = GitLab(a.url or url, a.projet or project, token)
+    service = connect(a)
     if a.verifier:
-        print(f"Tout est pret : {lab.get('')['path_with_namespace']}")
+        print(f"Tout est pret : {service.ready()}")
         return 0
-    sha, branch, since = git("rev-parse", "HEAD"), git("rev-parse", "--abbrev-ref", "HEAD"), int(git("log", "-1", "--format=%ct"))
-    begin, number, state, broken = time.time(), None, "aucun pipeline", None
+    sha, branch, since = git("rev-parse", a.commit or "HEAD"), git("rev-parse", "--abbrev-ref", "HEAD"), int(git("log", "-1", "--format=%ct", a.commit or "HEAD"))
+    begin, broken, before = time.time(), None, None
     while True:
-        number = number or lab.pipeline(sha, branch, since)
-        if number:
-            pipeline = lab.get(f"/pipelines/{number}")
-            state = pipeline["status"]
-            if state not in RUNNING:
-                break
-            broken = broken or (time.time() if lab.failures(number) else None)
+        runs = service.runs(sha, branch, since)
+        seen = {r: service.look(r) for r in runs}
+        states = {s[0] for s in seen.values()}
+        if runs and RUNNING not in states and before == runs:  # un second regard : un autre pipeline a pu demarrer entre-temps
+            break
+        if RUNNING in states:
+            broken = broken or (time.time() if FAILED in states or any(service.failures(r) for r in runs if seen[r][0] == RUNNING) else None)
             if broken and time.time() - broken > a.apres_echec:  # inutile d'attendre les autres travaux pour commencer a corriger
                 break
-        elif time.time() - begin > 180:
-            stop(f"Aucun pipeline pour le commit {sha[:8]} apres 3 minutes. A-t-il ete publie (git push) ?")
-        if time.time() - begin > a.minutes * 60:
-            stop(f"Pipeline {number} encore en cours ({state}) apres {a.minutes:g} minutes. Relancer la meme commande.")
-        time.sleep(a.pause)
-    print(f"Pipeline {number}, commit {sha[:8]} : {state}, {round(time.time() - begin)} s d'attente\n{pipeline.get('web_url', '')}")
-    if state == "success":
+        elif not runs and time.time() - begin > min(service.patience, a.minutes * 60):
+            stop(f"Aucun pipeline pour le commit {sha[:8]} apres {round((time.time() - begin) / 60)} minutes. A-t-il ete publie (git push) ?")
+        if RUNNING in states and time.time() - begin > a.minutes * 60:
+            stop(f"Encore en cours apres {a.minutes:g} minutes ({', '.join(s[1] for s in seen.values() if s[0] == RUNNING)}). Relancer la meme commande.")
+        before = runs
+        time.sleep(a.pause if RUNNING in states or not runs else min(a.pause, 5))
+    print(f"{service.name}, commit {sha[:8]}, {round(time.time() - begin)} s d'attente")
+    for state, text, link, _ in seen.values():
+        print(f"{text}  {link}".rstrip())
+    if states == {SUCCESS}:
         return 0
-    if broken and state in RUNNING:
+    if broken and RUNNING in states:
         print("Des travaux ont deja echoue, d'autres tournent encore : il peut y avoir d'autres echecs.")
-    elif state != "failed":
-        print("Ni reussi ni en echec : une action a la main est sans doute attendue dans GitLab.")
+    elif FAILED not in states:
+        print("Ni reussi ni en echec : annule, ou une action a la main est attendue.")
         return 2
-    failed = lab.failures(number)
-    for owner, job in failed[:5]:
-        log = lab.get(f"/jobs/{job['id']}/trace", owner, True)
-        print(f"\n=== {job['stage']} / {job['name']} : {job.get('failure_reason') or 'echec'}\n{useful(log, a.lignes)}")
+    failed = [f for r in runs if seen[r][0] in (FAILED, RUNNING) for f in service.failures(r)]
+    for label, why, log in failed[:5]:
+        print(f"\n=== {label} : {why}\n{useful(log(), a.lignes)}")
     if len(failed) > 5:
-        print("\nAutres travaux en echec : " + ", ".join(j["name"] for _, j in failed[5:]))
+        print("\nAutres travaux en echec : " + ", ".join(f[0] for f in failed[5:]))
     if not failed:
-        print(f"Aucun travail en echec. Erreur de configuration : {pipeline.get('yaml_errors') or 'voir la page'}")
+        print("Aucun travail en echec. Erreur de configuration : " + (" ".join(filter(None, (s[3] for s in seen.values()))) or "voir la page"))
     return 1
 
 

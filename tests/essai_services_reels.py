@@ -1,0 +1,46 @@
+"""Lit de vrais serveurs publics, sans jeton : Azure DevOps (projet public de .NET) et Jenkins (ci.jenkins.io). Quelques lectures seulement."""
+import importlib.util, json, sys
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("attendre", Path(__file__).resolve().parents[1] / "kit/.github/eco/attendre_ci.py")
+W = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(W)
+W.output = lambda *a: ""
+
+print("=== Azure DevOps")
+az = W.Azure("https://dev.azure.com", "dnceng-public/public")
+print("pret :", az.ready())
+builds = az.ask("builds?$top=60&queryOrder=queueTimeDescending&resultFilter=failed&statusFilter=completed")["value"]
+print(len(builds), "echecs ; champs de triggerInfo :", sorted({k for b in builds for k in b.get("triggerInfo") or {}}))
+shown = 0
+for b in builds:
+    sha = (b.get("triggerInfo") or {}).get("pr.sourceSha") or b["sourceVersion"]
+    state = az.look(b["id"])
+    fails = az.failures(b["id"])
+    if fails:
+        shown += 1
+        print(state, "\n  commit", sha, "retrouve :", b["id"] in az.runs(sha, "", 0))
+        for label, why, log in fails[:2]:
+            print("  ->", label, ":", why, "\n" + "\n".join("     " + x[:160] for x in W.useful(log(), 8).split("\n")[:16]))
+    if shown == 3:
+        break
+assert shown, "aucun echec lu"
+
+print("=== Jenkins")
+try:
+    jk = W.Jenkins("https://ci.jenkins.io", "Core/jenkins")
+    print("pret :", jk.ready())
+    jobs = jk.get(jk.base + "/api/json?tree=jobs[name]")["jobs"]
+    print(len(jobs), "branches ou demandes, par exemple", [j["name"] for j in jobs[:4]])
+    job = f"{jk.base}/job/master"
+    found = jk.get(job + "/api/json?tree=builds[number,result,actions[lastBuiltRevision[SHA1],revision[hash,pullHash]]]" + W.quote("{0,20}"))["builds"]
+    print(json.dumps(found[0])[:600])
+    sha = next(v for b in found for a in b["actions"] if a for p in ("lastBuiltRevision", "revision") for v in (a.get(p) or {}).values())
+    print("commit", sha, "->", jk.runs(sha, "master", 0))
+    for b in [b for b in found if b["result"] in ("FAILURE", "UNSTABLE")][:2] or found[:1]:
+        run = f"{job}/{b['number']}"
+        print(jk.look(run))
+        for label, why, log in jk.failures(run):
+            print("  ->", label, ":", why, "\n" + "\n".join("     " + x[:160] for x in W.useful(log(), 8).split("\n")[:24]))
+except SystemExit:
+    print("Jenkins public non lisible sans compte")
