@@ -1,0 +1,772 @@
+"""L'apercu d'un gros fichier, sans IA : ce qu'il contient, et ce qui parait anormal, avec les numeros de ligne.
+
+  python apercu.py FICHIER                    journal, CSV, JSON, JSON par ligne, XML ou Excel, meme compresse (.gz, .bz2, .xz, .zip)
+  python apercu.py DOSSIER                    les fichiers, regroupes par famille
+  python apercu.py FICHIER --feuille NOM      une autre feuille d'un classeur Excel
+  python apercu.py FICHIER --colonne NOM      tout sur une colonne
+  python apercu.py FICHIER --sans-valeurs     n'affiche aucune valeur : seulement des comptes et des numeros de ligne
+  python apercu.py FICHIER --tout             toutes les remarques, sans les couper
+
+Python seul, rien a installer. Le fichier n'est ni modifie ni envoye. Une remarque n'est pas une erreur : c'est une ligne a regarder.
+"""
+import argparse, bz2, codecs, csv, datetime, functools, gzip, heapq, io, json, lzma, random, re, sys, time, zipfile
+import xml.etree.ElementTree as ET
+from collections import Counter
+from pathlib import Path
+
+csv.field_size_limit(2 ** 31 - 1)
+NOTHING = {"", "na", "n/a", "nan", "null", "none", "nil", "-", "--", "#n/a", "(null)", "\\n", "vide"}
+SENTINELS = {-999999.0, -99999.0, -9999.0, -999.0, -99.0, 999.0, 9999.0, 99999.0, 999999.0, 9999999.0, 127.0, 255.0, 32767.0, 65535.0, -32768.0, 2147483647.0, -2147483648.0, 4294967295.0}
+LEVEL = re.compile(r"\b(FATAL|CRITICAL|CRITIQUE|EMERG|SEVERE|PANIC|ERROR|ERREUR|ERR|FAILURE|WARNING|WARN|AVERTISSEMENT|NOTICE|INFO|DEBUG|TRACE|VERBOSE)\b", re.I)
+BAD = re.compile(r"\b(fatal|critical|critique|severe|panic|error|erreur|err|failure|failed|exception|traceback|echec|échec|denied|refus\w*|timeout|unreachable|corrupt\w*)\b", re.I)
+number_text = lambda n: f"{n:,}".replace(",", " ")
+
+
+# ---------------------------------------------------------------- lire
+def opened(path):
+    """Le contenu en octets, decompresse."""
+    kind = path.suffix.lower()
+    if kind == ".zip" and zipfile.is_zipfile(path):
+        pack = zipfile.ZipFile(path)
+        names = [n for n in pack.namelist() if not n.endswith("/")]
+        if len(names) != 1:
+            sys.exit(f"{path.name} contient {len(names)} fichiers : {', '.join(names[:12])}. L'extraire, puis lancer l'apercu sur le dossier.")
+        return pack.open(names[0])
+    return {".gz": gzip.open, ".bz2": bz2.open, ".xz": lzma.open}.get(kind, open)(path, "rb")
+
+
+def encoding(sample):
+    """(encodage, son nom pour un humain), ou (None, "") pour un fichier qui n'est pas du texte."""
+    for mark, code, name in ((codecs.BOM_UTF8, "utf-8-sig", "UTF-8 avec marque"), (codecs.BOM_UTF16_LE, "utf-16", "UTF-16"), (codecs.BOM_UTF16_BE, "utf-16", "UTF-16")):
+        if sample.startswith(mark):
+            return code, name
+    if b"\0" in sample[:4000]:
+        for code, part in (("utf-16-le", sample[1:2000:2]), ("utf-16-be", sample[0:2000:2])):
+            if part and part.count(0) > .8 * len(part) and (sample[0:2000:2] + sample[1:2000:2]).count(0) < .6 * len(sample[:2000]):
+                return code, "UTF-16 sans marque"
+        return None, ""
+    if sum(c < 9 or 13 < c < 27 or 27 < c < 32 for c in sample[:4000]) > .02 * len(sample[:4000]):
+        return None, ""
+    try:
+        codecs.getincrementaldecoder("utf-8")().decode(sample)
+        return "utf-8", "ASCII" if max(sample, default=0) < 128 else "UTF-8"
+    except UnicodeDecodeError:
+        return "cp1252", "Windows-1252 (supposé)"
+
+
+class Column:
+    """Tout ce que l'on apprend d'une colonne en la lisant une fois."""
+    def __init__(self, name):
+        self.name, self.count, self.empty, self.kinds, self.first = name, 0, 0, Counter(), {}
+        self.values, self.many, self.twins, self.unique = Counter(), False, [], set()
+        self.low, self.high, self.sample, self.numbers, self.zeros = [], [], [], 0, 0
+        self.back, self.gap, self.last, self.span, self.dates, self.spaces, self.print = [0, 0], (0, 0), None, [None, None], Counter(), [0, 0], 0
+        self.changes, self.before = 0, None
+
+    def feed(self, text, line):
+        self.count += 1
+        kind, value, shape = sort_out(text)
+        if kind == "vide":
+            self.empty += 1
+            self.first.setdefault("vide", line)
+            return
+        self.kinds[kind] += 1
+        if self.kinds[kind] <= 3:
+            self.first.setdefault(kind, []).append((line, text))
+        if text != self.before:
+            self.changes, self.before = self.changes + 1, text
+        if text[:1] == " " or text[-1:] == " ":
+            self.spaces[0] += 1
+            self.spaces[1] = self.spaces[1] or line
+        if not self.many:
+            self.values[text] += 1
+            self.many = len(self.values) > 1000
+        if self.unique is not None:  # un identifiant ? toutes ses valeurs doivent etre differentes
+            if text in self.unique:
+                self.twins.append((line, text)) if len(self.twins) < 200 else None
+                if len(self.twins) > max(3, .01 * self.count) or len(self.twins) >= 200:
+                    self.unique, self.twins = None, []
+            else:
+                self.unique.add(text)
+                if len(self.unique) > 1_500_000:
+                    self.unique, self.twins = None, []
+        if kind == "nombre":
+            self.numbers += 1
+            self.zeros += value == 0
+            entry = (value, -line, text)
+            if len(self.high) < 5:
+                heapq.heappush(self.high, entry)
+            elif value > self.high[0][0]:
+                heapq.heapreplace(self.high, entry)
+            entry = (-value, -line, text)
+            if len(self.low) < 5:
+                heapq.heappush(self.low, entry)
+            elif -value > self.low[0][0]:
+                heapq.heapreplace(self.low, entry)
+            if len(self.sample) < 20000:
+                self.sample.append(value)
+            elif (k := random.randrange(self.numbers)) < 20000:
+                self.sample[k] = value
+        elif kind == "date":
+            self.dates[shape] += 1
+            if self.last is not None and type(self.last) is type(value):
+                step = (value - self.last).total_seconds()
+                if step < 0:
+                    self.back[0] += 1
+                    self.back[1] = self.back[1] or line
+                elif step > self.gap[0]:
+                    self.gap = (step, line)
+            self.last = value
+            self.span = [value if self.span[0] is None or value < self.span[0] else self.span[0], value if self.span[1] is None or value > self.span[1] else self.span[1]]
+
+    @property
+    def filled(self):
+        return self.count - self.empty
+
+    @property
+    def kind(self):
+        return self.kinds.most_common(1)[0][0] if self.kinds else "vide"
+
+
+DATES = [(re.compile(p), f, n) for p, f, n in (
+    (r"\d{4}-\d\d-\d\d", "%Y-%m-%d", "AAAA-MM-JJ"), (r"\d{4}/\d\d/\d\d", "%Y/%m/%d", "AAAA/MM/JJ"), (r"\d{1,2}/\d{1,2}/\d{4}", None, "JJ/MM/AAAA"),
+    (r"\d{1,2}\.\d{1,2}\.\d{4}", "%d.%m.%Y", "JJ.MM.AAAA"), (r"\d{1,2}-\d{1,2}-\d{4}", "%d-%m-%Y", "JJ-MM-AAAA"), (r"\d{1,2}[- ][A-Za-z]{3}[- ]\d{4}", "%d-%b-%Y", "JJ-mois-AAAA"))]
+CLOCK = re.compile(r"[T _]?(\d\d):(\d\d)(?::(\d\d)(?:[.,](\d{1,9}))?)?\s*(Z|UTC|[+-]\d\d:?\d\d|AM|PM)?$", re.I)
+NUMBER = re.compile(r"[+-]?(?:\d+(?:[  ]\d{3})*|\d{1,3}(?:,\d{3})+|\d*)(?:[.,]\d+)?(?:[eE][+-]?\d+)?")
+
+
+@functools.lru_cache(maxsize=300_000)
+def sort_out(text):
+    """(nature, valeur, format) d'une cellule."""
+    t = text.strip()
+    if t.lower() in NOTHING:
+        return "vide", None, ""
+    if t[0].isdigit() or t[0] in "+-.,":
+        if NUMBER.fullmatch(t) and any(c.isdigit() for c in t):
+            n = re.sub(r"[  ]", "", t)
+            n = n.replace(",", "") if re.fullmatch(r"[+-]?\d{1,3}(,\d{3}){2,}(\.\d+)?|[+-]?\d{1,3}(,\d{3})+\.\d+", n) else n.replace(",", ".")
+            try:
+                if len(n) > 1 and n[0] == "0" and n[1].isdigit():  # 0042 : un code, pas un nombre
+                    return "code", None, ""
+                return "nombre", float(n), ""
+            except ValueError:
+                pass
+        clock = CLOCK.search(t)
+        day = t[:clock.start()] if clock else t
+        moment, name = None, ""
+        for pattern, form, label in DATES:
+            if pattern.fullmatch(day):
+                try:
+                    if form is None:
+                        a, b, y = map(int, day.split("/"))
+                        moment, name = datetime.datetime(y, a, b) if b > 12 else datetime.datetime(y, b, a), "MM/JJ/AAAA" if b > 12 else "JJ/MM/AAAA" if a > 12 else "JJ/MM ou MM/JJ"
+                    else:
+                        moment, name = datetime.datetime.strptime(day.replace(" ", "-") if "%b" in form else day, form), label
+                except ValueError:
+                    return "date impossible", None, ""
+        if clock and (moment or not day):
+            h, m, s = int(clock[1]), int(clock[2]), int(clock[3] or 0)
+            h = h % 12 + 12 * (clock[5].upper() == "PM") if clock[5] and clock[5].upper() in ("AM", "PM") else h
+            if h > 24 or m > 59 or s > 60 or h == 24 and (m or s):
+                return "date impossible", None, ""
+            step = datetime.timedelta(hours=h, minutes=m, seconds=s, microseconds=int((clock[4] or "0")[:6].ljust(6, "0")))
+            if not moment:
+                return "date", datetime.datetime(1900, 1, 1) + step, "heure seule"
+            if clock[5] and clock[5][0] in "+-":
+                z = clock[5].replace(":", "")
+                step -= (1 if z[0] == "+" else -1) * datetime.timedelta(hours=int(z[1:3]), minutes=int(z[3:]))
+            return "date", moment + step, name + " heure" + (" et fuseau" if clock[5] and clock[5][0] in "+-Zz" else "")
+        if moment:
+            return "date", moment, name
+    if re.fullmatch(r"0[xX][0-9a-fA-F]+", t):
+        return "hexa", None, ""
+    return ("oui/non", None, "") if t.lower() in ("true", "false", "yes", "no", "oui", "non", "vrai", "faux") else ("texte", None, "")
+
+
+class View:
+    """Ce qui sera affiche : un titre, un tableau, des remarques."""
+    def __init__(self, a):
+        self.a, self.remarks, self.end = a, [], time.time() + a.secondes
+        self.stopped = ""
+
+    def say(self, weight, text):
+        self.remarks.append((-weight, len(self.remarks), text))
+
+    def value(self, text, size=28):
+        text = " ".join(str(text).split())
+        return "***" if self.a.sans_valeurs else text if len(text) <= size else text[:size - 1] + "…"
+
+    def late(self, line, share):
+        """Un fichier enorme : s'arreter plutot que faire attendre, et le dire."""
+        if line % 5000 == 0 and time.time() > self.end:
+            self.stopped = f"ARRET apres {self.a.secondes:g} s, a la ligne {number_text(line)} ({share():.0%} du fichier). Pour tout lire : --secondes 3600"
+            return True
+        return False
+
+    def finish(self):
+        if self.stopped:
+            print("\n" + self.stopped)
+        found = [r[2] for r in sorted(self.remarks)]
+        if not found:
+            print("\nRien d'anormal parmi ce que cet outil sait verifier.")
+            return
+        kept = found if self.a.tout else found[:20]
+        print(f"\nA REGARDER ({len(found)})")
+        for text in kept:
+            print("- " + text)
+        if len(found) > len(kept):
+            print(f"- … et {len(found) - len(kept)} autres remarques (--tout)")
+
+
+def short(number):
+    if abs(number) >= 1e15 or 0 < abs(number) < 1e-4:
+        return f"{number:.4g}"
+    return f"{number:.6f}".rstrip("0").rstrip(".") if number != int(number) else str(int(number))
+
+
+def length(seconds):
+    for size, name in ((86400, "j"), (3600, "h"), (60, "min")):
+        if seconds >= size:
+            return f"{seconds / size:.1f} {name}".replace(".0 ", " ")
+    return f"{seconds:g} s"
+
+
+def judge(view, col, word):
+    """Les remarques sur une colonne."""
+    kind, name, total = col.kind, col.name, col.filled
+    where = lambda items: ", ".join(f"{word} {n} « {view.value(t)} »" for n, t in items[:3])
+    if not total:
+        view.say(5, f"{name} : toujours vide")
+        return
+    others = {k: n for k, n in col.kinds.items() if k != kind}
+    if kind == "nombre" and set(others) == {"code"}:
+        others = {} if others["code"] > .2 * total else others
+    for k, n in others.items():
+        if n <= .05 * total or k == "date impossible":
+            view.say(9, f"{name} : {n} valeur{'s' * (n > 1)} de type « {k} » dans une colonne de type « {kind} » : {where(col.first[k])}")
+    mixed = [k for k, n in col.kinds.items() if n > .05 * total]
+    if len(mixed) > 1:
+        view.say(4, f"{name} : types melanges ({', '.join(f'{k} {col.kinds[k] / total:.0%}' for k in mixed)})")
+    if col.empty and col.empty <= .05 * col.count:
+        view.say(5, f"{name} : {col.empty} vide{'s' * (col.empty > 1)} seulement, la premiere {word} {col.first['vide']}")
+    if len(col.values) == 1 and not col.many and total > 20:
+        view.say(4, f"{name} : toujours la meme valeur « {view.value(next(iter(col.values)))} »")
+    if col.twins and col.unique is not None and total > 20 and len(col.unique) > 50:
+        view.say(8, f"{name} : presque un identifiant, mais {len(col.twins)} doublon{'s' * (len(col.twins) > 1)} : {where(col.twins)}")
+    if col.spaces[0] and col.spaces[0] < .5 * total:
+        view.say(3, f"{name} : {col.spaces[0]} valeurs avec une espace au debut ou a la fin, la premiere {word} {col.spaces[1]}")
+    if not col.many and kind in ("texte", "oui/non"):
+        same = {}
+        for v in col.values:
+            same.setdefault(" ".join(v.lower().split()), []).append(v)
+        for group in [g for g in same.values() if len(g) > 1][:3]:
+            view.say(6, f"{name} : ecritures differentes de la meme valeur : {', '.join(f'« {view.value(v)} » x{col.values[v]}' for v in group[:4])}")
+        rare = [v for v, n in col.values.items() if n == 1]
+        if total > 200 and 0 < len(rare) <= 3 and len(col.values) <= 30:
+            view.say(5, f"{name} : vu une seule fois : {', '.join(f'« {view.value(v)} »' for v in rare)}")
+    if col.numbers > 20:
+        s = sorted(col.sample)
+        q1, mid, q3 = (s[int(len(s) * x)] for x in (.25, .5, .75))
+        wide = max(q3 - q1, abs(mid) * .02, 1e-9) * 12
+        for side, limit, sign in ((sorted(col.high, reverse=True), q3 + wide, 1), (sorted(col.low, reverse=True), q1 - wide, -1)):
+            far = [(-n, t) for v, n, t in side if (v if sign > 0 else -v) * sign > limit * sign]
+            if far and q3 > q1:
+                view.say(7, f"{name} : valeurs tres loin des autres (mediane {'***' if view.a.sans_valeurs else short(mid)}) : {where(sorted(far))}{' et d’autres' if len(far) == 5 else ''}")
+        for v, n in col.values.items() if not col.many else ():
+            x = sort_out(v)[1]
+            if x in SENTINELS and n > 1 and (x == max(s) or x == min(s)) and n < .5 * total:
+                view.say(6, f"{name} : {n} fois « {view.value(v)} », qui veut souvent dire « absent » ou « saturé »")
+        if col.zeros and 0 < col.zeros <= .02 * total and min(s) >= 0 and q1 > 0:
+            view.say(4, f"{name} : {col.zeros} zero{'s' * (col.zeros > 1)} parmi des valeurs positives")
+    if col.dates:
+        real = {k: n for k, n in col.dates.items() if k != "JJ/MM ou MM/JJ"} if any("JJ/MM/AAAA" in k or "MM/JJ/AAAA" in k for k in col.dates) else dict(col.dates)
+        if len(real) > 1:
+            view.say(8, f"{name} : plusieurs formats de date : {', '.join(f'{k} x{n}' for k, n in real.items())}")
+        elif "JJ/MM ou MM/JJ" in "".join(real):
+            view.say(3, f"{name} : jour et mois ne se distinguent pas (tous les deux jusqu'a 12)")
+        if 0 < col.back[0] <= .05 * total:
+            view.say(8, f"{name} : le temps recule {col.back[0]} fois, la premiere {word} {col.back[1]}")
+        if col.back[0] <= .01 * total and total > 20 and col.gap[0] > 20 * max((col.span[1] - col.span[0]).total_seconds() / total, 1e-6) and col.gap[0] >= 1:
+            view.say(6, f"{name} : trou de {length(col.gap[0])} juste avant {word} {col.gap[1]}")
+
+
+def table_of(view, cols, word):
+    """Le tableau des colonnes, puis les remarques."""
+    names = Counter(c.name for c in cols)
+    for name, n in names.items():
+        if n > 1:
+            view.say(6, f"« {name} » : {n} colonnes portent ce nom")
+    a = view.a
+    if a.colonne:
+        cols = [c for c in cols if c.name.lower() == a.colonne.lower()] or [c for c in cols if a.colonne.lower() in c.name.lower()]
+        if not cols:
+            sys.exit(f"Aucune colonne « {a.colonne} ». Colonnes : {', '.join(names)}")
+    print("\nColonne | Type | Vides | Differentes | Du plus petit au plus grand | Valeurs frequentes")
+    for c in cols[:80]:
+        most = c.values.most_common(12 if a.colonne else 3)
+        spread = ""
+        if c.numbers and c.kind == "nombre" and not a.sans_valeurs:
+            s = sorted(c.sample)
+            spread = f"{short(-max(c.low)[0])} … {short(s[len(s) // 2])} … {short(max(c.high)[0])}"
+        elif c.span[0] and c.kind == "date" and not a.sans_valeurs:
+            form = "%H:%M:%S" if "heure seule" in c.dates else "%Y-%m-%d %H:%M:%S"
+            spread = " … ".join(d.strftime(form).replace(" 00:00:00", "") for d in c.span)
+        often = ", ".join(f"{view.value(v, 60 if a.colonne else 22)} x{number_text(n)}" for v, n in most) if not c.many and most and most[0][1] > 1 else f"ex. {view.value(next(iter(c.values), ''))}" if c.values else ""
+        different = "toutes" if c.unique is not None and not c.twins and c.filled > 1 else "plus de 1 000" if c.many else str(len(c.values))
+        print(f"{c.name} | {c.kind} | {c.empty or ''} | {different} | {spread} | {often}")
+        if a.colonne and c.numbers and c.kind == "nombre" and not a.sans_valeurs:
+            s = sorted(c.sample)
+            print("  centiles 1, 5, 25, 50, 75, 95, 99 : " + ", ".join(short(s[min(len(s) - 1, int(len(s) * x / 100))]) for x in (1, 5, 25, 50, 75, 95, 99)))
+    if len(cols) > 80:
+        print(f"… et {len(cols) - 80} colonnes de plus : {', '.join(c.name for c in cols[80:140])}")
+    for c in cols:
+        judge(view, c, word)
+
+
+def is_header(row, after):
+    """La premiere ligne donne-t-elle des noms ? Du texte partout, et pas les memes valeurs que dessous."""
+    cells = [c.strip() for c in row]
+    if not all(cells) and sum(map(bool, cells)) < max(2, .5 * len(cells)) or any(sort_out(c)[0] in ("nombre", "date", "hexa", "code") for c in cells if c):
+        return False
+    below = [{r[k].strip() for r in after if k < len(r)} for k in range(len(cells))]
+    return len(set(cells)) > .8 * len(cells) and not any(c and c in b for c, b in zip(cells, below))
+
+
+def rows_view(view, rows, word, title):
+    """Un tableau, quelle que soit son origine. `rows` : (numero de ligne, cellules)."""
+    head = []
+    for item in rows:
+        head.append(item)
+        if len(head) >= 60:
+            break
+    full = [r for _, r in head if any(c.strip() for c in r)]
+    if not full:
+        print(title + "\nAucune donnee.")
+        return
+    usual = Counter(map(len, full)).most_common(1)[0][0]
+    first = next((n for n, (_, r) in enumerate(head) if len(r) == usual and sum(bool(c.strip()) for c in r) >= .6 * usual), 0)
+    above = [" ".join(filter(None, map(str.strip, r))) for _, r in head[:first]]
+    titled = is_header(head[first][1], [r for _, r in head[first + 1:first + 40]])
+    names = [c.strip() or f"(colonne {k + 1})" for k, c in enumerate(head[first][1])] if titled else [f"colonne {k + 1}" for k in range(usual)]
+    cols, count, blank, lengths, repeated, seen, copies = [Column(n) for n in names], 0, 0, {}, [], set(), []
+    start, last = first + titled, 0
+
+    def everything():
+        yield from head[start:]
+        yield from rows
+    for line, row in everything():
+        if not any(c.strip() for c in row):
+            blank += 1
+            continue
+        count, last = count + 1, line
+        if len(row) != usual:
+            lengths.setdefault(len(row), []).append(line)
+        if titled and row[:2] == head[first][1][:2] and row == head[first][1]:
+            repeated.append(line)
+            continue
+        if len(seen) < 2_000_000:
+            mark = hash(tuple(row))
+            copies.append(line) if mark in seen else seen.add(mark)
+        for col, cell in zip(cols, row):
+            col.feed(cell, line)
+        if view.late(count, lambda: view.share()):
+            break
+    print(f"{title}, {number_text(count)} lignes de donnees, {usual} colonnes" + ("" if titled else ", sans noms de colonnes"))
+    if any(above):
+        print(f"Au-dessus du tableau : {' / '.join(view.value(x, 80) for x in above[:4] if x)}")
+    odd = sorted((n, lines) for n, lines in lengths.items())
+    if odd:
+        many = sum(len(x) for _, x in odd)
+        view.say(10, f"{many} ligne{'s' * (many > 1)} sans le bon nombre de colonnes ({usual}) : " + ", ".join(f"{n} colonnes {word} {', '.join(map(str, x[:3]))}{'…' if len(x) > 3 else ''}" for n, x in odd[:4])
+                 + (". La derniere ligne est coupee : le fichier est peut-etre incomplet" if last in dict(odd).get(min(lengths), []) and min(lengths) < usual else ""))
+    if repeated:
+        view.say(7, f"la ligne des titres revient {len(repeated)} fois, la premiere {word} {repeated[0]}")
+    if copies and len(copies) < .5 * count:
+        view.say(7, f"{len(copies)} ligne{'s' * (len(copies) > 1)} en double, la premiere {word} {copies[0]}")
+    if blank:
+        view.say(1, f"{blank} lignes vides au milieu")
+    table_of(view, cols, word)
+
+
+# ---------------------------------------------------------------- les differents fichiers
+def delimiter(lines):
+    """Le separateur qui donne le meme nombre de colonnes presque partout."""
+    best = (0, 0, "")
+    for mark in ";\t,|":
+        try:
+            wide = Counter(len(r) for r in csv.reader(lines, delimiter=mark) if r)
+        except csv.Error:
+            continue
+        if wide:
+            columns, same = wide.most_common(1)[0]
+            share = same / sum(wide.values())
+            if columns > 1 and share > .8 and (columns > 2 or share == 1):
+                best = max(best, (round(share, 1), columns, mark))
+    return best[2]
+
+
+def excel_rows(path, sheet):
+    """(noms des feuilles, feuille choisie, lignes)."""
+    pack, ns = zipfile.ZipFile(path), "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    links = {r.get("Id"): r.get("Target") for r in ET.fromstring(pack.read("xl/_rels/workbook.xml.rels"))}
+    book = ET.fromstring(pack.read("xl/workbook.xml"))
+    sheets = {s.get("name"): links[s.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")] for s in book.iter(ns + "sheet")}
+    sizes = {}
+    for name, target in list(sheets.items()):
+        sheets[name] = target.lstrip("/") if target.startswith("/") else "xl/" + target
+        if sheets[name] in pack.namelist():
+            sizes[name] = pack.getinfo(sheets[name]).file_size
+    chosen = next((s for s in sizes if sheet and s.lower() == sheet.lower()), None) or (sys.exit(f"Aucune feuille « {sheet} ». Feuilles : {', '.join(sizes)}") if sheet else max(sizes, key=sizes.get))
+    shared = []
+    if "xl/sharedStrings.xml" in pack.namelist():
+        for _, si in ET.iterparse(pack.open("xl/sharedStrings.xml")):
+            if si.tag == ns + "si":
+                shared.append("".join(t.text or "" for t in si.iter(ns + "t")))
+                si.clear()
+    dates, base = set(), datetime.datetime(1904, 1, 1) if any(x.get("date1904") in ("1", "true") for x in book.iter(ns + "workbookPr")) else datetime.datetime(1899, 12, 30)
+    if "xl/styles.xml" in pack.namelist():
+        styles = ET.fromstring(pack.read("xl/styles.xml"))
+        custom = {f.get("numFmtId"): re.sub(r'"[^"]*"|\[[^\]]*\]|\\.', "", f.get("formatCode") or "") for f in styles.iter(ns + "numFmt")}
+        for i, x in enumerate(styles.find(ns + "cellXfs") if styles.find(ns + "cellXfs") is not None else []):
+            n = x.get("numFmtId") or "0"
+            if 14 <= int(n) <= 22 or 45 <= int(n) <= 47 or re.search(r"[ymdhs]", custom.get(n, ""), re.I) and not re.search(r"[0#]", custom[n].split(";")[0].replace("ss.0", "")):
+                dates.add(str(i))
+
+    def moment(text):
+        found = base + datetime.timedelta(days=float(text)) + datetime.timedelta(microseconds=500)
+        return found.strftime("%H:%M:%S") if float(text) < 1 else found.strftime("%Y-%m-%d") if (found.hour, found.minute, found.second) == (0, 0, 0) else found.strftime("%Y-%m-%d %H:%M:%S")
+
+    def rows():
+        at = width = 0
+        for _, row in ET.iterparse(pack.open(sheets[chosen])):
+            if row.tag != ns + "row":
+                continue
+            at, line = int(row.get("r") or at + 1), []
+            for c in row.iter(ns + "c"):
+                col = 0
+                for letter in re.match(r"[A-Z]*", c.get("r") or "")[0]:
+                    col = col * 26 + ord(letter) - 64
+                v, kind = c.find(ns + "v"), c.get("t")
+                text = "".join(t.text or "" for t in c.iter(ns + "t")) if kind == "inlineStr" else "" if v is None or v.text is None else shared[int(v.text)] if kind == "s" else {"1": "true", "0": "false"}.get(v.text, v.text) if kind == "b" else v.text
+                if kind in (None, "n") and c.get("s") in dates and re.fullmatch(r"\d+(\.\d+)?(E-?\d+)?", text):
+                    text = moment(text)
+                line += [""] * ((col or len(line) + 1) - 1 - len(line)) + [text]
+            row.clear()
+            width = max(width, len(line))
+            yield at, line + [""] * (width - len(line))
+    return sizes, chosen, rows()
+
+
+def json_view(view, data, title):
+    """Un document JSON : la liste d'objets la plus longue devient un tableau, le reste est decrit."""
+    paths = Counter()
+    lists = []
+
+    def walk(x, path, depth=0):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                walk(v, f"{path}.{k}" if path else str(k), depth + 1)
+        elif isinstance(x, list):
+            if x and sum(isinstance(i, dict) for i in x) > .8 * len(x):
+                lists.append((len(x), path, x))
+            for v in x[:2000] if depth > 2 else x:
+                walk(v, path + "[]", depth + 1)
+        else:
+            paths[path, type(x).__name__] += 1
+    walk(data, "")
+    if not lists or max(lists, key=lambda x: x[0])[0] < 5:
+        print(title)
+        print("\nChemin | Type | Nombre")
+        for (path, kind), n in list(paths.items())[:80]:
+            print(f"{path or '(racine)'} | {kind} | {n}")
+        if len(paths) > 80:
+            print(f"… et {len(paths) - 80} chemins de plus")
+        return
+    _, path, items = max(lists, key=lambda x: x[0])
+    others = [f"{p or '(racine)'} ({n})" for n, p, _ in sorted(lists, key=lambda x: -x[0]) if p != path]
+    objects_view(view, enumerate(items, 1), f"{title}, liste « {path or '(racine)'} »" + (f". Autres listes : {', '.join(list(dict.fromkeys(others))[:6])}" if others else ""), "element")
+
+
+def objects_view(view, items, title, word):
+    """Des objets JSON : une colonne par champ, y compris les champs imbriques."""
+    cols, count, wrong = {}, 0, []
+
+    def flat(x, path=""):
+        for k, v in x.items():
+            name = f"{path}.{k}" if path else str(k)
+            if isinstance(v, dict) and v:
+                yield from flat(v, name)
+            elif isinstance(v, (list, dict)):
+                yield name, f"[{len(v)} elements]"
+            else:
+                yield name, "" if v is None else json.dumps(v) if isinstance(v, bool) else str(v)
+    for line, x in items:
+        if not isinstance(x, dict):
+            wrong.append(line)
+            continue
+        count += 1
+        for name, text in flat(x):
+            if name not in cols:
+                cols[name] = Column(name)
+            cols[name].feed(text, line)
+        if view.late(count, view.share):
+            break
+    print(f"{title}, {number_text(count)} objets, {len(cols)} champs")
+    if wrong:
+        view.say(10, f"{len(wrong)} elements illisibles ou qui ne sont pas des objets, le premier : {word} {wrong[0]}")
+    for c in cols.values():
+        if c.count < count:
+            view.say(9 if c.count > .95 * count else 6 if c.count < .05 * count else 3, f"{c.name} : champ absent de {number_text(count - c.count)} objets sur {number_text(count)}")
+    table_of(view, list(cols.values()), word)
+
+
+VARIES = [(re.compile(p, f), r) for p, r, f in (
+    (r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", "<id>", re.I), (r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b", "<ip>", 0), (r"\b0x[0-9a-f]+\b|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{8,}\b", "<hex>", re.I),
+    (r"(?:[A-Za-z]:)?(?:[\\/][\w.@~+-]+){2,}[\\/]?", "<chemin>", 0), (r"\"[^\"]*\"|'[^']*'", "<texte>", 0), (r"[-+]?\d+(?:[.,:]\d+)*", "<n>", 0))]
+STAMP = re.compile(r"^\W{0,3}(\d{4}[-/]\d\d[-/]\d\d[T _]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?(?:Z|[+-]\d\d:?\d\d)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}[ _]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?|\d\d:\d\d:\d\d(?:[.,]\d+)?|[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d)")
+
+
+def log_view(view, lines, title):
+    """Un journal : periode, niveaux, messages regroupes par modele, trous et retours en arriere."""
+    clock, levels, kinds, count, blank, follow, wide = Column("heure"), Counter(), {}, 0, 0, 0, 0
+    stamped, last, too_many = 0, "", 0
+    for line, text in enumerate(lines, 1):
+        text = text.rstrip("\r\n")
+        count = line
+        if view.late(line, view.share):
+            break
+        if not text.strip():
+            blank += 1
+            continue
+        m = STAMP.match(text)
+        if m:
+            stamped += 1
+            stamp = m[1]
+            if stamp[0].isalpha():  # Jan  5 12:00:00 : pas d'annee
+                stamp = datetime.datetime.strptime("2000 " + stamp, "%Y %b %d %H:%M:%S").strftime("%Y-%m-%d %H:%M:%S")
+            clock.feed(stamp.replace("_", " "), line)
+        elif stamped > .5 * line and stamped > 3:  # la suite d'un message : pile d'appels, bloc de donnees
+            follow += 1
+            continue
+        body = text[m.end():] if m else text
+        level = LEVEL.search(body[:120])
+        level = level[1].upper() if level else ""
+        level = {"WARNING": "WARN", "AVERTISSEMENT": "WARN", "ERR": "ERROR", "ERREUR": "ERROR", "CRITIQUE": "CRITICAL"}.get(level, level)
+        levels[level] += 1
+        shape = body[:300]
+        for pattern, mark in VARIES:
+            shape = pattern.sub(mark, shape)
+        shape = " ".join(shape.split())[:160]
+        entry = kinds.get(shape)
+        if entry:
+            entry[0] += 1
+            entry[2] = line
+        elif len(kinds) < 20000:
+            kinds[shape] = [1, line, line, level, body.strip()]
+        else:
+            too_many += 1
+    print(f"{title}, {number_text(count)} lignes" + (f", dont {number_text(follow)} de suite (piles d'appels, blocs)" if follow else ""))
+    if clock.span[0] and not view.a.sans_valeurs:
+        form = "%H:%M:%S" if "heure seule" in clock.dates else "%Y-%m-%d %H:%M:%S"
+        print(f"Du {clock.span[0].strftime(form)} au {clock.span[1].strftime(form)} ({length((clock.span[1] - clock.span[0]).total_seconds())})")
+    if any(levels):
+        print("Niveaux : " + ", ".join(f"{k or 'sans niveau'} {number_text(n)}" for k, n in levels.most_common()))
+    show = lambda shape, e: ("***" if view.a.sans_valeurs else (e[4] if e[0] == 1 else shape)[:150])
+    ranked = sorted(kinds.items(), key=lambda x: -x[1][0])
+    print(f"\n{number_text(len(kinds))} sortes de messages. Les plus frequentes :")
+    for shape, e in ranked[:10]:
+        print(f"{number_text(e[0]):>9} x  {show(shape, e)}  (lignes {e[1]} a {e[2]})" if e[0] > 1 else f"        1 x  {show(shape, e)}  (ligne {e[1]})")
+    grave = ("FATAL", "CRITICAL", "EMERG", "SEVERE", "PANIC", "ERROR", "FAILURE")
+    calm = ("INFO", "DEBUG", "TRACE", "VERBOSE", "NOTICE")
+    bad = [(s, e) for s, e in ranked if e[3] in grave or e[3] not in calm and BAD.search(e[4])]
+    if bad:
+        print(f"\nErreurs : {number_text(sum(e[0] for _, e in bad))} lignes, {len(bad)} sortes")
+        for shape, e in sorted(bad, key=lambda x: x[1][1])[:12] if len(bad) <= 12 else sorted(bad[:12], key=lambda x: x[1][1]):
+            print(f"{number_text(e[0]):>9} x  {show(shape, e)}  (premiere : ligne {e[1]}, derniere : ligne {e[2]})")
+        if len(bad) > 12:
+            print(f"          … et {len(bad) - 12} autres sortes d'erreurs")
+    known = {s for s, _ in bad} | {s for s, _ in ranked[:10]}
+    rare = [(s, e) for s, e in ranked if e[0] == 1 and s not in known]
+    if rare and len(rare) <= 40:
+        print(f"\nVus une seule fois ({len(rare)}) :")
+        for shape, e in rare[:8]:
+            print(f"          {show(shape, e)}  (ligne {e[1]})")
+        if len(rare) > 8:
+            print(f"          … lignes {', '.join(str(e[1]) for _, e in rare[8:30])}")
+    if too_many:
+        view.say(5, f"plus de 20 000 sortes de messages : {number_text(too_many)} lignes ne sont pas regroupees")
+    if clock.dates:
+        clock.kinds = Counter(date=clock.filled)
+        judge(view, clock, "ligne")
+    if blank and blank < .3 * count:
+        view.say(1, f"{number_text(blank)} lignes vides")
+
+
+def binary_view(path, sample):
+    print(f"{path.name} : fichier binaire, {size_text(path.stat().st_size)}. Il faut son programme de lecture, ou la description de son format.")
+    known = {b"%PDF": "PDF : python .github/eco/documents.py", b"PK\x03\x04": "archive ZIP ou document Office", b"\xd0\xcf\x11\xe0": "ancien format Office : l'enregistrer en .xlsx ou .docx", b"SQLite f": "base SQLite : sqlite3",
+             b"PAR1": "Parquet : pandas ou duckdb", b"\x7fELF": "programme Linux", b"MZ": "programme Windows", b"\xd4\xc3\xb2\xa1": "capture reseau : tshark", b"\x0a\x0d\x0d\x0a": "capture reseau : tshark", b"\x89HDF": "HDF5 : h5py", b"\x89PNG": "image PNG"}
+    print(next((f"Reconnu : {name}" for mark, name in known.items() if sample.startswith(mark)), "Format non reconnu. Premiers octets :"))
+    for n in range(0, 64, 16):
+        part = sample[n:n + 16]
+        print(f"  {n:04x}  {part.hex(' '):<48}  {''.join(chr(c) if 32 <= c < 127 else '.' for c in part)}")
+
+
+def xml_view(view, open_again):
+    """La balise qui se repete le plus, avec le plus de details, devient un tableau : ses attributs et ses enfants simples sont les colonnes."""
+    counts, detail, stack = Counter(), Counter(), []
+    short_name = lambda tag: tag.rpartition("}")[2]
+    for event, x in ET.iterparse(open_again(), events=("start", "end")):
+        if event == "start":
+            stack.append(short_name(x.tag))
+            counts["/".join(stack)] += 1
+        else:
+            detail["/".join(stack)] += len(x.attrib) + sum(1 for c in x if not len(c) and (c.text or "").strip())
+            stack.pop()
+            for c in x:
+                c.clear()
+    chosen = max(counts, key=lambda k: (detail[k] if counts[k] > 4 else 0, -k.count("/")))
+    print("\nBalise | Nombre")
+    for tag, n in list(counts.items())[:40]:
+        print(f"{tag} | {number_text(n)}")
+    if len(counts) > 40:
+        print(f"… et {len(counts) - 40} autres")
+    if counts[chosen] < 5 or not detail[chosen]:
+        return
+
+    def items():
+        stack.clear()
+        n = 0
+        for event, x in ET.iterparse(open_again(), events=("start", "end")):
+            if event == "start":
+                stack.append(short_name(x.tag))
+                continue
+            if "/".join(stack) == chosen:
+                n += 1
+                found = {f"@{short_name(k)}": v for k, v in x.attrib.items()}
+                for c in x:
+                    found.setdefault(short_name(c.tag), " ".join((c.text or "").split()) if not len(c) else f"[{len(c)} elements]")
+                if (x.text or "").strip() and not len(x):
+                    found["(texte)"] = " ".join(x.text.split())
+                yield n, found
+            stack.pop()
+            if len(stack) < chosen.count("/") + 1:
+                x.clear()
+    print()
+    objects_view(view, items(), f"Balise « {chosen} »", "element")
+
+
+def size_text(n):
+    for unit in ("octets", "Ko", "Mo", "Go"):
+        if n < 1024 or unit == "Go":
+            return f"{n:.1f} {unit}".replace(".0 ", " ").replace(".", ",")
+        n /= 1024
+
+
+def folder_view(folder):
+    """Un dossier : les fichiers de la meme famille sur une seule ligne."""
+    kinds, total = {}, 0
+    for f in sorted(folder.rglob("*")):
+        if f.is_file() and not any(p.startswith(".") for p in f.relative_to(folder).parts):
+            name = re.sub(r"\d+", "#", f.relative_to(folder).as_posix())
+            kinds.setdefault(name, []).append(f)
+            total += 1
+    print(f"{folder.name}/ : {number_text(total)} fichiers, {len(kinds)} familles")
+    for name, files in sorted(kinds.items(), key=lambda x: -sum(f.stat().st_size for f in x[1]))[:60]:
+        sizes = [f.stat().st_size for f in files]
+        odd = [f.name for f in files if len(files) > 4 and f.stat().st_size < .1 * sorted(sizes)[len(sizes) // 2]]
+        print(f"{len(files):>6} x  {name}  {size_text(sum(sizes))}" + (f", de {files[0].name} a {files[-1].name}" if len(files) > 1 else "") + (f". Tres petits : {', '.join(odd[:3])}" if odd else ""))
+    if len(kinds) > 60:
+        print(f"… et {len(kinds) - 60} familles de plus")
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("fichier", type=Path)
+    p.add_argument("--feuille")
+    p.add_argument("--colonne")
+    p.add_argument("--sans-valeurs", action="store_true")
+    p.add_argument("--tout", action="store_true")
+    p.add_argument("--secondes", type=float, default=120)
+    a = p.parse_args()
+    path = a.fichier
+    if path.is_dir():
+        return folder_view(path)
+    if not path.is_file():
+        sys.exit(f"Fichier introuvable : {path}")
+    random.seed(1)  # deux lancements donnent le meme resultat
+    view, size = View(a), path.stat().st_size
+    view.share = lambda: 0
+    if path.suffix.lower() in (".xlsx", ".xlsm") and zipfile.is_zipfile(path):
+        sheets, chosen, rows = excel_rows(path, a.feuille)
+        rows_view(view, rows, "ligne", f"{path.name} : Excel, {size_text(size)}, feuille « {chosen} »" + (f" (autres : {', '.join(s for s in sheets if s != chosen)})" if len(sheets) > 1 else ""))
+        return view.finish()
+    raw = opened(path)
+    sample = raw.read(400_000)
+    if not sample:
+        print(f"{path.name} : fichier vide")
+        return
+    code, name = encoding(sample)
+    if not code:
+        return binary_view(path, sample)
+    raw.seek(0)
+    head = codecs.getincrementaldecoder(code)("replace").decode(sample)
+    file = io.TextIOWrapper(raw, encoding=code, errors="replace", newline="")
+    done = [0]
+    view.share = lambda: min(1, done[0] / max(1, size)) if path.suffix.lower() not in (".gz", ".bz2", ".xz", ".zip") else 0
+
+    def lines():
+        for text in file:
+            done[0] += len(text)
+            yield text
+    title, start = f"{path.name} : {{}}, {name}, {size_text(size)}", head.lstrip("\ufeff \t\r\n")
+    whole = head.splitlines()[:-1] or head.splitlines()
+    text = [x for x in whole if x.strip()][:200]
+
+    def is_json(x):
+        try:
+            return isinstance(json.loads(x), (dict, list))
+        except ValueError:
+            return False
+    if start[:1] in "{[" and len(text) > 1 and sum(map(is_json, text[:20])) >= .8 * len(text[:20]):
+        def items():
+            for n, x in enumerate(lines(), 1):
+                if x.strip():
+                    try:
+                        yield n, json.loads(x)
+                    except ValueError:
+                        yield n, None
+        objects_view(view, items(), title.format("JSON, un objet par ligne"), "ligne")
+    elif start[:1] in "{[" and (path.suffix.lower() == ".json" or not STAMP.match(start)) and (data := load_json(file, path, size, start)) is not None:
+        json_view(view, data, title.format("JSON"))
+    elif start[:1] == "<" and re.match(r"<(\?xml|!--|[A-Za-z_][\w:.-]*[\s>/])", start) and not re.match(r"<(!doctype )?html", start, re.I) and not re.match(r"<\d+>", start):
+        print(title.format("XML"))
+        try:
+            xml_view(view, lambda: opened(path))
+        except ET.ParseError as exc:
+            print(f"XML casse : {exc}")
+            return
+    elif (mark := delimiter(text)) and not sum(bool(STAMP.match(x) and LEVEL.search(x[:120])) for x in text) > .5 * len(text):
+        reader = csv.reader(lines(), delimiter=mark)
+        rows_view(view, ((reader.line_num, r) for r in reader), "ligne", title.format(f"tableau, separateur « {'tabulation' if mark == chr(9) else mark} »"))
+    else:
+        log_view(view, lines(), title.format("texte ou journal"))
+    if code != "utf-16" and "\ufffd" in head and "�".encode() not in sample:
+        view.say(6, "des caracteres ne se lisent pas dans cet encodage")
+    view.finish()
+
+
+def load_json(file, path, size, start):
+    if size > 300_000_000:
+        sys.exit(f"{path.name} : JSON de {size_text(size)}, trop gros pour etre lu d'un coup. Le convertir en un objet par ligne (jq -c '.[]').")
+    try:
+        return json.load(file)
+    except ValueError as exc:
+        file.seek(0)
+        print(f"JSON casse : {exc}. Lu comme du texte.")
+        return None
+
+
+if __name__ == "__main__":
+    main()

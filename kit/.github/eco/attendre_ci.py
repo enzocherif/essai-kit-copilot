@@ -18,7 +18,8 @@ import argparse, base64, json, os, re, shutil, subprocess, sys, time, urllib.err
 from datetime import datetime
 from pathlib import Path
 
-ERROR = re.compile(r"error|erreur|failed|failure|echec|exception|fatal|traceback|assert", re.I)
+ERROR = re.compile(r"\b(?:errors?|erreurs?|failed|failures?|failing|echec|échec|exception|fatal|traceback|panic|panicked|assert\w*|cannot|not found|introuvable|npm err!)(?!\w)|\b[\w.]*(?:Error|Exception)\b(?=:| )|\bFAIL\b|✖|✕", re.I)
+CALM = re.compile(r"\b(?:0|no|aucune?) +(?:\w+ +)?(?:errors?|failures?|failed|erreurs?)\b|\b(?:errors?|failures?|failed) *[:=] *0\b|\[ +(?:OK|RUN) +\]|\bPASS(?:ED)?\b", re.I)
 RUNNING, SUCCESS, FAILED, OTHER = "en cours", "reussi", "en echec", "ni reussi ni en echec"
 quote = lambda text: urllib.parse.quote(text, safe="")
 
@@ -63,6 +64,11 @@ class SameHost(urllib.request.HTTPRedirectHandler):
         if new and urllib.parse.urlsplit(new.full_url)[:2] != urllib.parse.urlsplit(request.full_url)[:2]:
             new.headers = {k: v for k, v in new.headers.items() if k.lower() not in ("authorization", "private-token")}
         return new
+
+
+def is_error(line):
+    """Une vraie erreur, et non « 0 failed », un test reussi ou un fichier dont le nom contient Exception."""
+    return ERROR.search(re.sub(r"\S*[\\/]\S*", " ", CALM.sub(" ", line))) and not re.search(r"\[ +(?:OK|RUN) +\]", line)
 
 
 class Service:
@@ -237,6 +243,7 @@ class Azure(Service):
         names = {r["id"]: r for r in records}
         bad = [r for r in records if r.get("result") == "failed"]
         out = []
+        bad.sort(key=lambda r: r.get("finishTime") or "9")  # le premier echec d'abord : les suivants en decoulent souvent
         for r in [r for r in bad if r["type"] == "Task"] or [r for r in bad if r["type"] == "Job"]:
             up, path = r, [r["name"]]
             while (up := names.get(up.get("parentId"))):
@@ -261,7 +268,8 @@ class Jenkins(Service):
         self.base = url.rstrip("/") + "".join("/job/" + quote(p) for p in re.sub(r"(^|/)job/", r"\1", project).split("/") if p)
 
     def ready(self):
-        return self.get(f"{self.base}/api/json?tree=fullDisplayName")["fullDisplayName"]
+        found = self.get(f"{self.base}/api/json?tree=fullDisplayName,displayName,name")
+        return found.get("fullDisplayName") or found.get("displayName") or found.get("name") or self.base
 
     def builds(self, job, sha):
         found = self.get(f"{job}/api/json?tree=builds[number,actions[lastBuiltRevision[SHA1],revision[hash,pullHash]]]" + quote("{0,30}")).get("builds") or []
@@ -353,7 +361,7 @@ def useful(log, size):
         log = head + mark + tail.split("\n")[0]
     lines = [x.split("\r")[-1].rstrip()[:300] for x in log.split("\n")]
     lines = [x for x in lines if x and not x.startswith(("##[group]", "##[endgroup]"))]
-    early = [f"{i + 1}: {x}" for i, x in enumerate(lines[:-size]) if ERROR.search(x)]
+    early = [f"{i + 1}: {x}" for i, x in enumerate(lines[:-size]) if is_error(x)]
     early = list(dict.fromkeys(early))
     kept = early if len(early) <= 20 else early[:10] + [f"[... {len(early) - 20} autres lignes d'erreur]"] + early[-10:]
     return "\n".join((["Lignes d'erreur plus haut :", *kept, "", "Fin du journal :"] if kept else []) + lines[-size:])

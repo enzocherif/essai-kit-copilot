@@ -122,7 +122,7 @@ def java_groups(project, files):
     tested = [n for n in files if re.search(r"(^|/)src/\w*[tT]est\w*/.+\.(java|kt|kts|groovy|scala)$", n)]
     maven = tops(folder_of(n) for n in named(files, "pom.xml"))
     gradle = tops(folder_of(n) for n in named(files, "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"))
-    for roots, wrapper, tool, options in ((maven, "mvnw", "mvn", "-B -q test"), (gradle, "gradlew", "gradle", "test --console=plain -q")):
+    for roots, wrapper, tool, options in ((maven, "mvnw", "mvn", "-B -q test"), (gradle, "gradlew", "gradle", "test --console=plain")):
         for root in roots:
             if under(root, tested) and not (tool == "gradle" and root in maven):
                 own = (project / root / wrapper).is_file()

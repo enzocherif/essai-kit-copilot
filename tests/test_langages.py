@@ -70,7 +70,7 @@ def test_langage(name, tmp_path, monkeypatch):
     (here / broken).write_text(files[broken].replace(good, bad), encoding="utf-8")
     os.utime(here / broken, (time.time() + 5,) * 2)  # meme taille, meme seconde : Python relirait sa copie compilee
     code, text = eco.execute(command, here, 270)
-    assert code not in (0, None)
+    assert code not in (0, None), text
     short = eco.shorten(eco.tidy(text)[0], 2500)
     assert proof in short, short
 
@@ -87,7 +87,7 @@ def test_commandes_sans_outil(tmp_path, monkeypatch):
         "php/composer.json": "{\"scripts\": {\"test\": \"phpunit\"}}", "php2/composer.json": "{}", "php2/phpunit.xml.dist": "",
         "rb/Gemfile": "", "rb/spec/a_spec.rb": "", "sw/Package.swift": "", "sw/Tests/aTests/a.swift": "",
         "da/pubspec.yaml": "dependencies:\n  flutter:\n    sdk: flutter\n", "da/test/a_test.dart": "", "vide/go.mod": "module x\n"})}
-    assert got == {'cd "a" && sh mvnw -B -q test', 'cd "b" && gradle test --console=plain -q', 'cd "php" && composer test', 'cd "php2" && php vendor/bin/phpunit',
+    assert got == {'cd "a" && sh mvnw -B -q test', 'cd "b" && gradle test --console=plain', 'cd "php" && composer test', 'cd "php2" && php vendor/bin/phpunit',
                    'cd "rb" && bundle exec rspec --no-color', 'cd "sw" && swift test', 'cd "da" && flutter test'}
 
 
