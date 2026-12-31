@@ -1,4 +1,4 @@
-"""Lit de vrais serveurs publics, sans jeton : Azure DevOps (projet public de .NET) et Jenkins (ci.jenkins.io). Quelques lectures seulement."""
+"""Lit de vrais serveurs publics, sans jeton : Azure DevOps (projet public de .NET) et Jenkins, GitLab.com. Quelques lectures seulement."""
 import importlib.util, json, sys
 from pathlib import Path
 
@@ -57,3 +57,25 @@ for url, project in places[:9]:
     except SystemExit:
         print("non lisible sans compte")
 assert read, "aucun Jenkins lu"
+
+print("=== GitLab")
+read = 0
+for project in ("gitlab-org/cli", "gitlab-org/gitlab-runner", "inkscape/inkscape", "gnutls/gnutls", "libeigen/eigen", "wireshark/wireshark"):
+    lab = W.GitLab.__new__(W.GitLab)  # projets publics : lisibles sans jeton
+    lab.headers, lab.base, lab.project = {}, "https://gitlab.com/api/v4/projects/", W.quote(project)
+    print("---", project)
+    try:
+        print("pret :", lab.ready())
+        for status in ("success", "failed"):
+            for p in lab.ask(f"/pipelines?status={status}&per_page={1 if status == 'success' else 3}"):
+                print(lab.look(p["id"]), "retrouve :", p["id"] in lab.runs(p["sha"], p["ref"], 0))
+                for label, why, log in lab.failures(p["id"])[:2] if status == "failed" else []:
+                    read += 1
+                    print("  ->", label, ":", why)
+                    try:
+                        print("\n".join("     " + x[:160] for x in W.useful(log(), 8).split("\n")[:24]))
+                    except SystemExit:
+                        print("     journal reserve aux membres")
+    except SystemExit:
+        print("non lisible sans compte")
+assert read, "aucun echec GitLab lu"

@@ -51,6 +51,15 @@ CASES = {
     "dart": ("dart", True, {"pubspec.yaml": "name: calc\nenvironment:\n  sdk: ^3.0.0\ndev_dependencies:\n  test: any\n", ".gitignore": ".dart_tool/\npubspec.lock\n",
              "lib/calc.dart": "int add(int a, int b) => a + b;\n", "test/calc_test.dart": "import 'package:calc/calc.dart';\nimport 'package:test/test.dart';\nvoid main() { test('adds two', () => expect(add(2, 3), 5)); }\n"},
              "lib/calc.dart", "a + b", "a - b", "adds two", "test/calc_test.dart"),
+    "kotlin": ("gradle", True, {"settings.gradle.kts": "rootProject.name = \"calc\"\n", ".gitignore": "build/\n.gradle/\n.kotlin/\n",
+               "build.gradle.kts": "plugins { kotlin(\"jvm\") version \"2.2.20\" }\nrepositories { mavenCentral() }\ndependencies { testImplementation(kotlin(\"test\")) }\ntasks.test { useJUnitPlatform() }\n",
+               "src/main/kotlin/Calc.kt": "fun add(a: Int, b: Int) = a + b\n",
+               "src/test/kotlin/CalcTest.kt": "import kotlin.test.Test\nimport kotlin.test.assertEquals\n\nclass CalcTest {\n    @Test fun addsTwoNumbers() { assertEquals(5, add(2, 3)) }\n}\n"},
+               "src/main/kotlin/Calc.kt", "a + b", "a - b", "addsTwoNumbers", "src/test/kotlin/CalcTest.kt"),
+    "flutter": ("flutter", True, {"pubspec.yaml": "name: calc\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  flutter:\n    sdk: flutter\ndev_dependencies:\n  flutter_test:\n    sdk: flutter\n",
+                ".gitignore": ".dart_tool/\nbuild/\npubspec.lock\n.flutter-plugins*\n", "lib/calc.dart": "int add(int a, int b) => a + b;\n",
+                "test/calc_test.dart": "import 'package:calc/calc.dart';\nimport 'package:flutter_test/flutter_test.dart';\nvoid main() { test('adds two', () => expect(add(2, 3), 5)); }\n"},
+                "lib/calc.dart", "a + b", "a - b", "adds two", "test/calc_test.dart"),
     "django": ("django-admin", True, {"manage.py": "import os, sys\nos.environ.setdefault('DJANGO_SETTINGS_MODULE', 'reglages')\nfrom django.core.management import execute_from_command_line\nexecute_from_command_line(sys.argv)\n",
                "reglages.py": "SECRET_KEY = 'x'\nINSTALLED_APPS = ['calc']\n", "calc/__init__.py": "", "calc/views.py": "def add(a, b):\n    return a + b\n", ".gitignore": "__pycache__/\n",
                "calc/tests.py": "from django.test import SimpleTestCase\nfrom .views import add\n\nclass T(SimpleTestCase):\n    def test_add(self):\n        self.assertEqual(add(2, 3), 5)\n"},
@@ -77,8 +86,8 @@ def test_langage(name, tmp_path, monkeypatch):
         pytest.skip(f"{tool} absent, ou reseau non demande")
     here = project(tmp_path / "le projet", files)
     monkeypatch.setenv("COMPOSER_ALLOW_SUPERUSER", "1")
-    if name == "dart":
-        subprocess.run("dart pub get", shell=True, cwd=here, check=True, capture_output=True)
+    if name in ("dart", "flutter"):
+        subprocess.run(f"{name} pub get", shell=True, cwd=here, check=True, capture_output=True)
     if name == "python sans pytest":  # le Python du PC n'a pas pytest
         real = installer.execute
         monkeypatch.setattr(installer, "execute", lambda c, r, n: (1, "No module named pytest") if "pytest" in c else real(c, r, n))
