@@ -155,7 +155,7 @@ def cmake_groups(project, files):
         base = project / root
         ready = sorted((c.parent for g in ("*/CMakeCache.txt", "out/build/*/CMakeCache.txt", "build/*/CMakeCache.txt") for c in base.glob(g)), key=lambda p: -p.stat().st_mtime)
         where = ready[0].relative_to(project).as_posix() if ready else ".git/eco-build" + ("-" + re.sub(r"\W+", "-", root) if root else "")
-        steps = [] if ready else [f'cmake -S "{root or "."}" -B "{where}" -Wno-dev']
+        steps = [] if ready else [f'cmake -S "{root or "."}" -B "{where}"']
         steps += [f'cmake --build "{where}" --config Debug --parallel 4', f'ctest --test-dir "{where}" -C Debug --no-tests=error --output-on-failure']
         yield {"paths": [root], "command": " && ".join(steps), "tool": "cmake"}
 

@@ -27,20 +27,26 @@ for b in builds:
 assert shown, "aucun echec lu"
 
 print("=== Jenkins")
-try:
-    jk = W.Jenkins("https://ci.jenkins.io", "Core/jenkins")
-    print("pret :", jk.ready())
-    jobs = jk.get(jk.base + "/api/json?tree=jobs[name]")["jobs"]
-    print(len(jobs), "branches ou demandes, par exemple", [j["name"] for j in jobs[:4]])
-    job = f"{jk.base}/job/master"
-    found = jk.get(job + "/api/json?tree=builds[number,result,actions[lastBuiltRevision[SHA1],revision[hash,pullHash]]]" + W.quote("{0,20}"))["builds"]
-    print(json.dumps(found[0])[:600])
-    sha = next(v for b in found for a in b["actions"] if a for p in ("lastBuiltRevision", "revision") for v in (a.get(p) or {}).values())
-    print("commit", sha, "->", jk.runs(sha, "master", 0))
-    for b in [b for b in found if b["result"] in ("FAILURE", "UNSTABLE")][:2] or found[:1]:
-        run = f"{job}/{b['number']}"
-        print(jk.look(run))
-        for label, why, log in jk.failures(run):
-            print("  ->", label, ":", why, "\n" + "\n".join("     " + x[:160] for x in W.useful(log(), 8).split("\n")[:24]))
-except SystemExit:
-    print("Jenkins public non lisible sans compte")
+read = 0
+for url, project in (("https://ci-builds.apache.org", "Maven/maven-box/maven"), ("https://ci-builds.apache.org", "Lucene/Lucene-Check-main"), ("https://ci.eclipse.org/jgit", "jgit"), ("https://hub.spigotmc.org/jenkins", "BuildTools"), ("https://ci.jenkins.io", "Core/jenkins")):
+    print("---", url, project)
+    try:
+        jk = W.Jenkins(url, project)
+        print("pret :", jk.ready())
+        jobs = [j["name"] for j in jk.get(jk.base + "/api/json?tree=jobs[name]").get("jobs") or []]
+        print(len(jobs), "branches ou demandes, par exemple", jobs[:4])
+        job = f"{jk.base}/job/{W.quote(jobs[0])}" if jobs else jk.base
+        found = jk.get(job + "/api/json?tree=builds[number,result,actions[lastBuiltRevision[SHA1],revision[hash,pullHash]]]" + W.quote("{0,20}")).get("builds") or []
+        shas = [v for b in found for a in b["actions"] if a for p in ("lastBuiltRevision", "revision") for v in (a.get(p) or {}).values()]
+        print(len(found), "lancements,", len(shas), "avec un commit")
+        if shas:
+            print("commit", shas[0], "->", jk.runs(shas[0], W.urllib.parse.unquote(jobs[0]) if jobs else "", 0))
+        for b in ([b for b in found if b["result"] in ("FAILURE", "UNSTABLE")] or found)[:1]:
+            run = f"{job}/{b['number']}"
+            print(jk.look(run))
+            read += 1
+            for label, why, log in jk.failures(run):
+                print("  ->", label, ":", why, "\n" + "\n".join("     " + x[:160] for x in W.useful(log(), 8).split("\n")[:24]))
+    except SystemExit:
+        print("non lisible sans compte")
+assert read, "aucun Jenkins lu"

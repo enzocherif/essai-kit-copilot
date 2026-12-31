@@ -67,8 +67,8 @@ def test_langage(name, tmp_path, monkeypatch):
     status = subprocess.run(["git", "-C", str(here), "status", "--porcelain"], capture_output=True, text=True).stdout
     assert status.strip() in ("", "?? Cargo.lock", "?? code/Cargo.lock", "?? __pycache__/\n?? tests/__pycache__/"), status
     command = command or groups[0]["command"]
+    time.sleep(2.1)  # personne ne corrige dans la meme seconde ; make et Python comparent les dates a la seconde pres
     (here / broken).write_text(files[broken].replace(good, bad), encoding="utf-8")
-    os.utime(here / broken, (time.time() + 5,) * 2)  # meme taille, meme seconde : Python relirait sa copie compilee
     code, text = eco.execute(command, here, 270)
     assert code not in (0, None), text
     short = eco.shorten(eco.tidy(text)[0], 2500)

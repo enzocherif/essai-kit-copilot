@@ -94,12 +94,12 @@ class Column:
             self.numbers += 1
             self.zeros += value == 0
             entry = (value, -line, text)
-            if len(self.high) < 5:
+            if len(self.high) < 6:
                 heapq.heappush(self.high, entry)
             elif value > self.high[0][0]:
                 heapq.heapreplace(self.high, entry)
             entry = (-value, -line, text)
-            if len(self.low) < 5:
+            if len(self.low) < 6:
                 heapq.heappush(self.low, entry)
             elif -value > self.low[0][0]:
                 heapq.heapreplace(self.low, entry)
@@ -109,15 +109,19 @@ class Column:
                 self.sample[k] = value
         elif kind == "date":
             self.dates[shape] += 1
-            if self.last is not None and type(self.last) is type(value):
-                step = (value - self.last).total_seconds()
-                if step < 0:
-                    self.back[0] += 1
-                    self.back[1] = self.back[1] or line
-                elif step > self.gap[0]:
-                    self.gap = (step, line)
-            self.last = value
-            self.span = [value if self.span[0] is None or value < self.span[0] else self.span[0], value if self.span[1] is None or value > self.span[1] else self.span[1]]
+            self.note(value, line, 0)
+
+    def note(self, value, line, more=1):
+        """Une date de plus : plus tot, plus tard, retour en arriere, trou."""
+        self.count += more
+        if self.last is not None:
+            step = (value - self.last).total_seconds()
+            if step < 0:
+                self.back = [self.back[0] + 1, self.back[1] or line]
+            elif step > self.gap[0]:
+                self.gap = (step, line)
+        self.last = value
+        self.span = [value if self.span[0] is None or value < self.span[0] else self.span[0], value if self.span[1] is None or value > self.span[1] else self.span[1]]
 
     @property
     def filled(self):
@@ -130,7 +134,7 @@ class Column:
 
 DATES = [(re.compile(p), f, n) for p, f, n in (
     (r"\d{4}-\d\d-\d\d", "%Y-%m-%d", "AAAA-MM-JJ"), (r"\d{4}/\d\d/\d\d", "%Y/%m/%d", "AAAA/MM/JJ"), (r"\d{1,2}/\d{1,2}/\d{4}", None, "JJ/MM/AAAA"),
-    (r"\d{1,2}\.\d{1,2}\.\d{4}", "%d.%m.%Y", "JJ.MM.AAAA"), (r"\d{1,2}-\d{1,2}-\d{4}", "%d-%m-%Y", "JJ-MM-AAAA"), (r"\d{1,2}[- ][A-Za-z]{3}[- ]\d{4}", "%d-%b-%Y", "JJ-mois-AAAA"))]
+    (r"\d{1,2}\.\d{1,2}\.\d{4}", "%d.%m.%Y", "JJ.MM.AAAA"), (r"\d{4}\.\d\d\.\d\d", "%Y.%m.%d", "AAAA.MM.JJ"), (r"\d{1,2}-\d{1,2}-\d{4}", "%d-%m-%Y", "JJ-MM-AAAA"), (r"\d{1,2}[- ][A-Za-z]{3}[- ]\d{4}", "%d-%b-%Y", "JJ-mois-AAAA"))]
 CLOCK = re.compile(r"[T _]?(\d\d):(\d\d)(?::(\d\d)(?:[.,](\d{1,9}))?)?\s*(Z|UTC|[+-]\d\d:?\d\d|AM|PM)?$", re.I)
 NUMBER = re.compile(r"[+-]?(?:\d+(?:[  ]\d{3})*|\d{1,3}(?:,\d{3})+|\d*)(?:[.,]\d+)?(?:[eE][+-]?\d+)?")
 
@@ -189,8 +193,22 @@ class View:
         self.a, self.remarks, self.end = a, [], time.time() + a.secondes
         self.stopped = ""
 
-    def say(self, weight, text):
-        self.remarks.append((-weight, len(self.remarks), text))
+    def say(self, weight, text, name="", kind=""):
+        """`kind` : la meme remarque sur beaucoup de colonnes `name` ne fait qu'une ligne."""
+        self.remarks.append((-weight, len(self.remarks), f"{name} : {text}" if name else text, name, kind))
+
+    def grouped(self):
+        kinds = {}
+        for r in sorted(self.remarks):
+            kinds.setdefault(r[4] or r[1], []).append(r)
+        out = []
+        for kind, items in kinds.items():
+            if len(items) < 4 or self.a.tout or self.a.colonne:
+                out += items
+            else:
+                names = ", ".join(r[3] for r in items[:6]) + (f" et {len(items) - 6} autres" if len(items) > 6 else "")
+                out.append((items[0][0], items[0][1], f"{len(items)} colonnes, {kind} : {names}. Par exemple, {items[0][2]}"))
+        return [r[2] for r in sorted(out, key=lambda r: r[:2])]
 
     def value(self, text, size=28):
         text = " ".join(str(text).split())
@@ -206,7 +224,7 @@ class View:
     def finish(self):
         if self.stopped:
             print("\n" + self.stopped)
-        found = [r[2] for r in sorted(self.remarks)]
+        found = self.grouped()
         if not found:
             print("\nRien d'anormal parmi ce que cet outil sait verifier.")
             return
@@ -231,63 +249,81 @@ def length(seconds):
     return f"{seconds:g} s"
 
 
+def isolated(values, middle):
+    """Les valeurs coupees de toutes les autres : au moins quatre fois plus loin du milieu que la suivante."""
+    far = [abs(v[0] - middle) for v in values]
+    for k in range(min(5, len(values) - 1), 0, -1):
+        if far[k - 1] > 4 * far[k] > 0:
+            return values[:k]
+    return []
+
+
 def judge(view, col, word):
     """Les remarques sur une colonne."""
     kind, name, total = col.kind, col.name, col.filled
+    say = lambda weight, group, text: view.say(weight, text, name, group)
     where = lambda items: ", ".join(f"{word} {n} « {view.value(t)} »" for n, t in items[:3])
     if not total:
-        view.say(5, f"{name} : toujours vide")
+        say(5, "toujours vides", "toujours vide")
         return
-    others = {k: n for k, n in col.kinds.items() if k != kind}
-    if kind == "nombre" and set(others) == {"code"}:
-        others = {} if others["code"] > .2 * total else others
-    for k, n in others.items():
-        if n <= .05 * total or k == "date impossible":
-            view.say(9, f"{name} : {n} valeur{'s' * (n > 1)} de type « {k} » dans une colonne de type « {kind} » : {where(col.first[k])}")
-    mixed = [k for k, n in col.kinds.items() if n > .05 * total]
+    kinds = Counter(col.kinds)
+    if kinds["oui/non"] and kinds["texte"]:  # « no » parmi des mots n'est pas un autre type
+        kinds["texte"] += kinds.pop("oui/non")
+        kind = kinds.most_common(1)[0][0]
+    if kinds["code"] and kinds["nombre"] and kinds["code"] > .2 * total:
+        kinds["code"] += kinds.pop("nombre")
+        kind = "code"
+    for k, n in kinds.items():
+        if k != kind and (n <= .05 * total or k == "date impossible"):
+            say(9, "avec quelques valeurs d'un autre type", f"{n} valeur{'s' * (n > 1)} de type « {k} » dans une colonne de type « {kind} » : {where(col.first[k])}")
+    mixed = [k for k, n in kinds.items() if n > .05 * total]
     if len(mixed) > 1:
-        view.say(4, f"{name} : types melanges ({', '.join(f'{k} {col.kinds[k] / total:.0%}' for k in mixed)})")
+        say(4, "de types melanges", f"types melanges ({', '.join(f'{k} {kinds[k] / total:.0%}' for k in mixed)})")
     if col.empty and col.empty <= .05 * col.count:
-        view.say(5, f"{name} : {col.empty} vide{'s' * (col.empty > 1)} seulement, la premiere {word} {col.first['vide']}")
+        say(5, "avec quelques vides", f"{col.empty} vide{'s' * (col.empty > 1)} seulement, la premiere {word} {col.first['vide']}")
     if len(col.values) == 1 and not col.many and total > 20:
-        view.say(4, f"{name} : toujours la meme valeur « {view.value(next(iter(col.values)))} »")
-    if col.twins and col.unique is not None and total > 20 and len(col.unique) > 50:
-        view.say(8, f"{name} : presque un identifiant, mais {len(col.twins)} doublon{'s' * (len(col.twins) > 1)} : {where(col.twins)}")
+        say(4, "toujours a la meme valeur", f"toujours la meme valeur « {view.value(next(iter(col.values)))} »")
+    whole = kind in ("texte", "code", "hexa") or kind == "nombre" and all(v == int(v) for v in col.sample[:500] if abs(v) < 1e15)
+    if col.twins and col.unique is not None and whole and len(col.unique) > 100 and len(col.twins) <= .01 * total:
+        say(8, "presque sans doublon", f"presque un identifiant, mais {len(col.twins)} doublon{'s' * (len(col.twins) > 1)} : {where(col.twins)}")
     if col.spaces[0] and col.spaces[0] < .5 * total:
-        view.say(3, f"{name} : {col.spaces[0]} valeurs avec une espace au debut ou a la fin, la premiere {word} {col.spaces[1]}")
+        say(3, "avec des espaces en trop", f"{col.spaces[0]} valeur{'s' * (col.spaces[0] > 1)} avec une espace au debut ou a la fin, la premiere {word} {col.spaces[1]}")
     if not col.many and kind in ("texte", "oui/non"):
         same = {}
         for v in col.values:
             same.setdefault(" ".join(v.lower().split()), []).append(v)
-        for group in [g for g in same.values() if len(g) > 1][:3]:
-            view.say(6, f"{name} : ecritures differentes de la meme valeur : {', '.join(f'« {view.value(v)} » x{col.values[v]}' for v in group[:4])}")
+        for group in [g for g in same.values() if len({" ".join(v.split()) for v in g}) > 1][:3]:
+            say(6, "avec des ecritures differentes", f"ecritures differentes de la meme valeur : {', '.join(f'« {view.value(v)} » x{col.values[v]}' for v in group[:4])}")
         rare = [v for v, n in col.values.items() if n == 1]
         if total > 200 and 0 < len(rare) <= 3 and len(col.values) <= 30:
-            view.say(5, f"{name} : vu une seule fois : {', '.join(f'« {view.value(v)} »' for v in rare)}")
+            say(5, "avec des valeurs vues une fois", f"vu une seule fois : {', '.join(f'« {view.value(v)} »' for v in rare)}")
     if col.numbers > 20:
         s = sorted(col.sample)
-        q1, mid, q3 = (s[int(len(s) * x)] for x in (.25, .5, .75))
-        wide = max(q3 - q1, abs(mid) * .02, 1e-9) * 12
-        for side, limit, sign in ((sorted(col.high, reverse=True), q3 + wide, 1), (sorted(col.low, reverse=True), q1 - wide, -1)):
-            far = [(-n, t) for v, n, t in side if (v if sign > 0 else -v) * sign > limit * sign]
-            if far and q3 > q1:
-                view.say(7, f"{name} : valeurs tres loin des autres (mediane {'***' if view.a.sans_valeurs else short(mid)}) : {where(sorted(far))}{' et d’autres' if len(far) == 5 else ''}")
+        q1, mid = s[len(s) // 4], s[len(s) // 2]
+        for side, sign in ((sorted(col.high, key=lambda x: -x[0]), 1), (sorted(((-v, n, t) for v, n, t in col.low), key=lambda x: x[0]), -1)):
+            far = [(-n, t) for _, n, t in isolated(side, mid)]
+            if far:
+                say(7, "avec des valeurs isolees", f"valeur{'s' * (len(far) > 1)} tres loin de toutes les autres (mediane {'***' if view.a.sans_valeurs else short(mid)}) : {where(sorted(far))}")
         for v, n in col.values.items() if not col.many else ():
             x = sort_out(v)[1]
-            if x in SENTINELS and n > 1 and (x == max(s) or x == min(s)) and n < .5 * total:
-                view.say(6, f"{name} : {n} fois « {view.value(v)} », qui veut souvent dire « absent » ou « saturé »")
-        if col.zeros and 0 < col.zeros <= .02 * total and min(s) >= 0 and q1 > 0:
-            view.say(4, f"{name} : {col.zeros} zero{'s' * (col.zeros > 1)} parmi des valeurs positives")
+            if x in SENTINELS and n > 1 and (x == s[-1] or x == s[0]) and n < .5 * total:
+                say(6, "avec une valeur speciale", f"{n} fois « {view.value(v)} », qui veut souvent dire « absent » ou « sature »")
+        if col.zeros and col.zeros <= .02 * total and s[0] >= 0 and next((v for v in s if v > 0), 0) > .1 * mid:
+            say(4, "avec quelques zeros", f"{col.zeros} zero{'s' * (col.zeros > 1)} parmi des valeurs positives")
     if col.dates:
-        real = {k: n for k, n in col.dates.items() if k != "JJ/MM ou MM/JJ"} if any("JJ/MM/AAAA" in k or "MM/JJ/AAAA" in k for k in col.dates) else dict(col.dates)
+        real = {k: n for k, n in col.dates.items() if not k.startswith("JJ/MM ou MM/JJ")} if any(k.startswith(("JJ/MM/AAAA", "MM/JJ/AAAA")) for k in col.dates) else dict(col.dates)
         if len(real) > 1:
-            view.say(8, f"{name} : plusieurs formats de date : {', '.join(f'{k} x{n}' for k, n in real.items())}")
-        elif "JJ/MM ou MM/JJ" in "".join(real):
-            view.say(3, f"{name} : jour et mois ne se distinguent pas (tous les deux jusqu'a 12)")
-        if 0 < col.back[0] <= .05 * total:
-            view.say(8, f"{name} : le temps recule {col.back[0]} fois, la premiere {word} {col.back[1]}")
-        if col.back[0] <= .01 * total and total > 20 and col.gap[0] > 20 * max((col.span[1] - col.span[0]).total_seconds() / total, 1e-6) and col.gap[0] >= 1:
-            view.say(6, f"{name} : trou de {length(col.gap[0])} juste avant {word} {col.gap[1]}")
+            say(8, "avec plusieurs formats de date", f"plusieurs formats de date : {', '.join(f'{k} x{n}' for k, n in real.items())}")
+        elif any(k.startswith("JJ/MM ou") for k in real):
+            say(3, "de dates ambigues", "jour et mois ne se distinguent pas (tous les deux jusqu'a 12)")
+        judge_time(view, col, word, total)
+
+
+def judge_time(view, col, word, total):
+    if total > 20 and 0 < col.back[0] <= max(2, .01 * total):
+        view.say(8, f"{col.name} : le temps recule {col.back[0]} fois, la premiere {word} {col.back[1]}")
+    if col.back[0] <= .01 * total and total > 20 and col.gap[0] > 20 * max((col.span[1] - col.span[0]).total_seconds() / total, 1e-6) and col.gap[0] >= 1:
+        view.say(6, f"{col.name} : trou de {length(col.gap[0])} juste avant {word} {col.gap[1]}")
 
 
 def table_of(view, cols, word):
@@ -319,6 +355,13 @@ def table_of(view, cols, word):
             print("  centiles 1, 5, 25, 50, 75, 95, 99 : " + ", ".join(short(s[min(len(s) - 1, int(len(s) * x / 100))]) for x in (1, 5, 25, 50, 75, 95, 99)))
     if len(cols) > 80:
         print(f"… et {len(cols) - 80} colonnes de plus : {', '.join(c.name for c in cols[80:140])}")
+    lines = Counter(c.first[k][0][0] for c in cols for k, n in c.kinds.items() if k != c.kind and n == 1)
+    for line, n in lines.most_common(2):
+        if n > 3:  # une seule remarque pour toute la ligne
+            view.say(9, f"{word} {line} : {n} colonnes y ont une valeur d'un autre type qu'ailleurs. Une deuxieme ligne de titres, un total, des colonnes decalees ?")
+            for c in cols:
+                for k in [k for k, m in c.kinds.items() if k != c.kind and m == 1 and c.first[k][0][0] == line]:
+                    del c.kinds[k]
     for c in cols:
         judge(view, c, word)
 
@@ -329,7 +372,7 @@ def is_header(row, after):
     if not all(cells) and sum(map(bool, cells)) < max(2, .5 * len(cells)) or any(sort_out(c)[0] in ("nombre", "date", "hexa", "code") for c in cells if c):
         return False
     below = [{r[k].strip() for r in after if k < len(r)} for k in range(len(cells))]
-    return len(set(cells)) > .8 * len(cells) and not any(c and c in b for c, b in zip(cells, below))
+    return len(set(cells)) > .8 * len(cells) and sum(bool(c) and c in b for c, b in zip(cells, below)) <= .1 * len(cells)
 
 
 def rows_view(view, rows, word, title):
@@ -523,13 +566,51 @@ def objects_view(view, items, title, word):
 VARIES = [(re.compile(p, f), r) for p, r, f in (
     (r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", "<id>", re.I), (r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b", "<ip>", 0), (r"\b0x[0-9a-f]+\b|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{8,}\b", "<hex>", re.I),
     (r"(?:[A-Za-z]:)?(?:[\\/][\w.@~+-]+){2,}[\\/]?", "<chemin>", 0), (r"\"[^\"]*\"|'[^']*'", "<texte>", 0), (r"[-+]?\d+(?:[.,:]\d+)*", "<n>", 0))]
-STAMP = re.compile(r"^\W{0,3}(\d{4}[-/]\d\d[-/]\d\d[T _]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?(?:Z|[+-]\d\d:?\d\d)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}[ _]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?|\d\d:\d\d:\d\d(?:[.,]\d+)?|[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d)")
+STAMPS = [(re.compile(p), f) for p, f in (  # la premiere forme qui marche sur la plupart des lignes est gardee pour tout le fichier
+    (r"\d{4}-\d\d-\d\d[T _]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?(?:Z|[+-]\d\d:?\d\d)?", None), (r"\d{4}/\d\d/\d\d[T _]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?", None),
+    (r"\d{1,2}[/.-]\d{1,2}[/.-]\d{4}[ _T]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?", None), (r"\d{4}-\d\d-\d\d-\d\d\.\d\d\.\d\d", "%Y-%m-%d-%H.%M.%S"),
+    (r"[A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d(?:\.\d+)? \d{4}", "%a %b %d %H:%M:%S %Y"), (r"\d\d/[A-Z][a-z]{2}/\d{4}:\d\d:\d\d:\d\d", "%d/%b/%Y:%H:%M:%S"),
+    (r"\d{8}[-T ]\d\d:\d\d:\d\d", "%Y%m%d-%H:%M:%S"), (r"(?<!\d)\d{8}[-T_]\d{6}(?!\d)", "%Y%m%d-%H%M%S"), (r"(?<!\d)\d\d/\d\d/\d\d \d\d:\d\d:\d\d", "%y/%m/%d %H:%M:%S"),
+    (r"[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d", "%b %d %H:%M:%S"), (r"(?<!\d)\d\d-\d\d \d\d:\d\d:\d\d", "%m-%d %H:%M:%S"), (r"(?<!\d)\d\d\.\d\d \d\d:\d\d:\d\d", "%m.%d %H:%M:%S"),
+    (r"(?<![\d:])\d\d:\d\d:\d\d(?:[.,]\d+)?", None), (r"^\W{0,2}\d{6} \d{6}(?= )", "%y%m%d %H%M%S"), (r"(?<!\d)1[0-9]{9}(?:\.\d+)?(?!\d)", "epoch"))]
 
 
-def log_view(view, lines, title):
+def stamp_of(lines):
+    """La forme de l'heure dans ce journal, cherchee dans les 90 premiers caracteres."""
+    for pattern, form in STAMPS:
+        good = 0
+        for x in lines:
+            m = pattern.search(x[:90])
+            good += bool(m and read_stamp(m[0], form))
+        if lines and good >= .5 * len(lines):
+            return pattern, form
+    return None, None
+
+
+@functools.lru_cache(maxsize=100_000)
+def read_stamp(text, form):
+    if form is None:
+        kind, value, _ = sort_out(text.replace("_", " "))
+        return value if kind == "date" else None
+    try:
+        if form == "epoch":
+            return datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=float(text))
+        text = text.strip("[(< ")
+        if form.startswith("%Y%m%d-"):
+            text = re.sub("[T _]", "-", text, count=1)
+        text = re.sub(r"(:\d\d)\.\d+", r"\1", " ".join(text.split()))
+        return datetime.datetime.strptime(text if "%Y" in form or "%y" in form else "2000 " + text, form if "%Y" in form or "%y" in form else "%Y " + form)
+    except ValueError:
+        return None
+
+
+def log_view(view, lines, title, sample):
     """Un journal : periode, niveaux, messages regroupes par modele, trous et retours en arriere."""
     clock, levels, kinds, count, blank, follow, wide = Column("heure"), Counter(), {}, 0, 0, 0, 0
-    stamped, last, too_many = 0, "", 0
+    stamped, too_many, quiet = 0, 0, [0, 0]
+    pattern, form = stamp_of(sample)
+    no_year = bool(form) and form != "epoch" and "%Y" not in form and "%y" not in form
+    years = datetime.timedelta(0)
     for line, text in enumerate(lines, 1):
         text = text.rstrip("\r\n")
         count = line
@@ -538,24 +619,26 @@ def log_view(view, lines, title):
         if not text.strip():
             blank += 1
             continue
-        m = STAMP.match(text)
-        if m:
+        m = pattern.search(text[:90]) if pattern else None
+        moment = read_stamp(m[0], form) if m else None
+        if moment:
             stamped += 1
-            stamp = m[1]
-            if stamp[0].isalpha():  # Jan  5 12:00:00 : pas d'annee
-                stamp = datetime.datetime.strptime("2000 " + stamp, "%Y %b %d %H:%M:%S").strftime("%Y-%m-%d %H:%M:%S")
-            clock.feed(stamp.replace("_", " "), line)
-        elif stamped > .5 * line and stamped > 3:  # la suite d'un message : pile d'appels, bloc de donnees
+            if no_year:
+                if clock.last and (clock.last - moment - years).days > 180:  # le journal passe d'une annee a la suivante
+                    years += datetime.timedelta(days=366)
+                moment += years
+            clock.note(moment, line)
+        elif pattern and stamped > .5 * line and stamped > 3:  # la suite d'un message : pile d'appels, bloc de donnees
             follow += 1
             continue
-        body = text[m.end():] if m else text
+        body = text[:m.start()] + text[m.end():] if moment else text
         level = LEVEL.search(body[:120])
         level = level[1].upper() if level else ""
         level = {"WARNING": "WARN", "AVERTISSEMENT": "WARN", "ERR": "ERROR", "ERREUR": "ERROR", "CRITIQUE": "CRITICAL"}.get(level, level)
         levels[level] += 1
         shape = body[:300]
-        for pattern, mark in VARIES:
-            shape = pattern.sub(mark, shape)
+        for varies, mark in VARIES:
+            shape = varies.sub(mark, shape)
         shape = " ".join(shape.split())[:160]
         entry = kinds.get(shape)
         if entry:
@@ -565,10 +648,12 @@ def log_view(view, lines, title):
             kinds[shape] = [1, line, line, level, body.strip()]
         else:
             too_many += 1
+        if level in ("INFO", "DEBUG", "TRACE", "VERBOSE", "NOTICE") and BAD.search(body):
+            quiet = [quiet[0] + 1, quiet[1] or line]
     print(f"{title}, {number_text(count)} lignes" + (f", dont {number_text(follow)} de suite (piles d'appels, blocs)" if follow else ""))
     if clock.span[0] and not view.a.sans_valeurs:
-        form = "%H:%M:%S" if "heure seule" in clock.dates else "%Y-%m-%d %H:%M:%S"
-        print(f"Du {clock.span[0].strftime(form)} au {clock.span[1].strftime(form)} ({length((clock.span[1] - clock.span[0]).total_seconds())})")
+        shown = "%H:%M:%S" if clock.span[1].year == 1900 else "%m-%d %H:%M:%S" if no_year else "%Y-%m-%d %H:%M:%S"
+        print(f"Du {clock.span[0].strftime(shown)} au {clock.span[1].strftime(shown)} ({length((clock.span[1] - clock.span[0]).total_seconds())})" + (", annee absente du journal" if no_year else ""))
     if any(levels):
         print("Niveaux : " + ", ".join(f"{k or 'sans niveau'} {number_text(n)}" for k, n in levels.most_common()))
     show = lambda shape, e: ("***" if view.a.sans_valeurs else (e[4] if e[0] == 1 else shape)[:150])
@@ -595,9 +680,9 @@ def log_view(view, lines, title):
             print(f"          … lignes {', '.join(str(e[1]) for _, e in rare[8:30])}")
     if too_many:
         view.say(5, f"plus de 20 000 sortes de messages : {number_text(too_many)} lignes ne sont pas regroupees")
-    if clock.dates:
-        clock.kinds = Counter(date=clock.filled)
-        judge(view, clock, "ligne")
+    if quiet[0]:
+        view.say(6, f"{number_text(quiet[0])} lignes de niveau INFO ou moins contiennent un mot d'erreur, la premiere : ligne {quiet[1]}")
+    judge_time(view, clock, "ligne", clock.count)
     if blank and blank < .3 * count:
         view.say(1, f"{number_text(blank)} lignes vides")
 
@@ -738,7 +823,7 @@ def main():
                     except ValueError:
                         yield n, None
         objects_view(view, items(), title.format("JSON, un objet par ligne"), "ligne")
-    elif start[:1] in "{[" and (path.suffix.lower() == ".json" or not STAMP.match(start)) and (data := load_json(file, path, size, start)) is not None:
+    elif start[:1] in "{[" and (path.suffix.lower() == ".json" or stamp_of(text)[0] is None) and (data := load_json(file, path, size, start)) is not None:
         json_view(view, data, title.format("JSON"))
     elif start[:1] == "<" and re.match(r"<(\?xml|!--|[A-Za-z_][\w:.-]*[\s>/])", start) and not re.match(r"<(!doctype )?html", start, re.I) and not re.match(r"<\d+>", start):
         print(title.format("XML"))
@@ -747,11 +832,11 @@ def main():
         except ET.ParseError as exc:
             print(f"XML casse : {exc}")
             return
-    elif (mark := delimiter(text)) and not sum(bool(STAMP.match(x) and LEVEL.search(x[:120])) for x in text) > .5 * len(text):
+    elif (mark := delimiter(text)) and not (stamp_of(text)[0] and sum(bool(LEVEL.search(x[:120])) for x in text) > .5 * len(text)):
         reader = csv.reader(lines(), delimiter=mark)
         rows_view(view, ((reader.line_num, r) for r in reader), "ligne", title.format(f"tableau, separateur « {'tabulation' if mark == chr(9) else mark} »"))
     else:
-        log_view(view, lines(), title.format("texte ou journal"))
+        log_view(view, lines(), title.format("texte ou journal"), text)
     if code != "utf-16" and "\ufffd" in head and "�".encode() not in sample:
         view.say(6, "des caracteres ne se lisent pas dans cet encodage")
     view.finish()
@@ -764,7 +849,8 @@ def load_json(file, path, size, start):
         return json.load(file)
     except ValueError as exc:
         file.seek(0)
-        print(f"JSON casse : {exc}. Lu comme du texte.")
+        if path.suffix.lower() in (".json", ".geojson"):
+            print(f"JSON casse : {exc}. Lu comme du texte.")
         return None
 
 
