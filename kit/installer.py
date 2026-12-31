@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(HERE), str(HERE / ".github" / "eco")]
 from eco import SIGNAL, WEAK, execute  # noqa: E402
+from attendre_ci import is_error  # noqa: E402
 from guide import computer  # noqa: E402
 from detecter import all_groups, python_command, tracked  # noqa: E402
 VERSION = "14.0"
@@ -68,6 +69,15 @@ def rules(mine, kit):
     return mine.rstrip("\n") + "\n\n" + block + ("" if "# Project map" in mine else kit[BLOCK.search(kit).end():])
 
 
+def reason(text):
+    """La ligne qui dit pourquoi la commande a echoue : la cause de Gradle, la premiere erreur, sinon la derniere ligne."""
+    said = [x.strip() for x in text.splitlines() if x.strip()]
+    for i, x in enumerate(said[:-1]):
+        if x.endswith("went wrong:"):
+            return " ".join(said[i + 1:i + 3])
+    return next((x for x in said if SIGNAL.search(x) and not WEAK.search(x) and is_error(x)), said[-1] if said else "")
+
+
 def find_tests(project):
     """Return (general command, working groups, groups to fix by hand, note). A command is kept only if it passes right now."""
     groups = all_groups(project)
@@ -94,9 +104,8 @@ def find_tests(project):
                 group["command"], second = second, ""
                 continue
             break
-        said = [x.strip() for x in text.splitlines() if x.strip()]
-        said += [x for x in said if SIGNAL.search(x) and not WEAK.search(x)][:1]  # la premiere erreur, sinon la derniere ligne
-        print(f"    {'reussi' if code == 0 else 'trop long' if code is None else 'ECHOUE, non retenu'} en {time.time() - begin:.0f} s" + (f"\n    {said[-1][:200]}" if code and said else ""))
+        said = reason(text)
+        print(f"    {'reussi' if code == 0 else 'trop long' if code is None else 'ECHOUE, non retenu'} en {time.time() - begin:.0f} s" + (f"\n    {said[:300]}" if code and said else ""))
         kept.append(group) if code == 0 else refused.append({**group, "why": "trop long" if code is None else "echoue"})
     note = f"{len(kept)} retenue(s)" + (f", {len(refused)} a regler a la main" if refused else "") if groups else "aucun test trouve"
     if len(kept) == 1 and kept[0]["paths"] == [""] and not refused:

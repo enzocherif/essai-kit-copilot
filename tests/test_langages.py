@@ -193,3 +193,9 @@ def test_cmake_dans_un_worktree(tmp_path):
     subprocess.run(["git", "-C", str(main), "worktree", "add", "-q", str(tmp_path / "b"), "-b", "b"], check=True)
     command = detecter.all_groups(tmp_path / "b")[0]["command"]
     assert "worktrees/b/eco-build" in command and '".git/eco-build' not in command
+
+
+def test_raison_d_un_echec():
+    gradle = "> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED\n\n* What went wrong:\nExecution failed for task ':compileKotlin'.\n> Unsupported class file\n* Try:\n> aide\n"
+    assert installer.reason(gradle) == "Execution failed for task ':compileKotlin'. > Unsupported class file"
+    assert installer.reason("a.c:3: error: boom\nmake: stop\n") == "a.c:3: error: boom" and installer.reason("un\ndeux\n") == "deux" and installer.reason("") == ""
