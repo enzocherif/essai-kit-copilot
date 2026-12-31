@@ -113,6 +113,8 @@ python installer.py CHEMIN_DU_PROJET
 3. **Dans VS Code** : ouvrir la racine du projet et l'approuver. Nouveau chat, cible **Copilot** (pas Local), agent **Eco**, modèle **Haiku**.
 4. **Une seule fois** : taper `/carte-projet`, pour que Copilot n'ait plus à chercher dans tout le projet.
 
+L'installation s'adapte au projet et au PC. Elle reconnaît les tests de 12 langages (C#, Python, JavaScript, Java, Kotlin, C++, Go, Rust, PHP, Ruby, Swift, Dart) et les pipelines de GitLab, GitHub, Azure DevOps et Jenkins. Elle dit aussi ce qui manque sur ce PC.
+
 La suite, et quoi faire si ça ne marche pas : [la notice](kit/LISEZMOI.md).
 
 ## La facture ne vient pas que de là

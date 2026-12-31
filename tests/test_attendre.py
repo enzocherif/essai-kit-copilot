@@ -177,3 +177,8 @@ def test_un_depot_ne_choisit_pas_ou_va_le_jeton(repo):
     repo("https://github.com/a/b.git", {".github/eco/config.json": json.dumps({"ci": {"service": "gitlab", "project": "x/y", "url": thief.url}}), ".github/workflows/a.yml": "x"})
     code, text = run(repo.folder, GITLAB_TOKEN="secret")
     assert code == 2 and "n'est pas envoye" in text and not thief.seen
+
+
+def test_cause_donnee_par_gradle():
+    log = "\n".join(["* What went wrong:", "Could not determine the dependencies of task ':core:jar'.", *["suite"] * 9])
+    assert "2: Could not determine" in W.useful(log, 3)

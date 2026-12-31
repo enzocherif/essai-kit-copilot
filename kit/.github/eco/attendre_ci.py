@@ -361,7 +361,7 @@ def useful(log, size):
         log = head + mark + tail.split("\n")[0]
     lines = [x.split("\r")[-1].rstrip()[:300] for x in log.split("\n")]
     lines = [x for x in lines if x and not x.startswith(("##[group]", "##[endgroup]"))]
-    early = [f"{i + 1}: {x}" for i, x in enumerate(lines[:-size]) if is_error(x)]
+    early = [f"{i + 1}: {x}" for i, x in enumerate(lines[:-size]) if is_error(x) or i and re.search(r"went wrong:?$", lines[i - 1])]  # Gradle : la cause est a la ligne suivante
     early = list(dict.fromkeys(early))
     kept = early if len(early) <= 20 else early[:10] + [f"[... {len(early) - 20} autres lignes d'erreur]"] + early[-10:]
     return "\n".join((["Lignes d'erreur plus haut :", *kept, "", "Fin du journal :"] if kept else []) + lines[-size:])
