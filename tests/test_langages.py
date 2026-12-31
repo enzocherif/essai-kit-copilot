@@ -162,3 +162,13 @@ def test_test_saute(path, line):
 def test_code_ordinaire_sans_alerte():
     lines = ["void adds() {", "fn main() {", "int skip = 1;", "public void Save()", "list.skip(3)", "exit(1)"]
     assert not eco.static_problems({"src/test/java/Aide.java": (lines, lines[:1] + ["void other() {"]), "src/main.rs": (lines, ["fn old() {"])}, {})
+
+
+@pytest.mark.parametrize("answers, kept", [([None, None, 0], 1), ([None] * 9, 0), ([1], 0)])
+def test_premiere_compilation_longue(tmp_path, monkeypatch, answers, kept):
+    here, left = project(tmp_path, {"Cargo.toml": "[package]\nname='a'\n", "src/lib.rs": "#[test]\nfn a() {}\n"}), list(answers)
+    monkeypatch.setattr(installer.shutil, "which", lambda n: n)
+    monkeypatch.setattr(installer, "execute", lambda c, r, n: (left.pop(0), ""))
+    command, groups, refused, note = installer.find_tests(here)
+    assert bool(command) == bool(kept) and len(refused) == 1 - kept
+    assert len(answers) - len(left) <= 4

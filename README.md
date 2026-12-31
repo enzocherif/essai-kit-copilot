@@ -59,7 +59,7 @@ flowchart LR
 | **Serveurs au terminal** | Charger le catalogue de chaque serveur MCP (un programme qui relie Copilot à vos tickets, votre wiki…) |
 | **Filtre** | Faire lire 200 tickets au modèle pour en trouver un |
 | **Relecture sans IA** | Faire relire un document entier par le modèle pour trouver un lien cassé |
-| **Commandes prêtes** | Relire vingt spécifications pour trouver un bit changé, ou regarder la CI toutes les minutes. [Pas encore mesuré](PROTOCOLE.md) |
+| **Commandes prêtes** | Relire vingt spécifications pour trouver un bit changé, ouvrir un journal de 50 Mo, ou regarder la CI toutes les minutes. [Pas encore mesuré](PROTOCOLE.md) |
 | **Contrôle final** | Découvrir plus tard que les tests ne passent plus |
 
 ## Essayer

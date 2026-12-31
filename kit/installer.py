@@ -73,7 +73,7 @@ def find_tests(project):
     groups = all_groups(project)
     kept, refused, end = [], [], time.time() + 1200
     for group in groups:
-        tool, second = group.pop("tool", ""), group.pop("else", "")
+        tool, second, tries = group.pop("tool", ""), group.pop("else", ""), 0
         if tool and not shutil.which(tool):
             print(f"Pas essaye : {group['command']}\n    « {tool} » n'est pas installe sur ce PC, ou pas dans le PATH")
             refused.append({**group, "why": f"{tool} absent de ce PC"})
@@ -85,6 +85,10 @@ def find_tests(project):
             print(f"Essai de : {group['command']}", flush=True)
             begin = time.time()
             code, text = execute(group["command"], project, 270)
+            if code is None and tool in ("cmake", "cargo", "swift", "make") and tries < 3 and time.time() < end:
+                tries += 1  # la premiere compilation est longue ; la suivante reprend ou celle-ci s'est arretee
+                print("    premiere compilation longue : elle continue", flush=True)
+                continue
             if code and second and "No module named pytest" in text:
                 print("    pytest n'est pas installe : essai avec unittest")
                 group["command"], second = second, ""
