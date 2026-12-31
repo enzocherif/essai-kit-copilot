@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 WINDOWS = sys.platform == "win32"
+FOREIGN = {"deps", "external", "externals", "extern", "3rdparty", "third-party", "thirdparty", "Pods", "Carthage"}  # le code des autres : leurs tests ne sont pas les votres
 
 
 def python_command():
@@ -51,6 +52,8 @@ def dotnet_groups(project, files):
         return seen
 
     for name, text in projects.items():
+        if "BenchmarkDotNet" in text:  # des mesures de vitesse, pas des tests
+            continue
         if re.search(r"Microsoft\.NET\.Test\.Sdk|MSTest\.Sdk|<IsTestProject>\s*true|\"(?:xunit|nunit)[\w.]*\"", text, re.I):
             yield {"paths": sorted({folder_of(n) for n in used(name, {name})}), "command": f'dotnet test "{name}" --nologo -v m'}
 
@@ -61,8 +64,11 @@ def python_groups(project, files):
     roots = {folder_of(n) for n in files if n.rpartition("/")[2] in marks or re.match(r"requirements.*\.txt$", n.rpartition("/")[2])}
     roots = {re.sub(r"(^|/)tests?$", "", x) for x in roots}  # a conftest.py inside tests/ belongs to the folder above
     found = {}
+    django = {folder_of(n) for n in named(files, "manage.py") if "DJANGO_SETTINGS_MODULE" in text_of(project, n)}
+    settings = lambda root: any("DJANGO_SETTINGS_MODULE" in text_of(project, posixpath.join(root, n)) for n in ("pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "conftest.py"))
+    django = {x for x in django if not settings(x)}  # avec ce reglage, pytest sait deja lancer Django
     for name in files:
-        if re.match(r"(?:test_.*|.*_test)\.py$", name.rpartition("/")[2]):
+        if re.match(r"(?:test_.*|.*_test)\.py$", name.rpartition("/")[2]) or name.rpartition("/")[2] == "tests.py" and any(under(x, [name]) for x in django):
             above = [x for x in roots if not x or name.startswith(x + "/")]
             top = max(above, key=len) if above else re.sub(r"(^|/)tests?(?:/.*)?$", "", folder_of(name))
             found.setdefault(top, name)
@@ -74,6 +80,9 @@ def python_groups(project, files):
                 for exe in ("Scripts/python.exe", "bin/python"):
                     if not python.startswith('"') and (where / folder / exe).exists():
                         python = '"' + (prefix + folder + "/" + exe).replace("/", "\\" if sys.platform == "win32" else "/") + '"'
+        if root in django:
+            yield {"paths": [root], "command": go_to(root, f"{python} manage.py test --noinput")}
+            continue
         group = {"paths": [root], "command": go_to(root, f"{python} -m pytest -q --tb=short --maxfail=3")}
         if any("unittest" in text_of(project, n) for n in under(root, files) if re.match(r"(?:test_.*|.*_test)\.py$", n.rpartition("/")[2])):
             folder = next((f for f in ("tests", "test") if (base / f).is_dir()), "")
@@ -194,11 +203,14 @@ def other_groups(project, files):
 
 def make_groups(project, files, known):
     """En dernier : un Makefile appelle souvent un des outils ci-dessus."""
+    found = {}
     for name in named(files, "Makefile", "makefile", "GNUmakefile"):
-        root = folder_of(name)
-        found = re.search(r"^(test|tests|check)\s*:(?!=)", text_of(project, name), re.M)
-        if found and not any(root == p or not p or p.startswith(root + "/") or not root for g in known for p in g["paths"]):
-            yield {"paths": [root], "command": go_to(root, f"make {found[1]}"), "tool": "make"}
+        target = re.search(r"^(test|tests|check)\s*:(?!=)", text_of(project, name), re.M)
+        if target:
+            found[folder_of(name)] = target[1]
+    for root in tops(found):
+        if not any(root == p or not p or p.startswith(root + "/") or not root for g in known for p in g["paths"]):
+            yield {"paths": [root], "command": go_to(root, f"make {found[root]}"), "tool": "make"}
 
 
 KINDS = (python_groups, node_groups, dotnet_groups, java_groups, go_groups, rust_groups, cmake_groups, php_groups, ruby_groups, other_groups)
@@ -206,7 +218,7 @@ KINDS = (python_groups, node_groups, dotnet_groups, java_groups, go_groups, rust
 
 def all_groups(project):
     """Un groupe de chaque langage a tour de role, pour que le temps d'essai serve a tous."""
-    files = tracked(project)
+    files = [n for n in tracked(project) if not FOREIGN & set(n.split("/")[:-1])]
     kinds = [list(k(project, files)) for k in KINDS]
     groups = [g for row in itertools.zip_longest(*kinds) for g in row if g]
     return groups + list(make_groups(project, files, groups))

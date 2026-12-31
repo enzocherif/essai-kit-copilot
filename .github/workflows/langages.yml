@@ -20,7 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install pytest
+      - run: python -m pip install pytest django
+      - uses: dart-lang/setup-dart@v1
       - run: python -X utf8 -m pytest -q -rs tests/test_langages.py tests/test_attendre.py tests/test_guide.py tests/test_apercu.py
         env:
           PYTEST_DEBUG_TEMPROOT: ${{ runner.temp }}  # MSBuild ne suit pas les fichiers ranges dans AppData : il ne reconstruirait pas

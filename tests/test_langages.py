@@ -38,6 +38,23 @@ CASES = {
     "java gradle": ("gradle", True, {"settings.gradle": "rootProject.name='calc'\n", ".gitignore": "build/\n.gradle/\n",
                     "build.gradle": "plugins { id 'java' }\nrepositories { mavenCentral() }\ndependencies { testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'\n testRuntimeOnly 'org.junit.platform:junit-platform-launcher' }\ntest { useJUnitPlatform() }\n",
                     "src/main/java/Calc.java": JAVA, "src/test/java/CalcTest.java": JTEST}, "src/main/java/Calc.java", "a + b", "a - b", "addsTwoNumbers", "src/test/java/CalcTest.java"),
+    "ruby": ("bundle", False, {"Gemfile": "source 'https://rubygems.org'\ngem 'rake'\n", "Rakefile": "task(:test) { ruby '-Ilib test/calc_test.rb' }\n", "lib/calc.rb": "def add(a, b); a + b; end\n",
+             "test/calc_test.rb": "require 'calc'\nabort 'add(2,3) faux' unless add(2, 3) == 5\n", ".gitignore": "Gemfile.lock\n"},
+             "lib/calc.rb", "a + b", "a - b", "add(2,3) faux", "test/calc_test.rb"),
+    "php": ("composer", False, {"composer.json": "{\"scripts\": {\"test\": \"@php tests/CalcTest.php\"}}\n", "calc.php": "<?php function add($a, $b) { return $a + $b; }\n",
+            "tests/CalcTest.php": "<?php require __DIR__ . '/../calc.php'; if (add(2, 3) !== 5) { echo \"add(2,3) faux\\n\"; exit(1); }\n"},
+            "calc.php", "$a + $b", "$a - $b", "add(2,3) faux", "tests/CalcTest.php"),
+    "swift": ("swift", False, {"Package.swift": "// swift-tools-version:5.5\nimport PackageDescription\nlet package = Package(name: \"Calc\", targets: [.target(name: \"Calc\"), .testTarget(name: \"CalcTests\", dependencies: [\"Calc\"])])\n",
+              ".gitignore": ".build/\n", "Sources/Calc/Calc.swift": "public func add(_ a: Int, _ b: Int) -> Int { a + b }\n",
+              "Tests/CalcTests/CalcTests.swift": "import XCTest\n@testable import Calc\nfinal class CalcTests: XCTestCase {\n  func testAdd() { XCTAssertEqual(add(2, 3), 5) }\n}\n"},
+              "Sources/Calc/Calc.swift", "a + b", "a - b", "testAdd", "Tests/CalcTests/CalcTests.swift"),
+    "dart": ("dart", True, {"pubspec.yaml": "name: calc\nenvironment:\n  sdk: ^3.0.0\ndev_dependencies:\n  test: any\n", ".gitignore": ".dart_tool/\npubspec.lock\n",
+             "lib/calc.dart": "int add(int a, int b) => a + b;\n", "test/calc_test.dart": "import 'package:calc/calc.dart';\nimport 'package:test/test.dart';\nvoid main() { test('adds two', () => expect(add(2, 3), 5)); }\n"},
+             "lib/calc.dart", "a + b", "a - b", "adds two", "test/calc_test.dart"),
+    "django": ("django-admin", True, {"manage.py": "import os, sys\nos.environ.setdefault('DJANGO_SETTINGS_MODULE', 'reglages')\nfrom django.core.management import execute_from_command_line\nexecute_from_command_line(sys.argv)\n",
+               "reglages.py": "SECRET_KEY = 'x'\nINSTALLED_APPS = ['calc']\n", "calc/__init__.py": "", "calc/views.py": "def add(a, b):\n    return a + b\n", ".gitignore": "__pycache__/\n",
+               "calc/tests.py": "from django.test import SimpleTestCase\nfrom .views import add\n\nclass T(SimpleTestCase):\n    def test_add(self):\n        self.assertEqual(add(2, 3), 5)\n"},
+               "calc/views.py", "a + b", "a - b", "test_add", "calc/tests.py"),
     "python sans pytest": (None, False, {"calc.py": "def add(a, b):\n    return a + b\n", "tests/__init__.py": "",
                            "tests/test_calc.py": "import unittest\nfrom calc import add\n\nclass T(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(add(2, 3), 5)\n"},
                            "calc.py", "a + b", "a - b", "test_add", "tests/test_calc.py"),
@@ -59,13 +76,16 @@ def test_langage(name, tmp_path, monkeypatch):
     if tool and not shutil.which(tool) or net and not os.environ.get("ECO_RESEAU"):
         pytest.skip(f"{tool} absent, ou reseau non demande")
     here = project(tmp_path / "le projet", files)
+    monkeypatch.setenv("COMPOSER_ALLOW_SUPERUSER", "1")
+    if name == "dart":
+        subprocess.run("dart pub get", shell=True, cwd=here, check=True, capture_output=True)
     if name == "python sans pytest":  # le Python du PC n'a pas pytest
         real = installer.execute
         monkeypatch.setattr(installer, "execute", lambda c, r, n: (1, "No module named pytest") if "pytest" in c else real(c, r, n))
     command, groups, refused, note = installer.find_tests(here)
     assert not refused, note
     status = subprocess.run(["git", "-C", str(here), "status", "--porcelain"], capture_output=True, text=True).stdout
-    assert status.strip() in ("", "?? Cargo.lock", "?? code/Cargo.lock", "?? __pycache__/\n?? tests/__pycache__/"), status
+    assert status.strip() in ("", "?? Cargo.lock", "?? code/Cargo.lock", "?? __pycache__/\n?? tests/__pycache__/", "?? Package.resolved"), status
     command = command or groups[0]["command"]
     time.sleep(2.1)  # personne ne corrige dans la meme seconde ; make et Python comparent les dates a la seconde pres
     (here / broken).write_text(files[broken].replace(good, bad), encoding="utf-8")
@@ -98,6 +118,19 @@ def test_make_seulement_sans_autre_outil(tmp_path):
 
 def test_paquets_installes_ignores(tmp_path):
     assert not fake(tmp_path, {"vendor/lib/go.mod": "module x\n", "vendor/lib/a_test.go": "package x\n", "third_party/gtest/CMakeLists.txt": "add_test(NAME a COMMAND a)\n"})
+
+
+def test_ni_code_des_autres_ni_mesures_de_vitesse(tmp_path):
+    bench = '<Project><ItemGroup><PackageReference Include="BenchmarkDotNet" /><PackageReference Include="xunit" /></ItemGroup></Project>'
+    assert not fake(tmp_path, {"deps/lua/Makefile": "test:\n\ttrue\n", "external/x/go.mod": "module x\n", "external/x/a_test.go": "package x\n", "perf/Perf.csproj": bench})
+
+
+def test_django(tmp_path):
+    manage = "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'x')\n"
+    got = [g["command"].split(" ", 1)[1] for g in fake(tmp_path, {"manage.py": manage, "app/tests.py": "", "app/autre/test_a.py": ""})]
+    assert got == ["manage.py test --noinput"]
+    (tmp_path / "pytest.ini").write_text("[pytest]\nDJANGO_SETTINGS_MODULE = x\n")
+    assert "pytest" in detecter.all_groups(tmp_path)[0]["command"]
 
 
 def test_meme_reglage_sous_windows_et_ailleurs(monkeypatch):
