@@ -138,7 +138,7 @@ class MergeRequest:
         git("commit", "-qm", "Resume d'un journal")
         self.lab = gitlab.GitLab(tempfile.mkdtemp(prefix="srv-"), "resume-journal", [("verification", "regles", self.rules), ("construction", "compilation", self.compile), ("tests", "tests", self.tests), ("paquet", "verification-paquet", self.package)], self.slow, "Resume d'un journal")
         self.lab.host(self.folder)
-        self.env = {"GITLAB_TOKEN": gitlab.TOKEN, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
+        self.env = {"GITLAB_TOKEN": gitlab.TOKEN, "GITLAB_HOST": self.lab.url, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
         self.lab.wait()
 
     # les travaux de la CI

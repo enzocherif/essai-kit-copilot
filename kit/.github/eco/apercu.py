@@ -391,7 +391,7 @@ def judge(view, col, word):
 def judge_time(view, col, word, total):
     if total > 20 and 0 < col.back[0] <= max(2, .01 * total):
         view.say(8, f"{col.name} : le temps recule {col.back[0]} fois, la premiere {word} {col.back[1]}")
-    if col.back[0] <= .01 * total and total > 20 and col.gap[0] > 20 * max((col.span[1] - col.span[0]).total_seconds() / total, 1e-6) and col.gap[0] >= 1:
+    if col.back[0] <= .01 * total and total > 20 and col.gap[0] > 20 * max((col.back[0] + 1) * (col.span[1] - col.span[0]).total_seconds() / total, 1e-6) and col.gap[0] >= 1:
         view.say(6, f"{col.name} : trou de {length(col.gap[0])} juste avant {word} {col.gap[1]}")
 
 
