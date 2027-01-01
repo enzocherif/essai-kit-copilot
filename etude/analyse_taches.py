@@ -9,7 +9,7 @@ from pathlib import Path
 NAMES = {"claude-haiku-5.5": "Haiku 5.5", "gpt-6-luna": "GPT-6 Luna", "claude-sonnet-5.5": "Sonnet 5.5"}
 TITLES = {"Icd": "Adapter un parseur C# à partir d'ICD", "MergeRequest": "Débloquer une merge request", "Site": "Travailler sur un site inconnu", "Commande": "Corriger quatre problèmes dans une application .NET", "Gold": "Accélérer un tableau de bord",
           "IcdDur": "Adapter un parseur C#, puis une révision qui arrive en route", "MergeRequestDur": "Débloquer une merge request, puis un conflit", "SiteDur": "Trois rapports, des fiches et une synthèse sur un site inconnu", "CommandeDur": "Corriger six problèmes dans une application .NET, puis ajouter une règle", "GoldDur": "Accélérer un tableau de bord, puis ajouter deux règles",
-          "Neuve": "La tâche écrite par quelqu'un d'autre"}
+          "Neuve": "Arrêter le compteur des délais dans un outil de maintenance"}
 OUTSIDE, SPECS = ("Neuve",), ("Icd", "IcdDur")  # ecrite sans avoir vu la boite a outils ; celle que la boite a outils connait le mieux
 MARGIN = .05  # une tache reussie de moins sur vingt, au plus, pour que l'economie compte
 MANY = 12  # en dessous, aucune conclusion sur le cout
@@ -95,7 +95,7 @@ def report(pairs, lost):
     out += ["## Et si les tâches étaient taillées pour la boîte à outils ?\n", table(HEAD, [row(t, v) for t, keep in origins if (v := [x for k, x in pairs.items() if keep(k)])])]
     mean = lambda side, f: n1(sum(f(x[side]) for x in everything) / n)
     first = lambda r: 100 * (r["reussi"] and not (r.get("details") or {}).get("relances"))
-    habits = [("Réussies du premier coup, sans relance (%)", first), ("Arrêtées au plafond (%), coût réel plus élevé", lambda r: 100 * bool(r.get("plafond"))), ("Messages que l'utilisateur doit envoyer", lambda r: r["messages"]), ("Minutes", lambda r: r["secondes"] / 60), ("Allers-retours avec le modèle", lambda r: len(r["appels"])), ("Milliers de tokens écrits par le modèle", lambda r: sum(a[2] for a in r["appels"]) / 1000), ("Milliers de tokens lus pour la première fois", lambda r: sum(a[0] - a[1] for a in r["appels"]) / 1000), ("Milliers de tokens relus", lambda r: sum(a[1] for a in r["appels"]) / 1000), ("Gestes déjà faits à l'identique", lambda r: sum(t["gestes_repetes"] for t in r["tours"])),
+    habits = [("Points de la correction remplis (%)", lambda r: 100 * sum(r["criteres"].values()) / max(1, len(r["criteres"]))), ("Réussies du premier coup, sans relance (%)", first), ("Arrêtées au plafond (%), coût réel plus élevé", lambda r: 100 * bool(r.get("plafond"))), ("Messages que l'utilisateur doit envoyer", lambda r: r["messages"]), ("Minutes", lambda r: r["secondes"] / 60), ("Allers-retours avec le modèle", lambda r: len(r["appels"])), ("Milliers de tokens écrits par le modèle", lambda r: sum(a[2] for a in r["appels"]) / 1000), ("Milliers de tokens lus pour la première fois", lambda r: sum(a[0] - a[1] for a in r["appels"]) / 1000), ("Milliers de tokens relus", lambda r: sum(a[1] for a in r["appels"]) / 1000), ("Gestes déjà faits à l'identique", lambda r: sum(t["gestes_repetes"] for t in r["tours"])),
               ("Gestes dans le navigateur", lambda r: sum(t["navigateur"] for t in r["tours"])), ("Résumés de la conversation", lambda r: r["resumes"])]
     out += ["## Pourquoi\n", table(["Moyenne par tâche", "Sans", "Avec"], [[t, mean(0, f), mean(1, f)] for t, f in habits])]
     fails = defaultdict(lambda: [0, 0, 0])

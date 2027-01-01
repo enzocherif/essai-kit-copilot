@@ -4,9 +4,9 @@
 
 Vrais modèles, vrai Copilot, vrai compte payant. Les tâches, les corrections et les calculs sont fixés et publiés **avant** les essais. Tout écart sera signalé dans les résultats.
 
-> **Changé le 1er janvier 2027, après l'essai de mise au point et avant l'étude.** Un modèle rapide a réussi les cinq premières tâches, avec et sans la boîte à outils : elles mesuraient un coût, pas une fiabilité. Elles sont remplacées par cinq tâches plus dures, et un troisième réglage est ajouté. Tout ce qui a changé, et pourquoi : [plus bas](#ce-que-lessai-de-mise-au-point-a-changé).
+> **Changé le 1er janvier 2027, après l'essai de mise au point et avant l'étude.** Un modèle rapide a réussi les cinq premières tâches, avec et sans la boîte à outils : elles mesuraient un coût, pas une fiabilité. Elles sont remplacées par cinq tâches plus dures et une sixième, écrite par quelqu'un d'autre. Un troisième réglage est ajouté. Tout ce qui a changé, et pourquoi : [plus bas](#ce-que-lessai-de-mise-au-point-a-changé).
 
-## Les cinq tâches
+## Les six tâches
 
 Chaque tâche se déroule **en deux temps** : une première demande, puis une suite qui arrive quand tout semblait fini.
 
@@ -17,6 +17,9 @@ Chaque tâche se déroule **en deux temps** : une première demande, puis une su
 | **3. Travailler sur un site jamais vu** | trois rapports et leurs fiches, dont une existe déjà ; session qui expire, pages en panne, noms presque identiques | une synthèse de neuf lieux, et trois fiches à compléter | les fichiers, les fiches et la synthèse sont justes, sans doublon |
 | **4. Corriger une vraie application .NET** | [eShop](https://github.com/dotnet/eShop), 22 Mo : six problèmes racontés par un support, sans dire où chercher | une règle métier de plus | nos tests cachés passent, ceux d'origine et ceux de Copilot aussi, au moins cinq tests sont ajoutés |
 | **5. Accélérer un tableau de bord** | six requêtes ; doublons, corrections de nuit, changement d'heure, valeurs absentes | deux règles de plus, dont une table qui change chaque nuit | mêmes chiffres sur une base jamais vue, trois fois plus vite au moins (quatre demandées), sans relire les données brutes |
+| **6. Ajouter une fonction à un outil existant** | arrêter le compteur des délais dans un outil de maintenance en Python : fiche, listes, relances, bilan, export, archives, droits, mise à jour de la base | des dates données après coup, et la reprise d'un tableur | un déroulé complet, rejoué sur une base de production fictive, donne les bons chiffres partout |
+
+**La tâche 6 est la plus importante pour juger.** Elle a été écrite par un agent qui n'a vu ni la boîte à outils ni l'étude. La boîte à outils a été figée (version `396be6a`) avant que son auteur lise cette tâche.
 
 Tout est inventé, sauf eShop. Le numéro de chaque cas change les documents, les valeurs et les pièges.
 
@@ -41,7 +44,7 @@ La fenêtre est la même partout, alors que Copilot en ligne de commande en pren
 ## Le déroulement
 
 1. **Un premier essai de mise au point**, le 31 décembre 2026 : les cinq premières tâches, avec Haiku. 27 crédits. Il ne compte pas dans les résultats.
-2. **On corrige**, puis **un second essai de mise au point** avec les tâches dures, une seule fois chacune (numéro 902). 213 crédits au plus. Il ne compte pas non plus.
+2. **On corrige**, puis **un second essai de mise au point** avec les tâches dures, une seule fois chacune (numéro 902). 231 crédits au plus. Il ne compte pas non plus.
 3. **On corrige une dernière fois.** Ensuite, plus rien ne change, ni dans l'étude ni dans la boîte à outils.
 4. **L'étude**, avec des numéros jamais utilisés (1001 et plus). Le nombre de tâches est fixé par le budget restant, d'après le coût moyen des trois réglages ensemble, dans cet ordre : Haiku, GPT-6 Luna, puis Sonnet. Il sera publié ici avant de commencer.
 
@@ -59,12 +62,13 @@ Le programme [`etude/analyse_taches.py`](etude/analyse_taches.py) est publié av
 - **Les deux autres comparaisons**, « sans » contre « mini » et « mini » contre « avec », expliquent la première. Elles ne la remplacent pas.
 - **Le coût** : dans combien de tâches la boîte à outils est moins chère, et si cela dépasse le hasard (test des signes, seuil de 5 %, sans les égalités). Pas de conclusion en dessous de 12 tâches. Les tâches arrêtées au plafond sont comptées de chaque côté, car leur vrai coût serait plus élevé.
 - **La réussite** : si la boîte à outils réussit moins souvent, de plus d'une tâche sur vingt, l'économie ne compte pas, et ce sera écrit en premier. Les deux nombres sont toujours affichés, avec les tâches réussies d'un seul côté.
+- **Les tâches ratées de peu** : la part des points de la correction remplis, à côté de « réussie » qui les exige tous.
 - **« Fini » à tort** : la part des tâches réussies du premier coup, sans relance de l'utilisateur.
 - **Pourquoi** : messages de l'utilisateur, durée, tokens lus et écrits, gestes répétés à l'identique, passages par le navigateur, résumés de la conversation.
 
 ## La correction est-elle juste ?
 
-Pour chaque tâche, une ou deux bonnes solutions et quatre ou cinq mauvaises, écrites à la main, passent dans la correction : les bonnes doivent être acceptées, les autres refusées. `python etude/banc_long.py --verifier` le refait, sans Copilot.
+Pour chaque tâche, une ou deux bonnes solutions et au moins quatre mauvaises (25 pour la tâche 6), écrites à la main, passent dans la correction : les bonnes doivent être acceptées, les autres refusées. `python etude/banc_long.py --verifier` le refait, sans Copilot.
 
 ## Relu avant les essais
 
@@ -86,7 +90,7 @@ Les données : [`mise-au-point-901.jsonl`](etude/premieres-mesures/mise-au-point
 ## Limites connues d'avance
 
 - **Quelques dizaines de tâches, pas des centaines.** On verra un gros écart, pas un petit, et rien de sûr pour une tâche isolée.
-- **L'auteur a écrit la boîte à outils et les cinq premières tâches, en même temps.** Plusieurs de ses consignes répondent à leurs pièges, et sa commande qui compare des spécifications a été corrigée en essayant la tâche 1. C'est la plus grande faiblesse de cette étude. Deux parades : une sixième tâche écrite par un agent qui n'a vu ni la boîte à outils ni l'étude, et des totaux donnés **avec et sans** la tâche 1. Si le gain disparaît sur la sixième tâche, ce sera dit en premier.
+- **L'auteur a écrit la boîte à outils et les cinq premières tâches, en même temps.** Plusieurs de ses consignes répondent à leurs pièges, et sa commande qui compare des spécifications a été corrigée en essayant la tâche 1. C'est la plus grande faiblesse de cette étude. Deux parades : la tâche 6, et des totaux donnés **avec et sans** la tâche 1. Si le gain disparaît sur la sixième tâche, ce sera dit en premier.
 - **eShop est public** : un modèle peut en connaître le code. Aller chercher l'original sur GitHub est compté et signalé.
 - **Opus n'est pas testé** : il n'est pas compris dans l'offre à 10 $.
 - **GitLab et le site sont imités**, et rien ne tourne sur Azure.

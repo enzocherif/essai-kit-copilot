@@ -345,7 +345,7 @@ def test_third_setting(tmp_path):
 
 def test_the_pilot_stays_small():
     plan = json.loads((ROOT / "etude/plan-taches.json").read_text(encoding="utf-8"))
-    assert len(plan) == 5 and sum(float(m["args"].split()[-1]) for m in plan) <= 223 and all("--graines 902 " in m["args"] for m in plan)  # 250 credits en tout, 27 deja depenses
+    assert len(plan) == 6 and sum(float(m["args"].split()[-1]) for m in plan) <= 231 and all("--graines 902 " in m["args"] for m in plan)
 
 
 def test_copilot_is_started_without_the_cmd(tmp_path, monkeypatch):

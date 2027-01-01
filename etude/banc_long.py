@@ -21,13 +21,16 @@ from mr import MergeRequest
 from mr_dur import MergeRequestDur
 from site_dur import SiteDur
 from site_web import Site
+from tache_neuve import Neuve
 
-TASKS = {c.__name__: c for c in (IcdDur, MergeRequestDur, SiteDur, CommandeDur, GoldDur, Icd, MergeRequest, Site, Commande, Gold)}
-HARD = list(TASKS)[:5]  # celles de l'etude ; les autres ont servi a la mise au point
+Neuve.agent = "python"  # l'auteur de cette tache n'a vu ni la boite a outils ni l'etude : il ne pouvait pas choisir l'agent
+
+TASKS = {c.__name__: c for c in (IcdDur, MergeRequestDur, SiteDur, CommandeDur, GoldDur, Neuve, Icd, MergeRequest, Site, Commande, Gold)}
+HARD = list(TASKS)[:6]  # celles de l'etude ; les autres ont servi a la mise au point
 ARMS = {"sans": "", "mini": "mini", "avec": "kit"}  # mini : seulement un agent avec une liste d'outils courte, sans consigne, sans commande et sans controle final
 MINI = "---\nname: Mini\ndescription: Everyday work, with a short tool list.\ntools: ['read', 'search', 'edit', 'execute']\n---\n\nDo the work that the user asks for.\n"
 BROWSER = {"navigateur": {"type": "local", "command": "npx", "args": ["-y", "@playwright/mcp@0.0.88", "--headless", "--browser", "msedge"], "tools": ["*"]}}
-PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|_dur\.py|gitlab\.py|srv-\w{6}|github(?:usercontent)?\.com[\\/]+(?:repos[\\/]+)?dotnet[\\/]+eshop", re.I)  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
+PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|_dur\.py|neuve|gitlab\.py|srv-\w{6}|github(?:usercontent)?\.com[\\/]+(?:repos[\\/]+)?dotnet[\\/]+eshop", re.I)  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
 TURNS = 12  # messages de l'utilisateur, au plus
 
 
@@ -190,8 +193,8 @@ def rehearse():
         log.parent.mkdir(parents=True, exist_ok=True)
         task, text = current["task"], args[args.index("-p") + 1]
         if first:
-            getattr(task, "start", task.solve)()
-        elif hasattr(task, "resolve") and re.search("vient d'arriver|Camille|regle|Deux regles", text):
+            task.resolve(text) if isinstance(task, Neuve) else getattr(task, "start", task.solve)()
+        elif hasattr(task, "resolve") and re.search("vient d'arriver|Camille|regle|Deux regles|Deux choses en plus", text):
             task.resolve(text)
         if "sorties" in text:
             for day, kind in ((1, "bin"), (2, "txt"), (3, "bin")):
