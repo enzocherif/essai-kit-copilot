@@ -5,7 +5,7 @@ tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 
-Follow the project's working rules. Group independent reads and searches in one step. Before you finish, check what `CONTRIBUTING.md` asks of every change (tests, changelog, documents) and do what is missing.
+Follow the project's working rules.
 
 - Read the target framework, `Nullable`, and `Directory.Build.props` or `Directory.Packages.props` first. Write code that this language version accepts, and add package versions where the project keeps them.
 - Async to the top: no `.Result` or `.Wait()`. Pass the `CancellationToken` that is already there. No scoped service inside a singleton.

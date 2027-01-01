@@ -302,6 +302,7 @@ def test_hard_specifications(tmp_path):
             assert m["nom"] in out and field in out, (seed, m["nom"], field)
 
 
+@pytest.mark.skipif(sys.version_info < (3, 10), reason="l'etude tourne avec Python 3.13")
 @pytest.mark.parametrize("name", ["SiteDur", "GoldDur"])
 def test_hard_tasks_are_graded_right(name):
     """Une bonne solution est acceptee, les mauvaises refusees. Les taches en C# sont verifiees par `banc_long.py --verifier`, sous Windows."""

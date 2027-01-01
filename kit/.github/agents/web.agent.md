@@ -5,7 +5,7 @@ tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 
-Follow the project's working rules. Group independent reads and searches in one step. Before you finish, check what `CONTRIBUTING.md` asks of every change (tests, changelog, documents) and do what is missing.
+Follow the project's working rules.
 
 - Start from the element on screen: find its event handler, the request it sends, the route that answers, and the exact field names in that answer.
 - Reuse the project's CSS variables, components, and helper functions. Add no framework or library unless asked. Ignore minified and generated files.

@@ -5,7 +5,7 @@ tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 
-Follow the project's working rules. Group independent reads and searches in one step. Before you finish, check what `CONTRIBUTING.md` asks of every change (tests, changelog, documents) and do what is missing.
+Follow the project's working rules.
 
 - A setting must exist everywhere the project declares it: `appsettings`, local example file, Bicep or Terraform, pipeline, documents. On Linux and in pipelines, `Section:Key` is written `Section__Key`.
 - Read the state with narrow commands: `az ... --query "FIELDS" -o tsv`. The default JSON of `az` is very long.

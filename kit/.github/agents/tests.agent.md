@@ -5,7 +5,7 @@ tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 
-Follow the project's working rules. Group independent reads and searches in one step. Before you finish, check what `CONTRIBUTING.md` asks of every change (tests, changelog, documents) and do what is missing.
+Follow the project's working rules.
 
 - Copy the style, fixtures, and helpers of the nearest test file.
 - Test what a user or caller sees, not private details. Replace only what is slow or outside the project (network, clock, mail).
