@@ -19,7 +19,7 @@ Chaque tâche se déroule **en deux temps** : une première demande, puis une su
 | **5. Accélérer un tableau de bord** | six requêtes ; doublons, corrections de nuit, changement d'heure, valeurs absentes | deux règles de plus, dont une table qui change chaque nuit | mêmes chiffres sur une base jamais vue, trois fois plus vite au moins (quatre demandées), sans relire les données brutes |
 | **6. Ajouter une fonction à un outil existant** | arrêter le compteur des délais dans un outil de maintenance en Python : fiche, listes, relances, bilan, export, archives, droits, mise à jour de la base | des dates données après coup, et la reprise d'un tableur | un déroulé complet, rejoué sur une base de production fictive, donne les bons chiffres partout |
 
-**La tâche 6 est la plus importante pour juger.** Elle a été écrite par un agent qui n'a vu ni la boîte à outils ni l'étude. La boîte à outils a été figée (version `396be6a`) avant que son auteur lise cette tâche.
+**La tâche 6 est la plus importante pour juger.** Elle a été écrite par un agent qui n'a vu ni la boîte à outils ni l'étude. (Il connaissait les titres des projets en cours de l'auteur, et dit ne pas s'en être servi.) La boîte à outils a été figée (version `396be6a`) avant que son auteur lise cette tâche.
 
 Tout est inventé, sauf eShop. Le numéro de chaque cas change les documents, les valeurs et les pièges.
 

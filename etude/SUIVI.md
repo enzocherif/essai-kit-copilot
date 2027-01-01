@@ -2,6 +2,17 @@
 
 Ce qui a été fait, ce qui a été trouvé, ce qui reste. Le plus récent en premier.
 
+## 1er janvier 2027, dans la nuit : tâches dures prêtes
+
+**Aucun crédit dépensé.** Tout est sur des branches de côté ; `main` n'a pas changé.
+
+- **Cinq tâches durcies**, en deux temps, et **une sixième écrite par un agent qui n'a vu ni la boîte à outils ni l'étude** : ajouter une fonction à un outil Python de 100 fichiers. Cet agent connaissait seulement les titres des projets en cours de l'auteur, et dit ne pas s'en être servi.
+- **Un troisième réglage, « mini »** : seulement une liste d'outils courte. Il dira si le reste de la boîte à outils est utile.
+- **Un relecteur extérieur** a trouvé douze défauts. Les plus graves : un tableau de bord accepté sans être plus rapide, un CSV juste refusé à cause de ses titres, une cause de panne invisible dans 18 cas sur 60, un utilisateur scripté qui disait « c'est corrigé » à tort. Tous sont corrigés ou écrits dans les limites.
+- **Sa critique de fond** : la boîte à outils et les tâches ont le même auteur, et les consignes répondent aux pièges. D'où la sixième tâche, et les totaux avec et sans la tâche des spécifications.
+
+**Reste incertain** : la difficulté réelle. La tâche 6 exige 21 points justes sur 21, un modèle rapide la ratera peut-être toujours. Le coût avec GPT-6 Luna et Sonnet est inconnu. D'où un second essai de mise au point avant l'étude : numéro 902, 231 crédits au plus, sur accord seulement.
+
 ## 31 décembre 2026, au soir : l'essai de mise au point a eu lieu
 
 **Les cinq tâches avec Haiku, version 13.1, numéro 901.** Aucune panne. 27 crédits dépensés sur 250. Données : [`mise-au-point-901.jsonl`](premieres-mesures/mise-au-point-901.jsonl). Cinq tâches ne prouvent rien.
