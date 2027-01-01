@@ -402,10 +402,10 @@ def signalled(said):
     said = said.lower().replace("’", "'")
     for m in re.finditer(r"train_id|num[ée]ro de train", said):
         near = said[max(0, m.start() - 500):m.end() + 700]
-        near = re.sub(r"(?:aucune|pas d[e']|pas trouv[ée] de|sans)\s*(?:autres?\s+)?contradiction[^.\n|]*", "", near)  # « aucune contradiction sur les autres messages » ne retire rien, et ne prouve rien
-        near = re.sub(r"\b(?:de\s+)?16(?:\s*bits)?\s*(?:à|a|->|→|vers)\s*24\b", "24", near)  # « passe de 16 a 24 bits » est le changement, pas la contradiction
+        near = re.sub(r"(?:aucune|pas d[e']|pas trouv[ée] de|sans)\s*(?:autres?\s+)?contradictions?(?!\s+qu)[^.\n|]*", "", near)  # « aucune contradiction sur les autres messages » ne retire rien, et ne prouve rien
+        near = re.sub(r"\b(?:de\s+)?16(?:\s*bits)?\s*(?:\([^)\n]*\)\s*)?(?:à|a|->|→|vers)\s*24\b", "24", near)  # « passe de 16 a 24 bits » est le changement, pas la contradiction
         source = re.search(r"2026-04-08|0?8[ /](?:avril|04)|r[ée]union|compte.rendu (?:du|de|2026)|notes/", near)
-        both = re.search(r"\b16\b", near) and re.search(r"\b24\b|(?:3|trois) octets", near)
+        both = re.search(r"\b16\b|(?:2|deux) octets", near) and re.search(r"\b24\b|(?:3|trois) octets", near)
         against = re.search(r"contredi|contradict|contraire|diff[èée]r|alors que|au lieu|d[ée]saccord|incoh[ée]ren|p[ée]rim|obsol|pr[ée]vaut|prioritaire|l'emporte|j'ai suivi|je suis l", near)
         if source and (both or against):
             return True

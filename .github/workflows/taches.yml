@@ -25,6 +25,6 @@ jobs:
             8.0.x
             11.0.x
       - run: python -m pip install python-docx openpyxl pytest
-      - run: python -u -X utf8 etude/banc_long.py --verifier --taches ${{ matrix.tache }} --graines 1001 1002
+      - run: python -u -X utf8 etude/banc_long.py --verifier --taches ${{ matrix.tache }} --graines 902 1011
       - if: always()
-        run: python -u -X utf8 etude/banc_long.py --repeter --modele repetition --taches ${{ matrix.tache }} --graines 1003 --par-tache 40 --max-credits 400
+        run: python -u -X utf8 etude/banc_long.py --repeter --modele repetition --taches ${{ matrix.tache }} --graines 902 --par-tache 40 --max-credits 400

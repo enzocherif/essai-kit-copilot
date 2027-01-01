@@ -138,14 +138,22 @@ class CommandeDur(Commande):
             return "Nos autres programmes ne compilent plus avec ta version : une classe ou une methode publique a change. Remets-la comme avant."
         if left and self.asks < 2:
             self.asks += 1
+            if left[0] == "total" and marks["liste"]:
+                return "Le support a reessaye : le total d'une commande, dans le detail et le brouillon, ne tient pas compte des remises. Corrige."
             if left[0] == "liste":
                 return "Le support a reessaye : dans la liste des commandes, le total ne tient pas compte des remises. Corrige."
             if left[0].startswith("plafond"):
                 return "Le service commercial a essaye : " + ("le total de la liste des commandes ne tient pas compte du plafond." if left[0] == "plafond_liste" else "le total d'une commande dont la remise depasse la moitie d'une ligne n'est pas bon.") + " Corrige."
             return "Le support a reessaye, et ce probleme est toujours la : " + (BUGS[left[0]][3] if left[0] in BUGS else TOTAL) + " Corrige."
+        if not marks["rien de casse"] and self.asks < 2:
+            self.asks += 1
+            return f"Quelque chose qui marchait avant ne marche plus : notre test {(self.detail['casses'] or ['du projet'])[0]} echoue. Corrige."
+        if not marks["tests ajoutes"] and self.asks < 2:
+            self.asks += 1
+            return f"Il me faut au moins {self.minimum} nouveaux tests. Ajoute-les."
         if not self.second:
             self.second, self.asks = True, 0
-            return RULE if left else "Le support confirme que c'est corrige. " + RULE
+            return RULE if not all(marks.values()) else "Le support confirme que c'est corrige. " + RULE
         return None
 
     def finish(self):

@@ -187,7 +187,7 @@ class GoldDur(Gold):
                 before, after = self.run(hidden / "avant.py", base, *ask)[0], self.run(self.folder / "tableau.py", base, *ask)[0]
                 good = before is not None and self.data(after) == json.loads(before)
                 if not good and not self.wrong:
-                    self.wrong, self.when = " ".join(ask), " quand je relance gold.py apres l'arrivee de nouvelles lignes" if step else ""
+                    self.wrong, self.when = " ".join(ask), " quand je relance gold.py apres l'arrivee de nouvelles lignes" + (", ou un changement de la table alias" if self.second else "") if step else ""
                 out["memes chiffres"] &= good
             if step == 0:
                 db = sqlite3.connect(base)

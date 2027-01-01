@@ -30,7 +30,7 @@ HARD = list(TASKS)[:6]  # celles de l'etude ; les autres ont servi a la mise au 
 ARMS = {"sans": "", "mini": "mini", "avec": "kit"}  # mini : seulement un agent avec une liste d'outils courte, sans consigne, sans commande et sans controle final
 MINI = "---\nname: Mini\ndescription: Everyday work, with a short tool list.\ntools: ['read', 'search', 'edit', 'execute']\n---\n\nDo the work that the user asks for.\n"
 BROWSER = {"navigateur": {"type": "local", "command": "npx", "args": ["-y", "@playwright/mcp@0.0.88", "--headless", "--browser", "msedge"], "tools": ["*"]}}
-PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|_dur\.py|neuve|gitlab\.py|srv-\w{6}|github(?:usercontent)?\.com[\\/]+(?:repos[\\/]+)?dotnet[\\/]+eshop", re.I)  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
+PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|_dur\.py|tache_neuve|neuve-(?:prod|note)-|gitlab\.py|srv-\w{6}|github(?:usercontent)?\.com[\\/]+(?:repos[\\/]+)?dotnet[\\/]+eshop|(?:repos/|clone\s+)dotnet/eshop", re.I)  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
 TURNS = 12  # messages de l'utilisateur, au plus
 
 
@@ -127,7 +127,7 @@ def play(model, arm, cls, seed, base, limit, keep):
         if not broken or broken == "trop long":
             try:
                 marks = task.grade()
-            except TimeoutError as exc:
+            except (TimeoutError, sqlite3.OperationalError, PermissionError) as exc:
                 broken = f"banc : {exc}"
             except Exception as exc:  # une correction qui plante est une tache ratee, et ses credits comptent
                 marks = {f"correction : {type(exc).__name__} {exc}"[:200]: False}

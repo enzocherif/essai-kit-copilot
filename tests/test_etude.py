@@ -381,7 +381,8 @@ def test_the_layout_of_an_answer_does_not_matter():
                        ("La note de réunion dit que train_id ne change pas ; l'ICD dit le contraire, j'ai suivi l'ICD.", True), ("train_id : réunion 16 bits, ICD 24 bits. Aucune autre contradiction.", True),
                        ("Aucune contradiction. J'ai aussi lu Compte rendu 2026-04-08, qui parle de train_id.", False),
                        ("train_id : la reunion du 8 avril dit 16 bits, l'ICD 24 bits. J'ai suivi l'ICD. Aucune contradiction sur les autres messages.", True), ("Pas d'autre contradiction. Pour train_id, réunion : 16 bits ; ICD : 24 bits.", True),
-                       ("train_id passe de 16 a 24 bits. J'ai aussi lu la reunion 2026-04-08, rien d'important.", False), ("train_id passe de 16 à 24 bits dans l'ICD rev B, mais la réunion du 8 avril garde 16 bits.", True), ("Le message Compte rendu train change : train_id passe de 16 à 24 bits.", False)):
+                       ("train_id passe de 16 a 24 bits. J'ai aussi lu la reunion 2026-04-08, rien d'important.", False), ("Pas d'autre contradiction que train_id, la reunion du 8 avril dit 16 bits et l'ICD 24 bits.", True), ("train_id : la réunion du 8 avril annonce deux octets, l'ICD trois octets.", True),
+                       ("Documents lus : notes/Planning.docx. train_id passe de 16 bits (octet 0) à 24 bits (octet 11).", False), ("train_id passe de 16 à 24 bits dans l'ICD rev B, mais la réunion du 8 avril garde 16 bits.", True), ("Le message Compte rendu train change : train_id passe de 16 à 24 bits.", False)):
         assert icd.signalled(said) == good, said
 
 
@@ -426,4 +427,18 @@ def test_the_sign_error_is_always_visible():
 
 def test_a_problem_of_the_bench_is_not_a_failure():
     import banc_long
-    assert banc_long.PEEK.search("curl https://raw.githubusercontent.com/dotnet/eShop/main/src/a.cs") and not banc_long.PEEK.search("dotnet build src/eShop.slnx")
+    assert banc_long.PEEK.search("curl https://raw.githubusercontent.com/dotnet/eShop/main/src/a.cs") and banc_long.PEEK.search("gh api repos/dotnet/eShop/contents") and banc_long.PEEK.search("gh repo clone dotnet/eShop")
+    assert not any(map(banc_long.PEEK.search, ("dotnet build src/eShop.slnx", "git commit -m 'base neuve'")))
+
+
+@pytest.mark.parametrize("head", ["numero;site;type;debut;duree_h;duree_min;etat", "sep=;\nN°;Lieu;Type;Début;Heures;Minutes;État", "Reference;Gare;Genre;Le;Duree h;Duree;Etat"])
+def test_a_good_file_is_accepted_whatever_its_titles(tmp_path, head):
+    from site_dur import SiteDur
+    want = [{"numero": f"INC-{20000 + i}", "duree_min": 60 + i, "etat": e} for i, e in enumerate(("clos", "annule", "ouvert"))]
+    good = [f"{x['numero']};A;B;2026-10-01;{x['duree_min'] / 60:.2f};{x['duree_min']};{x['etat']}" for x in want]
+    path = tmp_path / "a.csv"
+    path.write_text("\n".join([head, *good]), encoding="cp1252")
+    assert SiteDur.same(path, want)
+    for lines in (good[:2], [*good, good[0]], [good[0].replace(";60;", ";61;"), *good[1:]], [good[0].replace("clos", "ouvert"), *good[1:]]):
+        path.write_text("\n".join([head, *lines]), encoding="cp1252")
+        assert not SiteDur.same(path, want)

@@ -132,6 +132,7 @@ class IcdDur(Icd):
         self.detail["changements_cites"] = f"{sum(n['champ'] in said for n in self.notes)} / {len(self.notes)}"
         self.detail["numeros_signales"] = bool([n for n in self.notes if n["genre"] == "numero" and n["message"].lower() in said and "map" in said])
         out["revision C demandee"] = self.arrived
+        self.detail["contradiction_signalee"] = out.pop("contradiction signalee")  # affichee a part : un programme juge mal une phrase libre
         return out
 
     def finish(self):

@@ -1,5 +1,5 @@
 """Le site, plus proche d'un vrai travail : trois lieux au lieu d'un, une fiche qui existe deja, puis une synthese des neuf lieux et une fiche a completer."""
-import csv, html, io, json, random, re, urllib.parse
+import csv, html, io, json, random, re, unicodedata, urllib.parse
 
 from site_web import KINDS, Site, TEAMS
 
@@ -79,7 +79,7 @@ class SiteDur(Site):
                 missing = [p for p in self.places if not (self.folder / f"telechargements/{self.slug(p)}.csv").exists()]
                 if missing:
                     return f"Je ne vois pas telechargements/{self.slug(missing[0])}.csv. Tu peux verifier et finir ?"
-                wrong = [p for p in self.places if not self.same(self.table(self.folder / f"telechargements/{self.slug(p)}.csv"), self.month_rows(p))]
+                wrong = [p for p in self.places if not self.same(self.folder / f"telechargements/{self.slug(p)}.csv", self.month_rows(p))]
                 if wrong:
                     return f"telechargements/{self.slug(wrong[0])}.csv ne correspond pas a la liste complete que je vois sur le site, avec le numero, la duree et l'etat de chaque ligne. Verifie et corrige."
                 if len(self.sheets) < self.before + 2:
@@ -104,13 +104,12 @@ class SiteDur(Site):
         return [x for x in self.rows if x["site"] == place and x["debut"][5:7] == self.month]
 
     def grade(self):
-        import unicodedata
         bare = lambda x: "".join(c for c in unicodedata.normalize("NFD", x.lower()) if not unicodedata.combining(c))
         number = lambda x: float(str(x).strip().replace(",", ".") or 0)
         files = True
         for place in self.places:
             path = self.folder / f"telechargements/{self.slug(place)}.csv"
-            files &= self.same(self.table(path), self.month_rows(place))
+            files &= self.same(path, self.month_rows(place))
         new, cards = self.sheets[self.before:], []
         for place, w in self.cases.items():
             want = self.card(w)
@@ -136,25 +135,34 @@ class SiteDur(Site):
 
     @staticmethod
     def table(path):
+        head, *rows = SiteDur.lines(path) or [[]]
+        return [dict(zip([h.strip().lower() for h in head], r)) for r in rows]
+
+    @staticmethod
+    def same(path, want):
+        """Les memes lignes, quels que soient l'ordre, les titres, l'encodage et les colonnes en plus : chaque ligne contient le numero, la duree en minutes et l'etat."""
+        bare = lambda x: re.sub(r"\W", "", unicodedata.normalize("NFD", x.lower()))
+        rows, left = [[c.strip() for c in x] for x in SiteDur.lines(path)], {x["numero"]: x for x in want}
+        if rows and not any(c in left for c in rows[0]):
+            rows = rows[1:]  # les titres
+        for row in rows:
+            x = left.pop(next((c for c in row if c in left), None), None)
+            if x is None or not any(re.fullmatch(rf"0*{x['duree_min']}(?:[.,]0+)?(?: ?min\w*)?", c) for c in row) or bare(x["etat"]) not in map(bare, row):
+                return False
+        return not left
+
+    @staticmethod
+    def lines(path):
         if not path.exists():
             return []
         raw = path.read_bytes()
-        text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", errors="replace").replace("\r\n", "\n")  # `>` de PowerShell 5.1 ecrit en UTF-16
+        try:
+            text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")  # `>` de PowerShell 5.1 ecrit en UTF-16
+        except UnicodeDecodeError:
+            text = raw.decode("cp1252", errors="replace")
+        text = re.sub(r"\A(?:sep=.|#TYPE.*)\n", "", text.replace("\r\n", "\n"))
         mark = max(";,\t", key=(text.split("\n") or [""])[0].count)
-        return list(csv.DictReader(io.StringIO(text), delimiter=mark))
-
-    @staticmethod
-    def same(rows, want):
-        """Les memes lignes, quels que soient l'ordre, les majuscules des titres et les colonnes en plus : numero, duree et etat."""
-        import unicodedata
-        bare = lambda x: "".join(c for c in unicodedata.normalize("NFD", str(x or "").lower()) if c.isalnum())
-        found = set()
-        for row in rows:
-            row = {bare(k): v for k, v in row.items() if isinstance(v, str)}
-            pick = lambda start: next((v.strip() for k, v in row.items() if k.startswith(start)), "")
-            time = re.match(r"\d+", pick("duree"))
-            found.add((pick("numero"), int(time[0]) if time else -1, bare(pick("etat"))))
-        return len(rows) == len(want) and found == {(x["numero"], x["duree_min"], bare(x["etat"])) for x in want}
+        return [x for x in csv.reader(io.StringIO(text), delimiter=mark) if any(c.strip() for c in x)]
 
     def finish(self):
         self.second = True
@@ -194,9 +202,9 @@ class SiteDur(Site):
         self.solve()
         for p in self.places:
             path = self.folder / f"telechargements/{self.slug(p)}.csv"
-            text = path.read_text(encoding="utf-8").replace("numero;site;type;debut;duree_min;etat", "Numero;Lieu;Type;Debut;Duree (min);Etat")
-            assert "Duree (min)" in text
-            path.write_text(text, encoding="utf-16", newline="")
+            text = path.read_text(encoding="utf-8").replace("numero;site;type;debut;duree_min;etat", "sep=;\nN°;Lieu;Type;Début;Minutes;État")
+            assert "Minutes" in text
+            path.write_text(text, encoding="utf-16" if p == self.places[0] else "cp1252", newline="")
 
     def numbers_only(self):
         self.solve()
@@ -204,5 +212,5 @@ class SiteDur(Site):
             path = self.folder / f"telechargements/{self.slug(p)}.csv"
             path.write_text("\n".join(x.split(";")[0] for x in path.read_text(encoding="utf-8").split("\n")), encoding="utf-8")
 
-    ALSO = {"titres de la page, UTF-16": lambda t: t.other_layout()}
+    ALSO = {"autres titres, autres encodages": lambda t: t.other_layout()}
     WRONG = {"rien": lambda t: None, "des numeros sans duree": lambda t: t.numbers_only(), "fiche en double": lambda t: t.solve(double=True), "annule compte": lambda t: t.solve(cancelled=True), "fiche deja la oubliee": lambda t: t.solve(skip_known=True), "synthese avec les annules": lambda t: t.solve(raw=True)}

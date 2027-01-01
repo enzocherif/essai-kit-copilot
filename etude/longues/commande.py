@@ -197,6 +197,8 @@ class Commande:
             done = subprocess.run(["dotnet", "run", "--project", "tests/Ordering.UnitTests", "--", "--output", "Detailed", "--no-ansi", "--no-progress"], cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1500, env=env)
         except subprocess.TimeoutExpired:
             return False, "trop long"
+        if re.search(r"NU1301|NU1101", done.stdout + done.stderr):
+            raise TimeoutError("les paquets .NET ne se telechargent pas")
         return done.returncode == 0, done.stdout + done.stderr
 
     def close(self):

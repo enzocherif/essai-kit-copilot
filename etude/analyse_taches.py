@@ -85,6 +85,13 @@ def report(pairs, lost):
         sure = f"{n} tâches : pas assez pour conclure."
     else:
         sure = f"La boîte à outils est {'moins chère' if less > differ / 2 else 'plus chère'} dans {max(less, differ - less)} tâches sur {differ}, ce qui {'dépasse' if p < .05 else 'ne dépasse pas'} le hasard (test des signes, p = {p:.3f})."
+    other = [x for k, x in pairs.items() if k[1] in OUTSIDE]
+    if other:
+        x, y = (sum(v[i]["credits"] for v in other) for i in (0, 1))
+        sure += f"\n\n**Sur la tâche écrite sans avoir vu la boîte à outils** : {pct(100 * (y / x - 1)) if x else ''} de crédits avec, {sum(v[1]['reussi'] for v in other)} réussies sur {len(other)} avec, {sum(v[0]['reussi'] for v in other)} sans." + (" **Le gain disparaît sur cette tâche.**" if y >= x else "")
+    told = [x for x in everything if "contradiction_signalee" in (x[0].get("details") or {})]
+    if told:
+        sure += f"\n\nContradiction entre les spécifications signalée, d'après un programme (à relire à la main) : {sum(bool((y.get('details') or {}).get('contradiction_signalee')) for _, y in told)} fois sur {len(told)} avec, {sum(bool(x['details']['contradiction_signalee']) for x, _ in told)} sans."
     verdict = f"{success}\n\n{price}\n\n{sure}"
     peek = sum(r.get("indiscretions", 0) > 0 for x in everything for r in x)
     if peek:

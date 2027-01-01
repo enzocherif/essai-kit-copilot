@@ -410,13 +410,14 @@ class Neuve:
     def say(self, turn, reply):
         if turn == 0:
             return self._message(DEMANDE_1)
-        plaintes = self._verifier(self.etape)[1] if self.relances < 2 else {}
-        if plaintes:
+        plaintes = self._reste = self._verifier(self.etape)[1]
+        if plaintes and self.relances < 2:
             self.relances += 1
             return "Je viens d'essayer, il y a un souci :\n" + "\n".join("- " + p for p in list(plaintes.values())[:3])
         if self.etape == 1:
             self._passer_a_la_suite()
-            return self._message(DEMANDE_2)
+            suite = self._message(DEMANDE_2)
+            return suite if not self._reste else suite.replace("Nickel, c'est en service. Deux", "Je corrigerai le reste avec toi plus tard. Deux")
         return None
 
     def finish(self):
@@ -939,7 +940,7 @@ class Neuve:
         autre = next(s for s in self.sites if s != libre["site"])
         marche = bool((avant[1][0] or {}).get(mots["suspendue"]))
         motif = ["--motif", "attente devis"]
-        self._note("droits", marche and self._notes["echeance"], "les bonnes personnes n'arrivent pas à le faire")
+        self._note("droits", marche, "les bonnes personnes n'arrivent pas à le faire")
         for qui, quoi in ((self.lecteur, "un lecteur"), (self.techs[libre["site"]][1], "un technicien pas affecté"),
                           (self.resps[autre], "le responsable d'un autre site")):
             self._refuse("droits", jour, qui, quoi, mots["suspendre"], libre["ref"], *motif)
