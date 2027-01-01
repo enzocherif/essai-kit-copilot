@@ -1,8 +1,8 @@
 [
-{"nom": "pilote-icd", "args": "--modele claude-haiku-5.5 --taches IcdDur --graines 902 --par-tache 20 --max-credits 60"},
-{"nom": "pilote-mergerequest", "args": "--modele claude-haiku-5.5 --taches MergeRequestDur --graines 902 --par-tache 12 --max-credits 36"},
-{"nom": "pilote-site", "args": "--modele claude-haiku-5.5 --taches SiteDur --graines 902 --par-tache 8 --max-credits 24"},
-{"nom": "pilote-commande", "args": "--modele claude-haiku-5.5 --taches CommandeDur --graines 902 --par-tache 12 --max-credits 36"},
-{"nom": "pilote-gold", "args": "--modele claude-haiku-5.5 --taches GoldDur --graines 902 --par-tache 10 --max-credits 30"},
-{"nom": "pilote-neuve", "args": "--modele claude-haiku-5.5 --taches Neuve --graines 902 --par-tache 15 --max-credits 45"}
+{"nom": "haiku-icd", "args": "--modele claude-haiku-5.5 --taches IcdDur --graines 1011 1012 1013 1014 --par-tache 25 --max-credits 190"},
+{"nom": "haiku-mergerequest", "args": "--modele claude-haiku-5.5 --taches MergeRequestDur --graines 1011 1012 1013 1014 --par-tache 12 --max-credits 80"},
+{"nom": "haiku-site", "args": "--modele claude-haiku-5.5 --taches SiteDur --graines 1011 1012 1013 1014 --par-tache 12 --max-credits 75"},
+{"nom": "haiku-commande", "args": "--modele claude-haiku-5.5 --taches CommandeDur --graines 1011 1012 1013 1014 --par-tache 12 --max-credits 85"},
+{"nom": "haiku-gold", "args": "--modele claude-haiku-5.5 --taches GoldDur --graines 1011 1012 1013 1014 --par-tache 12 --max-credits 85"},
+{"nom": "haiku-neuve", "args": "--modele claude-haiku-5.5 --taches Neuve --graines 1011 1012 1013 1014 --par-tache 30 --max-credits 260"}
 ]

@@ -44,9 +44,10 @@ La fenêtre est la même partout, alors que Copilot en ligne de commande en pren
 ## Le déroulement
 
 1. **Un premier essai de mise au point**, le 31 décembre 2026 : les cinq premières tâches, avec Haiku. 27 crédits. Il ne compte pas dans les résultats.
-2. **On corrige**, puis **un second essai de mise au point** avec les tâches dures, une seule fois chacune (numéro 902). 231 crédits au plus. Il ne compte pas non plus.
+2. **On corrige**, puis **un second essai de mise au point** le 1er janvier 2027, avec les tâches dures, une seule fois chacune (numéro 902). 118 crédits. Il ne compte pas non plus.
 3. **On corrige une dernière fois.** Ensuite, plus rien ne change, ni dans l'étude ni dans la boîte à outils.
-4. **L'étude**, avec des numéros jamais montrés à Copilot (1011 et plus). Le nombre de tâches est fixé par le budget restant, d'après le coût moyen des trois réglages ensemble, dans cet ordre : Haiku, GPT-6 Luna, puis Sonnet. Il sera publié ici avant de commencer.
+4. **L'étude avec Haiku** : les six tâches, quatre numéros jamais montrés à Copilot (1011 à 1014), trois réglages. 24 tâches par réglage, environ 480 crédits, 775 au plus.
+5. **Puis Sonnet**, avec le budget restant, sur les tâches les moins longues. Le nombre de tâches sera publié ici avant de commencer. GPT-6 Luna est abandonné, faute de budget.
 
 - L'ordre des réglages est tiré au sort pour chaque tâche. Chaque tâche part d'une conversation neuve.
 - Une tâche est arrêtée à son plafond de crédits, ou si un message dépasse 45 minutes (30 pour les tâches 5 et 6), puis corrigée telle quelle.
@@ -86,6 +87,20 @@ Les tâches dures ont été relues de la même façon dans la nuit du 31 décemb
 | Une tâche coûte environ 3 crédits, bien moins que prévu | Plus de tâches possibles |
 
 Les données : [`mise-au-point-901.jsonl`](etude/premieres-mesures/mise-au-point-901.jsonl).
+
+**Le second essai** (une tâche de chaque, donc rien de prouvé) :
+
+| Crédits | Sans | Mini | Avec |
+|---|---|---|---|
+| Parseur à partir d'ICD | 10,0 | 10,2 | **9,7** |
+| Merge request | 4,6 | 3,3 | **2,2** |
+| Site inconnu | 5,2 | 2,1 | **1,8** |
+| Application .NET | 4,3 | 4,7 | **3,6** |
+| Tableau de bord | 4,2 | 4,6 | **3,2** |
+| Outil de maintenance (tâche 6) | 15,2, arrêtée au plafond | 16,1, arrêtée au plafond | **12,7** |
+| **Total** | **43,6** | **41,0** (−6 %) | **33,1** (−24 %) |
+
+La liste d'outils courte ne suffit donc pas, contrairement à ce que le premier essai laissait penser. Les deux échecs de la tâche 6 viennent du plafond de 15 crédits, trop bas : il passe à 30. Aucun autre changement, et la boîte à outils reste à la version `396be6a`. Les données : [`mise-au-point-902.jsonl`](etude/premieres-mesures/mise-au-point-902.jsonl).
 
 ## Limites connues d'avance
 

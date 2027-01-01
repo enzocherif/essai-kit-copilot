@@ -2,6 +2,15 @@
 
 Ce qui a été fait, ce qui a été trouvé, ce qui reste. Le plus récent en premier.
 
+## 1er janvier 2027, à l'aube : second essai de mise au point
+
+**Six tâches dures, trois réglages, Haiku, numéro 902.** Aucune panne, 118 crédits. Le détail est dans le [protocole](../PROTOCOLE.md#ce-que-lessai-de-mise-au-point-a-changé).
+
+- **−24 % de crédits avec la boîte à outils**, moins chère dans les six tâches. **−6 % avec la liste d'outils courte seule.** Six tâches ne prouvent rien.
+- **Haiku réussit presque tout**, même les tâches dures. Les deux seuls échecs sont des arrêts au plafond de crédits. L'étude mesurera donc surtout un coût.
+
+**Ensuite** : l'étude avec Haiku, 24 tâches par réglage, environ 480 crédits, 775 au plus. Sur accord seulement.
+
 ## 1er janvier 2027, dans la nuit : tâches dures prêtes
 
 **Aucun crédit dépensé.** Tout est sur des branches de côté ; `main` n'a pas changé.

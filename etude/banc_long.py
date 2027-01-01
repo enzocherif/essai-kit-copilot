@@ -135,7 +135,7 @@ def play(model, arm, cls, seed, base, limit, keep):
         if marks and hasattr(cls, "script"):
             task.detail = {**getattr(task, "detail", {}), "relances": max(0, len(turns) - cls.script)}
         return {"serie": "taches", "modele": model, "vrai_modele": read["modeles"], "demande": cls.__name__, "graine": seed, "bras": arm, "criteres": marks, "reussi": bool(marks) and all(marks.values()), "details": getattr(task, "detail", {}), "credits": round(spent, 4), "secondes": sum(t["secondes"] for t in turns),
-                "messages": len(turns), "plafond": spent >= limit, "panne": broken if broken != "trop long" else "", "trop_long": broken == "trop long", "indiscretions": sum(t["indiscretions"] for t in turns), "resumes": sum(e["type"] == "session.compaction_complete" and bool(e["data"].get("success")) for e in events),
+                "messages": len(turns), "plafond": spent >= limit, "panne": broken if broken != "trop long" else "", "trop_long": broken == "trop long" and spent < limit, "indiscretions": sum(t["indiscretions"] for t in turns), "resumes": sum(e["type"] == "session.compaction_complete" and bool(e["data"].get("success")) for e in events),
                 "appels": [[c["lus"], c["cache"], c["ecrits"], round(c["credits"], 5)] for c in detail], "tours": turns, "changements": changes, "heure": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     finally:
         getattr(task, "close", lambda: None)()
