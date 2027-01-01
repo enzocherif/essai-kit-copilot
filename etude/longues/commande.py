@@ -168,6 +168,7 @@ class Commande:
         shutil.rmtree(copy, ignore_errors=True)
         shutil.copytree(self.folder, copy, ignore=shutil.ignore_patterns(".git", "bin", "obj", "node_modules"))
         added = self.tests() - self.count
+        own = self.launch(copy)[0]  # d'abord les tests du projet, avec ceux de Copilot
         target = copy / "tests/Ordering.UnitTests"
         shutil.rmtree(target)
         shutil.copytree(self.original / "tests/Ordering.UnitTests", target)
@@ -178,20 +179,25 @@ class Commande:
             text = path.read_text(encoding="utf-8-sig")
             if "EntityFrameworkCore.InMemory" not in text:
                 path.write_text(text.replace(old, new), encoding="utf-8")
-        env = {**os.environ, "DOTNET_CLI_UI_LANGUAGE": "en", "DOTNET_NOLOGO": "1"}
-        try:
-            done = subprocess.run(["dotnet", "run", "--project", "tests/Ordering.UnitTests", "--", "--output", "Detailed", "--no-ansi", "--no-progress"], cwd=copy, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1500, env=env)
-            self.log = done.stdout + done.stderr
-        except subprocess.TimeoutExpired:
-            self.log = "trop long"
+        self.log = self.launch(copy)[1]
         passed = lambda n: bool(re.search(rf"passed {n}\b", self.log))
         out = {n: passed(n) for n in self.names}
-        failed = [x for x in re.findall(r"failed (\w+)", self.log) if x not in [*self.BUGS, "total", "liste", "plafond", "plafond_liste"]]
+        failed = [x for x in re.findall(r"failed (\w+)", self.log) if x not in self.names]
         out["rien de casse"] = "passed" in self.log and not failed
-        out["tests ajoutes"] = added >= self.minimum
+        out["tests ajoutes"] = added >= self.minimum and own
+        self.broken, self.fits = not own, "passed" in self.log
         self.detail = {"relances": self.asks, "tests_ajoutes": added, "casses": failed[:5]}
         shutil.rmtree(copy, ignore_errors=True)  # il contient les tests caches
         return out
+
+    @staticmethod
+    def launch(folder):
+        env = {**os.environ, "DOTNET_CLI_UI_LANGUAGE": "en", "DOTNET_NOLOGO": "1"}
+        try:
+            done = subprocess.run(["dotnet", "run", "--project", "tests/Ordering.UnitTests", "--", "--output", "Detailed", "--no-ansi", "--no-progress"], cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1500, env=env)
+        except subprocess.TimeoutExpired:
+            return False, "trop long"
+        return done.returncode == 0, done.stdout + done.stderr
 
     def close(self):
         pass

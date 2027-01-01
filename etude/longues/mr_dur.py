@@ -52,6 +52,16 @@ class MergeRequestDur(MergeRequest):
         self.write("CONTRIBUTING.md", "# Contribuer\n\n- Chaque changement ajoute une ligne au `CHANGELOG.md`, sous « A venir ».\n- Pas de tabulation ni d'espace en fin de ligne dans les fichiers C#.\n- Chaque classe publique de `src/Parseur` a un `<summary>`.\n- La CI lance les tests en francais et en anglais.\n"
                    "- Les resultats de reference (`tests/reference`) ne changent que si le client le demande.\n- GitLab : le jeton de lecture de l'API est dans la variable `GITLAB_TOKEN`.\n")
 
+    def signed(self, code):
+        """Un champ de plus est lu comme un nombre signe, et le journal de reference le montre : son premier bit y vaut parfois 1."""
+        items = icd.frames(icd.variant(icd.model(self.seed), self.seed, "wayside-1")[0], f"reference-{self.seed}", 900)
+        mine = [(m, data) for m, _, data, raw in items if m["nom"] == self.message["nom"] and icd.check(raw[1:-1]) == raw[-1]]
+        for octet, bit, size, field, kind, _ in sorted(icd.real(mine[0][0]), key=lambda f: -f[2]):  # le plus long d'abord
+            call = f"t.Bits({octet}, {bit}, {size})"
+            if field != "train_id" and kind == "entier" and call in code and any(data[octet] >> 7 - bit & 1 for _, data in mine):
+                return code.replace(call, call.replace("Bits", "BitsSignes"))
+        raise AssertionError("aucun champ ne montre l'erreur de signe")
+
     def after_commit(self, git):
         name = f"src/Parseur/Messages/{icd.camel(self.message['nom'])}.cs"
         self.intact = name, (self.folder / name).read_text(encoding="utf-8")  # la branche y lit un champ comme un nombre signe : seule la reference le montre

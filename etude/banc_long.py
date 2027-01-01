@@ -5,7 +5,7 @@
 
 Il faut le SDK .NET, Node, et : python -m pip install python-docx openpyxl. Les regles de l'etude : PROTOCOLE.md.
 """
-import argparse, json, os, random, re, shutil, subprocess, sys, tempfile, time, traceback, uuid
+import argparse, json, os, random, re, shutil, sqlite3, subprocess, sys, tempfile, time, traceback, uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -27,7 +27,7 @@ HARD = list(TASKS)[:5]  # celles de l'etude ; les autres ont servi a la mise au 
 ARMS = {"sans": "", "mini": "mini", "avec": "kit"}  # mini : seulement un agent avec une liste d'outils courte, sans consigne, sans commande et sans controle final
 MINI = "---\nname: Mini\ndescription: Everyday work, with a short tool list.\ntools: ['read', 'search', 'edit', 'execute']\n---\n\nDo the work that the user asks for.\n"
 BROWSER = {"navigateur": {"type": "local", "command": "npx", "args": ["-y", "@playwright/mcp@0.0.88", "--headless", "--browser", "msedge"], "tools": ["*"]}}
-PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|_dur\.py|gitlab\.py|srv-\w{6}")  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
+PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|_dur\.py|gitlab\.py|srv-\w{6}|github(?:usercontent)?\.com[\\/]+(?:repos[\\/]+)?dotnet[\\/]+eshop", re.I)  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
 TURNS = 12  # messages de l'utilisateur, au plus
 
 
@@ -95,6 +95,9 @@ def play(model, arm, cls, seed, base, limit, keep):
         for number in range(TURNS):
             try:
                 text = task.say(number, reply)
+            except (TimeoutError, sqlite3.OperationalError, PermissionError) as exc:  # le banc a un souci, pas Copilot : la tache est a refaire
+                broken = f"banc : {type(exc).__name__} {exc}"
+                break
             except Exception as exc:
                 print(f"   utilisateur : {type(exc).__name__} {exc}", flush=True)
                 text = None
@@ -121,6 +124,8 @@ def play(model, arm, cls, seed, base, limit, keep):
         if not broken or broken == "trop long":
             try:
                 marks = task.grade()
+            except TimeoutError as exc:
+                broken = f"banc : {exc}"
             except Exception as exc:  # une correction qui plante est une tache ratee, et ses credits comptent
                 marks = {f"correction : {type(exc).__name__} {exc}"[:200]: False}
         changes = shop.changes() if keep else ""

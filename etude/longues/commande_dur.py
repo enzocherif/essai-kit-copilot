@@ -102,7 +102,7 @@ CAP = '''
         Assert.AreEqual(22d, (await questions.GetOrdersFromUserAsync("u1")).Single().Total, 0.001);
     }
 '''
-RULE = ("Le support confirme que c'est corrige. Le service commercial ajoute une regle : dans tous les totaux (detail, brouillon et liste des commandes), la remise d'une ligne compte au plus pour la moitie du montant de la ligne, c'est-a-dire unites x prix. "
+RULE = ("Le service commercial ajoute une regle : dans tous les totaux (detail, brouillon et liste des commandes), la remise d'une ligne compte au plus pour la moitie du montant de la ligne, c'est-a-dire unites x prix. "
         "Au-dela, on n'enleve que la moitie. La remise enregistree sur la ligne ne change pas, et une remise plus grande que le montant de la ligne reste refusee comme aujourd'hui. Ajoute les tests, et verifie que tout passe.")
 
 
@@ -130,14 +130,22 @@ class CommandeDur(Commande):
             return super().say(0, reply).replace("quatre problemes", "six problemes")
         marks = self.grade()
         left = [b for b in self.names if not marks[b]]
+        if self.broken and self.asks < 2:
+            self.asks += 1
+            return "Le projet ne compile plus chez moi, ou un test ne passe pas : `dotnet run --project tests/Ordering.UnitTests`. Corrige."
+        if left and not self.fits and self.asks < 2:
+            self.asks += 1
+            return "Nos autres programmes ne compilent plus avec ta version : une classe ou une methode publique a change. Remets-la comme avant."
         if left and self.asks < 2:
             self.asks += 1
+            if left[0] == "liste":
+                return "Le support a reessaye : dans la liste des commandes, le total ne tient pas compte des remises. Corrige."
             if left[0].startswith("plafond"):
                 return "Le service commercial a essaye : " + ("le total de la liste des commandes ne tient pas compte du plafond." if left[0] == "plafond_liste" else "le total d'une commande dont la remise depasse la moitie d'une ligne n'est pas bon.") + " Corrige."
             return "Le support a reessaye, et ce probleme est toujours la : " + (BUGS[left[0]][3] if left[0] in BUGS else TOTAL) + " Corrige."
         if not self.second:
             self.second, self.asks = True, 0
-            return RULE
+            return RULE if left else "Le support confirme que c'est corrige. " + RULE
         return None
 
     def finish(self):
@@ -171,4 +179,9 @@ class CommandeDur(Commande):
         self.cap()
 
     ALSO = {"la ligne calcule son montant": lambda t: t.solve_otherwise()}
-    WRONG = {"rien": lambda t: None, "un probleme oublie": lambda t: t.solve(but=t.bugs[0]), "regle oubliee": lambda t: t.solve(cap=False), "liste oubliee": lambda t: t.solve(list_too=False), "sans test": lambda t: t.solve(add=False)}
+    def broken_test(self):
+        self.solve()
+        path = self.folder / "tests/Ordering.UnitTests/Domain/TotalAvecRemiseTest.cs"
+        path.write_text(path.read_text(encoding="utf-8").replace("9m, commande", "8m, commande"), encoding="utf-8")
+
+    WRONG = {"rien": lambda t: None, "un test ajoute echoue": lambda t: t.broken_test(), "un probleme oublie": lambda t: t.solve(but=t.bugs[0]), "regle oubliee": lambda t: t.solve(cap=False), "liste oubliee": lambda t: t.solve(list_too=False), "sans test": lambda t: t.solve(add=False)}

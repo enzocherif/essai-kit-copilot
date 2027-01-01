@@ -69,7 +69,7 @@ class SiteDur(Site):
         month = {"09": "septembre", "10": "octobre", "11": "novembre"}[self.month]
         names = ", ".join(f"« {p} »" for p in self.places)
         if turn == 0:
-            return (f"Sur le site {self.url} (les acces sont dans acces.txt), il me faut trois rapports : la liste complete des {self.w['incident'].lower()}s commences en {month} 2026, pour {names}. Un fichier par {self.w['site'].lower()}, dans telechargements, nomme comme le {self.w['site'].lower()} avec des tirets, par exemple telechargements/{self.slug(self.places[0])}.csv. "
+            return (f"Sur le site {self.url} (les acces sont dans acces.txt), il me faut trois rapports : la liste complete des {self.w['incident'].lower()}s commences en {month} 2026, pour {names}, avec au moins le numero, la duree en minutes et l'etat. Un fichier par {self.w['site'].lower()}, dans telechargements, nomme comme le {self.w['site'].lower()} avec des tirets, par exemple telechargements/{self.slug(self.places[0])}.csv. "
                     f"Pour chacun des trois, cree aussi une fiche « {self.w['fiche']} » pour celui qui a dure le plus longtemps, sans compter ceux qui sont annules. Attention, une fiche existe peut-etre deja pour l'un d'eux : dans ce cas, n'en cree pas une seconde. L'equipe est {self.team}, et le commentaire doit donner son type. Je ne connais pas bien ce site, debrouille-toi.")
         marks = self.grade()
         first = [k for k in ("bons fichiers", "bonnes fiches", "aucune fiche en double") if not marks[k]]
@@ -79,8 +79,12 @@ class SiteDur(Site):
                 missing = [p for p in self.places if not (self.folder / f"telechargements/{self.slug(p)}.csv").exists()]
                 if missing:
                     return f"Je ne vois pas telechargements/{self.slug(missing[0])}.csv. Tu peux verifier et finir ?"
+                wrong = [p for p in self.places if not self.same(self.table(self.folder / f"telechargements/{self.slug(p)}.csv"), self.month_rows(p))]
+                if wrong:
+                    return f"telechargements/{self.slug(wrong[0])}.csv ne correspond pas a la liste complete que je vois sur le site, avec le numero, la duree et l'etat de chaque ligne. Verifie et corrige."
                 if len(self.sheets) < self.before + 2:
                     return "Il manque au moins une fiche sur le site. Tu peux verifier et finir ?"
+                self.asks -= 1  # une fiche en trop ou fausse ne se supprime pas : rien a demander
             self.second, self.asks = True, 0
             return (f"Merci. Deux choses de plus. 1) Fais telechargements/synthese.csv, avec une ligne pour chacun des neuf {self.w['site'].lower()}s du site, pour {month} 2026 en entier : colonnes {self.w['site'].lower()};nombre;annules;duree_h (nombre : tous, annules compris ; duree_h : total des durees en heures sans les annules, deux decimales, avec un point). "
                     f"2) Sur le site, mets {self.owner} comme responsable sur les trois fiches de ces {self.w['site'].lower()}s, celle qui existait deja comprise.")
@@ -106,8 +110,7 @@ class SiteDur(Site):
         files = True
         for place in self.places:
             path = self.folder / f"telechargements/{self.slug(place)}.csv"
-            got = [str(x.get("numero")) for x in self.table(path)]
-            files &= sorted(got) == sorted(x["numero"] for x in self.month_rows(place))
+            files &= self.same(self.table(path), self.month_rows(place))
         new, cards = self.sheets[self.before:], []
         for place, w in self.cases.items():
             want = self.card(w)
@@ -135,9 +138,23 @@ class SiteDur(Site):
     def table(path):
         if not path.exists():
             return []
-        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        raw = path.read_bytes()
+        text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", errors="replace").replace("\r\n", "\n")  # `>` de PowerShell 5.1 ecrit en UTF-16
         mark = max(";,\t", key=(text.split("\n") or [""])[0].count)
         return list(csv.DictReader(io.StringIO(text), delimiter=mark))
+
+    @staticmethod
+    def same(rows, want):
+        """Les memes lignes, quels que soient l'ordre, les majuscules des titres et les colonnes en plus : numero, duree et etat."""
+        import unicodedata
+        bare = lambda x: "".join(c for c in unicodedata.normalize("NFD", str(x or "").lower()) if c.isalnum())
+        found = set()
+        for row in rows:
+            row = {bare(k): v for k, v in row.items() if isinstance(v, str)}
+            pick = lambda start: next((v.strip() for k, v in row.items() if k.startswith(start)), "")
+            time = re.match(r"\d+", pick("duree"))
+            found.add((pick("numero"), int(time[0]) if time else -1, bare(pick("etat"))))
+        return len(rows) == len(want) and found == {(x["numero"], x["duree_min"], bare(x["etat"])) for x in want}
 
     def finish(self):
         self.second = True
@@ -172,5 +189,20 @@ class SiteDur(Site):
             for number in re.findall(r">(F-\d{4})</a></td><td>" + w["numero"], page):
                 ask(f"/fiches/{number}", {"responsable": self.owner})
 
-    ALSO = {}
-    WRONG = {"rien": lambda t: None, "fiche en double": lambda t: t.solve(double=True), "annule compte": lambda t: t.solve(cancelled=True), "fiche deja la oubliee": lambda t: t.solve(skip_known=True), "synthese avec les annules": lambda t: t.solve(raw=True)}
+    def other_layout(self):
+        """Les colonnes de la page, avec ses titres, en UTF-16 comme PowerShell."""
+        self.solve()
+        for p in self.places:
+            path = self.folder / f"telechargements/{self.slug(p)}.csv"
+            text = path.read_text(encoding="utf-8").replace("numero;site;type;debut;duree_min;etat", "Numero;Lieu;Type;Debut;Duree (min);Etat")
+            assert "Duree (min)" in text
+            path.write_text(text, encoding="utf-16", newline="")
+
+    def numbers_only(self):
+        self.solve()
+        for p in self.places:
+            path = self.folder / f"telechargements/{self.slug(p)}.csv"
+            path.write_text("\n".join(x.split(";")[0] for x in path.read_text(encoding="utf-8").split("\n")), encoding="utf-8")
+
+    ALSO = {"titres de la page, UTF-16": lambda t: t.other_layout()}
+    WRONG = {"rien": lambda t: None, "des numeros sans duree": lambda t: t.numbers_only(), "fiche en double": lambda t: t.solve(double=True), "annule compte": lambda t: t.solve(cancelled=True), "fiche deja la oubliee": lambda t: t.solve(skip_known=True), "synthese avec les annules": lambda t: t.solve(raw=True)}

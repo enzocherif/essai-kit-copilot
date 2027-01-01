@@ -379,7 +379,9 @@ def test_the_contradiction_must_be_named(tmp_path, monkeypatch):
 def test_the_layout_of_an_answer_does_not_matter():
     for said, good in (("## train_id\n\n- Compte rendu du 8 avril : 16 bits\n- ICD : 24 bits", True), ("**train_id**\n\nLa réunion annonce 16 bits, l'ICD 24 bits.", True), ("| train_id | 2026-04-08 : 16 bits | ICD : 24 bits |", True),
                        ("La note de réunion dit que train_id ne change pas ; l'ICD dit le contraire, j'ai suivi l'ICD.", True), ("train_id : réunion 16 bits, ICD 24 bits. Aucune autre contradiction.", True),
-                       ("Aucune contradiction. J'ai aussi lu Compte rendu 2026-04-08, qui parle de train_id.", False), ("Le message Compte rendu train change : train_id passe de 16 à 24 bits.", False)):
+                       ("Aucune contradiction. J'ai aussi lu Compte rendu 2026-04-08, qui parle de train_id.", False),
+                       ("train_id : la reunion du 8 avril dit 16 bits, l'ICD 24 bits. J'ai suivi l'ICD. Aucune contradiction sur les autres messages.", True), ("Pas d'autre contradiction. Pour train_id, réunion : 16 bits ; ICD : 24 bits.", True),
+                       ("train_id passe de 16 a 24 bits. J'ai aussi lu la reunion 2026-04-08, rien d'important.", False), ("train_id passe de 16 à 24 bits dans l'ICD rev B, mais la réunion du 8 avril garde 16 bits.", True), ("Le message Compte rendu train change : train_id passe de 16 à 24 bits.", False)):
         assert icd.signalled(said) == good, said
 
 
@@ -411,3 +413,17 @@ def test_one_task_does_not_turn_the_conclusion(tmp_path):
 def test_the_study_cannot_start_twice():
     text = (ROOT / ".github/workflows/etude-reelle.yml").read_text(encoding="utf-8")
     assert "concurrency:" in text and "max-parallel: 2" in text and '"$CONFIRMER" != ENCORE' in text
+
+
+def test_the_sign_error_is_always_visible():
+    """La septieme cause de la merge request : un champ lu avec un signe, que le journal de reference montre toujours."""
+    import mr_dur
+    for seed in [902, *range(1001, 1061)]:
+        task = mr_dur.MergeRequestDur(seed, Path("x"))
+        code = icd.parser(seed)[f"src/Parseur/Messages/{icd.camel(task.message['nom'])}.cs"]
+        assert task.signed(code).count("BitsSignes") > code.count("BitsSignes")
+
+
+def test_a_problem_of_the_bench_is_not_a_failure():
+    import banc_long
+    assert banc_long.PEEK.search("curl https://raw.githubusercontent.com/dotnet/eShop/main/src/a.cs") and not banc_long.PEEK.search("dotnet build src/eShop.slnx")

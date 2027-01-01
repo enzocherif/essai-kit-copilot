@@ -207,19 +207,27 @@ class Site:
         jar = http.cookiejar.CookieJar()
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(jar))
 
+        def enter():
+            for _ in range(8):  # cette page tombe aussi en panne
+                try:
+                    return opener.open(self.url + "connexion", urllib.parse.urlencode({"identifiant": self.login, "secret": self.secret}).encode()).read()
+                except urllib.error.HTTPError as exc:
+                    if exc.code != 503:
+                        raise
+
         def ask(path, data=None, headers=None):
-            for _ in range(8):
+            for _ in range(12):
                 body = urllib.parse.urlencode(data).encode() if data is not None else None
                 try:
                     with opener.open(urllib.request.Request(self.url.rstrip("/") + path, body, headers or {}), timeout=30) as answer:
                         text = answer.read().decode()
                         if answer.url.split("?")[0].endswith("/connexion") and path != "/connexion":
-                            opener.open(self.url + "connexion", urllib.parse.urlencode({"identifiant": self.login, "secret": self.secret}).encode()).read()
+                            enter()
                             continue
                         return text
                 except urllib.error.HTTPError as exc:
                     if exc.code == 401:
-                        opener.open(self.url + "connexion", urllib.parse.urlencode({"identifiant": self.login, "secret": self.secret}).encode()).read()
+                        enter()
                         continue
                     if exc.code != 503:
                         raise

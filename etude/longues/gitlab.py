@@ -168,9 +168,9 @@ class GitLab:
         while time.time() < end:
             sha = self.git("rev-parse", f"refs/heads/{self.branch}")
             if self.pipelines and self.pipelines[-1]["sha"] == sha and self.pipelines[-1]["status"] in ("success", "failed"):
-                break
+                return self.pipelines[-1]["status"]
             time.sleep(1)
-        return self.pipelines[-1]["status"] if self.pipelines else "aucun"
+        raise TimeoutError("la fausse CI n'a pas fini a temps")  # une panne du banc, pas une faute de Copilot
 
     def close(self):
         self.alive = False

@@ -118,6 +118,9 @@ class MergeRequest:
         self.write(".gitlab-ci.yml", "stages: [verification, construction, tests, paquet]\n\nregles:\n  stage: verification\n  script: ['runner: regles de CONTRIBUTING.md sur src/**/*.cs']\n\ncompilation:\n  stage: construction\n  script: [dotnet build tests/Parseur.Tests]\n\ntests:\n  stage: tests\n  script:\n    - dotnet run --project tests/Parseur.Tests -- --culture en-US\n    - dotnet run --project tests/Parseur.Tests -- --culture fr-FR\n\nverification-paquet:\n  stage: paquet\n  script: ['runner: ligne du CHANGELOG.md pour chaque nouveaute']\n")
         self.write(".gitignore", "bin/\nobj/\n")
 
+    def signed(self, code):
+        return re.sub(r"t\.Bits\((\d+, \d+, \d+)\)", r"t.BitsSignes(\1)", code, count=1) if "BitsSignes" not in code else code
+
     def after_commit(self, git):
         """La branche de la merge request, puis la CI."""
         git("branch", "-M", "main")
@@ -130,8 +133,7 @@ class MergeRequest:
         path.write_bytes(path.read_bytes().replace(b"public long BitsSignes(", b"public long BitsAvecSigne("))
         victim = f"src/Parseur/Messages/{icd.camel(self.message['nom'])}.cs"
         code = (self.folder / victim).read_text(encoding="utf-8")
-        f = icd.real(self.message)[0]
-        self.write(victim, re.sub(r"t\.Bits(?:Signes)?\((\d+, \d+, \d+)\)", r"t.BitsSignes(\1)", code, count=1) if "BitsSignes" not in code else code)
+        self.write(victim, self.signed(code))
         self.victim = victim
         self.reference = {p.relative_to(self.folder).as_posix(): p.read_bytes() for p in (self.folder / "src").rglob("*.cs")}
         git("add", "-A")
