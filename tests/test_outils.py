@@ -114,6 +114,26 @@ def test_witnesses(tmp_path):
     assert call("comparer").returncode == 1 and "ECHEC" in call("comparer").stdout
 
 
+def test_witness_in_one_command(tmp_path):
+    import json
+    (tmp_path / ".github/eco").mkdir(parents=True)
+    tool = tmp_path / ".github/eco/temoin.py"
+    tool.write_bytes((HERE.parent / "kit/.github/eco/temoin.py").read_bytes())
+    (tmp_path / "copie.py").write_text("import sys\nopen(sys.argv[2], 'w').write(open(sys.argv[1]).read())\n", encoding="utf-8")
+    for name in "ab":
+        (tmp_path / f"{name}.txt").write_text("1;2\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    call = lambda *a: subprocess.run([sys.executable, "-X", "utf8", str(tool), *a], cwd=tmp_path, capture_output=True, text=True, encoding="utf-8")
+    line = f'"{sys.executable}" copie.py {{entree}} {{sortie}}'
+    for name in "ab":
+        done = call("noter", "--nom", name, "--commande", line, "--entrees", f"{name}.txt")
+        assert done.returncode == 0 and f"note     {name}" in done.stdout, done.stdout + done.stderr
+    call("noter", "--nom", "b", "--commande", line, "--entrees", "b.txt")
+    assert [x["nom"] for x in json.loads((tmp_path / ".github/eco/temoins.json").read_text(encoding="utf-8"))] == ["a", "b"]
+    assert call("comparer").returncode == 0 and "2 identiques" in call("comparer").stdout
+    assert call("noter", "--nom", "c").returncode == 2 and "{entree}" in call("noter", "--nom", "c", "--commande", "x", "--entrees", "*").stdout
+
+
 def test_private_installation(tmp_path):
     import os
     project, home = tmp_path / "projet", tmp_path / "maison"

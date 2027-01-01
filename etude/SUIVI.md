@@ -2,6 +2,27 @@
 
 Ce qui a été fait, ce qui a été trouvé, ce qui reste. Le plus récent en premier.
 
+## 31 décembre 2026, au soir : l'essai de mise au point a eu lieu
+
+**Les cinq tâches avec Haiku, version 13.1, numéro 901.** Aucune panne. 27 crédits dépensés sur 250. Données : [`mise-au-point-901.jsonl`](premieres-mesures/mise-au-point-901.jsonl). Cinq tâches ne prouvent rien.
+
+| Tâche | Crédits, sans → avec | Réussie |
+|---|---|---|
+| Parseur à partir d'ICD | 5,4 → 8,0 | des deux côtés |
+| Merge request | 2,1 → 2,1 | des deux côtés |
+| Site inconnu | 2,2 → 0,9 | des deux côtés |
+| Application .NET | 1,8 → 1,3 | des deux côtés |
+| Tableau de bord | 1,8 → 1,7 | des deux côtés |
+
+**Lu en détail :**
+
+- **ICD** : avec la boîte à outils, Copilot relit les documents après les avoir comparés, étudie `temoin.py` avant de s'en servir, puis recalcule tous les résultats avec un second programme. Corrigé dans la version 14 (branche `apres-essai`) : consignes plus nettes, et `temoin.py noter` se règle en une commande.
+- **Merge request** : Copilot a interrogé l'API à la main au lieu de lancer `attendre_ci.py`. Corrigé : le guide le propose dès qu'un pipeline est rouge.
+- **Site** : le script évite le navigateur, 15 allers-retours au lieu de 36.
+- **Limite** : Haiku réussit tout des deux côtés. Ces tâches mesurent un coût, pas un gain de fiabilité.
+
+**Reste à faire** : choisir entre ces tâches et des tâches plus dures, puis fixer le nombre de tâches. Aucun nouvel essai sans accord.
+
 ## 29 décembre 2026, dans la nuit : PRÊT
 
 **Relu par deux relecteurs extérieurs** (des agents d'IA qui n'avaient pas écrit le projet).

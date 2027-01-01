@@ -51,7 +51,7 @@ L'installation finit par **ce que Copilot pourra faire sur ce PC**, et ce qu'il 
 | Pour | Préparer une fois | Ensuite, demander à Copilot, ou taper |
 |---|---|---|
 | Comparer deux versions d'une spécification | Pour les PDF : `python -m pip install pdfplumber` | `python .github/eco/documents.py preparer DOSSIER`, puis `comparer DOSSIER A B` |
-| Modifier un parseur sans casser les anciens projets | Écrire `.github/eco/temoins.json` (modèle : `python .github/eco/temoin.py`), puis `temoin.py noter` **avant** le changement | `python .github/eco/temoin.py comparer`. À mettre aussi dans `test_command` : le contrôle final le lancera |
+| Modifier un parseur sans casser les anciens projets | **Avant** le changement : `python .github/eco/temoin.py noter --nom ANCIEN --commande "... {entree} {sortie}" --entrees "journaux/*"` | `python .github/eco/temoin.py comparer`. À mettre aussi dans `test_command` : le contrôle final le lancera |
 | Attendre un pipeline | L'accès à votre service (ci-dessous) | `python .github/eco/attendre_ci.py` |
 
 **L'accès au service de pipelines.** Un jeton en lecture seule suffit. Il reste sur votre PC, jamais dans le projet ni dans le chat. Pour essayer : `python .github/eco/attendre_ci.py --verifier`.

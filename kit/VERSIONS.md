@@ -8,6 +8,7 @@ Pour que la boîte à outils serve à toutes les équipes, quels que soient le l
 - **Attendre un pipeline partout** : `attendre_ci.py` lit aussi GitHub, Azure DevOps et Jenkins. Il montre l'étape en échec, les lignes d'erreur du journal, puis sa fin. **À faire une fois** si le serveur est celui de votre entreprise : le nommer dans `GITLAB_HOST`, `GH_HOST` ou `AZURE_DEVOPS_URL`. Votre jeton ne part plus vers un serveur que vous n'avez pas nommé.
 - **Nouveau : `apercu.py`** résume un gros fichier sans IA : journal, CSV, JSON, XML, Excel, fichier compressé ou dossier entier. Il donne les colonnes, les messages les plus fréquents et ce qui semble anormal, avec les numéros de ligne.
 - **Nouveau : `guide.py`** donne à Copilot les commandes adaptées aux programmes de ce PC, pour la tâche en cours. Il remplace `long-tasks.md`. Pour vous : `guide.py pc` dit ce que ce PC sait faire et quoi installer.
+- **Corrigé après le premier essai avec un vrai modèle** (version 13.1, cinq tâches) : sur la tâche des spécifications, Copilot relisait les documents déjà comparés, étudiait le programme des témoins et vérifiait deux fois. Les consignes l'évitent, et `temoin.py noter` se règle maintenant en une commande. Pour une merge request déjà bloquée, `attendre_ci.py` est proposé dès le début. Effet pas encore mesuré.
 - **Tableaux de PDF mieux lus** : cases à plusieurs lignes, tableaux coupés par un saut de page.
 - **Si votre entreprise interdit les serveurs MCP ou les hooks**, l'installation le signale (sous Windows) au lieu de laisser croire que tout marche.
 

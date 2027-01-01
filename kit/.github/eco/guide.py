@@ -95,6 +95,7 @@ def documents(project):
 
 - `{py} .github/eco/documents.py preparer FOLDER` once: converts everything to text, subfolders included, and lists the size of each document.
 - `{py} .github/eco/documents.py comparer FOLDER A B`: what changed from A to B, table by table. A and B are two documents or two subfolders, for example `generic` and `project/documents`.
+  It covers every table, so do not read the documents in full afterwards. Read one section when a line of the list is not clear, and the general rules once.
 - `{py} .github/eco/documents.py chercher FOLDER WORDS`: the lines that contain every word, with their document and section.
 - `{py} .github/eco/documents.py lire FOLDER DOCUMENT SECTION`: one section, by number or title.
 
@@ -130,6 +131,8 @@ Once it is ready: {wait}"""
 
 {wait}
 
+Pipeline already red, or a blocked merge request? Run the same command first, before any change: it shows what failed. Do not query the service by hand.
+
 For a deployment or an export: one short loop in the terminal, with a pause and a time limit.
 
 {check} Never remove, skip or weaken a check to make it pass."""
@@ -159,11 +162,14 @@ def parser(project):
     py = python()
     return f"""Before you change a parser or any program that turns files into files, make sure its present results are kept:
 
-1. List its commands and sample files in `.github/eco/temoins.json` (format: `{py} .github/eco/temoin.py`).
-2. `{py} .github/eco/temoin.py noter` before the change.
+1. Before the change, once for each project that must not move (no need to read the tool):
+   `{py} .github/eco/temoin.py noter --nom OLD --commande "PROGRAM --project OLD {{entree}} {{sortie}}" --entrees "logs/OLD/*"`
+   PROGRAM is the project's own command; `{{entree}}` and `{{sortie}}` stay as they are.
+2. Make the whole change, then build.
 3. `{py} .github/eco/temoin.py comparer` after it: shows only what moved. The old projects must not.
 
-To check new results: run the program on a real file, look at the output with `{py} .github/eco/apercu.py OUTPUT`, then compare a few values with the specification by hand, field by field, including byte order, sign and scale."""
+To check the new project: run the program on one real file, look at the output with `{py} .github/eco/apercu.py OUTPUT`, then compare a few values with the specification by hand, field by field, including byte order, sign and scale. Once is enough: do not write a second parser to check the first.
+When the user only asks to run the program, run it, give the counts it prints, and stop."""
 
 
 def notes():
