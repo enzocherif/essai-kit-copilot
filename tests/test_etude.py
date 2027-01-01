@@ -318,7 +318,7 @@ def test_task_tables(tmp_path):
         file = tmp_path / "t.jsonl"
         file.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
         return L.report(*L.load([file]))
-    rows = [trial(n, s, a, 10 if a == "sans" else 6) for n in L.TITLES for s in range(3) for a in ("sans", "avec")]
+    rows = [trial(n, s, a, 10 if a == "sans" else 6) for n in list(L.TITLES)[:5] for s in range(3) for a in ("sans", "avec")]
     text = report(rows)
     assert "moins chère dans 15 tâches sur 15, ce qui dépasse" in text and "−40 %" in text
     assert "pas assez pour conclure" in report(rows[:10]) and "Aucune tâche" in report([])

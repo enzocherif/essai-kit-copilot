@@ -601,17 +601,21 @@ def load(folder, name=None):
     return {n: (store / (n + ".md")).read_text(encoding="utf-8") for n in names}
 
 
+START = "(debut) "
+
+
 def group(folder, name):
     """Un document, ou tous ceux d'un sous-dossier. Les archives sont laissees de cote, et c'est dit."""
     texts, start = load(folder), name.replace("\\", "/").strip("/") + "/"
     inside = {n: t for n, t in texts.items() if n.startswith(start)}
     if not inside:
         found = next(iter(load(folder, name).items()))
-        return (*found, [found[0]])
+        return (*found, [found[0]], [found])
     old = [n for n in inside if re.search(r"archive|ancien|obsolete|perime|\bold\b|backup", flat(n[len(start):]))]
     kept = {n: t for n, t in inside.items() if n not in old or len(old) == len(inside)}
     label = f"{start} ({len(kept)} documents)" + (f", sans les archives : {', '.join(old)}" if len(kept) < len(inside) else "")
-    return label, "\n\n".join(t if re.search(r"^#+ ", t, re.M) else f"# {Path(n).stem}\n\n{t}" for n, t in kept.items()), [n for n in kept]
+    parts = [(n, t if t.lstrip().startswith("#") or len(kept) == 1 else f"# {START if re.search(r'^#+ ', t, re.M) else ''}{Path(n).stem}\n\n{t}") for n, t in kept.items()]  # le debut d'un document n'est pas la suite du precedent
+    return label, "\n\n".join(t for _, t in parts), list(kept), parts
 
 
 def sections(text):
@@ -725,10 +729,10 @@ def short(path, deep):
     return " > ".join(bare(x) for x in path.split(" > ")[-deep:])
 
 
-def depth(old, new):
+def depth(*docs):
     """Combien de niveaux de titre il faut pour ne pas confondre deux « Format des donnees »."""
     for deep in (1, 2, 3):
-        if all(max(Counter(short(p, deep) for p in doc).values(), default=1) == 1 for doc in (old, new)):
+        if all(max(Counter(short(p, deep) for p in doc).values(), default=1) == 1 for doc in docs):
             return deep
     return 3
 
@@ -768,6 +772,7 @@ def names(table):
 def pair_tables(old, new, deep):
     """[(i, j, renomme)] : meme titre d'abord, puis meme contenu sous un autre titre."""
     ranked, pairs, left, done = [], [], set(range(len(new))), set()
+    here, there = {short(t[0], deep) for t in old}, {short(t[0], deep) for t in new}
     for i, a in enumerate(old):
         for j, b in enumerate(new):
             columns = common(a, b)
@@ -779,7 +784,7 @@ def pair_tables(old, new, deep):
             same = len(x & y) / max(1, len(x | y))
             if alike >= .9:
                 ranked.append((2 + alike + head + same - abs(i - j) * .001, i, j, False))
-            elif same >= .6 and len(x & y) >= 3:
+            elif same >= .6 and len(x & y) >= 3 and short(b[0], deep) not in here and short(a[0], deep) not in there:  # le meme titre existe de l'autre cote : pas renomme
                 ranked.append((same, i, j, True))
     for _, i, j, renamed in sorted(ranked, reverse=True):
         if i not in done and j in left:
@@ -988,18 +993,30 @@ def changed(x, y, around=6):
     return [(cut(a, i1, i2), cut(b, j1, j2)) for i1, i2, j1, j2 in groups if glued(a[i1:i2]) != glued(b[j1:j2]) or re.fullmatch("[-\u2212\u2013]", "".join(a[i1:i2] + b[j1:j2])) and (b[j2:j2 + 1] or [""])[0][:1].isdigit()]
 
 
-def compare(old_text, new_text, everything=False):
+def compare(old_text, new_text, everything=False, parts=(), old_parts=()):
+    """`parts`, `old_parts` : les documents de B et de A, [(nom, texte)], pour dire d'ou vient un tableau decrit plusieurs fois."""
     old, new, out = tables(old_text), tables(new_text), []
+    owners = [n for n, t in parts for _ in tables(t)] if len(parts) > 1 else []
+    owner = {id(t): n for t, n in zip(new, owners)} if len(owners) == len(new) else {}
     (a, others), (b, more) = requirements(old), requirements(new)
     counted = ""
     if len(a.keys() & b.keys()) >= max(5, .2 * min(len(a), len(b))):
         old, new, out = others, more, compare_requirements(a, b, everything)
         counted = f"\nExigences suivies par identifiant : {len(a)} dans A, {len(b)} dans B."
     before, after = sections(old_text), sections(new_text)
-    deep = depth([p for p, _ in before], [p for p, _ in after])
+    each = lambda docs, whole: [[p for p, _ in sections(t)] for _, t in docs] if len(docs) > 1 else [[p for p, _ in whole]]
+    deep = depth(*each(old_parts, before), *each(parts, after))  # deux documents peuvent decrire le meme message
     pairs, gone, fresh = pair_tables(old, new, deep)
+    partner, copies = {short(old[i][0], deep) + "|" + "|".join(map(concept, old[i][1])): (i, j) for i, j, _ in pairs}, {}
+    for j in list(fresh):  # le meme message dans deux documents de B, comme une revision et son complement : chacun est compare a A
+        first_copy = partner.get(short(new[j][0], deep) + "|" + "|".join(map(concept, new[j][1])))
+        if first_copy and owner.get(id(new[j])) != owner.get(id(new[first_copy[1]])):
+            fresh.remove(j)
+            pairs.append((first_copy[0], j, False))
+            copies.setdefault(first_copy[1], [first_copy[1]]).append(j)
+    several = {j for group_ in copies.values() for j in group_}
     renamed, reworded, bands = {}, [], Counter()
-    for i, j, other_title in pairs:
+    for i, j, other_title in sorted(pairs):
         a, b = old[i], new[j]
         lines, texts, more = compare_rows(a, b)
         bands.update(more)
@@ -1011,14 +1028,24 @@ def compare(old_text, new_text, everything=False):
                 if short(p, deep) != short(q, deep):
                     renamed[short(q, deep)] = short(p, deep)
             lines.insert(0, f"  - RENOMME ? « {a[0].split(' > ')[-1]} » dans A a presque les memes lignes. A confirmer")
+        if j in several and not lines:
+            lines = ["  - identique a A"]
         if lines:
-            out.append(f"\n[{b[0]}] tableau « {', '.join(b[1][:5])} »\n" + "\n".join(lines))
+            out.append(f"\n[{b[0]}] tableau « {', '.join(b[1][:5])} »{f', DANS {owner[id(b)]}' if j in several else ''}\n" + "\n".join(lines))
+
+    if copies:
+        twice = {}
+        for group_ in copies.values():
+            twice.setdefault(bare(new[group_[0]][0].split(" > ")[-1]), {}).update({owner[id(new[j])]: 1 for j in group_})
+        out.insert(0, "DECRITS PAR PLUSIEURS DOCUMENTS DE B, chacun compare a A : choisir lequel l'emporte, par l'historique des revisions\n" + "\n".join(f"  - {t} : {' ; '.join(n)}" for t, n in twice.items()))
+
+    parts_of = parts
 
     def merge(parts):
         found = {}
         for path, body in parts:
             title, lines = found.setdefault(short(path, deep), (path, []))
-            lines.extend(body)
+            lines.extend([x for x in body if x not in lines and not x.startswith("|")] if lines and len(parts_of) > 1 else body)  # une section recopiee dans un autre document ne compte qu'une fois
         return found
     first, second = merge(before), merge(after)
     twin = {k: renamed.get(k, k) for k in second}
@@ -1037,8 +1064,11 @@ def compare(old_text, new_text, everything=False):
     leaf = lambda t: t.split(" > ")[-1]
     leafy = lambda t, doc: t != "(debut)" and not any(o.startswith(t + " > ") for o, _ in doc.values())
     lost, added = [leaf(t) for k, (t, b) in first.items() if k not in known and (any(b) or leafy(t, first))], [t for k, (t, b) in second.items() if twin[k] not in first and (any(b) or leafy(t, second))]
+    intro = lambda t, doc: leaf(t).startswith(START) and sum(map(len, next(b for p, b in doc.values() if p == t or leaf(p) == t))) < 300  # un titre et une date
+    lost, added = [t for t in lost if not intro(t, first)], [t for t in added if not intro(t, second)]
+    most = 10 ** 9 if everything else 60 if len(lost) <= 60 and len(parts) < 2 else 20
     if lost:
-        out.append("\nSections de A absentes de B (non detaillees : verifier si le generique s'applique) : " + " ; ".join(lost[:60]) + (f" ; et {len(lost) - 60} autres" if len(lost) > 60 else ""))
+        out.append("\nSections de A absentes de B (non detaillees : verifier si le generique s'applique) : " + " ; ".join(lost[:most]) + (f" ; et {len(lost) - most} autres" if len(lost) > most else ""))
     if added:
         out.append("\nSections nouvelles dans B, a lire en entier\n" + "\n".join(f"  - {t}" for t in added))
     words, prose = [], lambda b: [z for z in loose(b) if z and not re.fullmatch(r"\W*(suite|continued|cont)\W*", z, re.I)]
@@ -1086,6 +1116,9 @@ def search(folder, words, limit=40):
         print(f"[{limit} lignes sur {len(found)}. Ajouter un mot pour preciser]")
 
 
+LONG = 32000  # caracteres affiches au plus par `comparer`
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1109,7 +1142,14 @@ def main():
         print("\n\n".join(f"## {t}\n" + "\n".join(b) for t, b in hit[:5]) + (f"\n\n[{len(hit)} sections correspondent, 5 affichees : preciser le titre]" if len(hit) > 5 else "") or "Section introuvable. Sections :\n" + "\n".join(leaf(t) for t, _ in parts))
     elif a.action == "comparer" and len(a.mots) == 2:
         x, y = (group(a.dossier, m) for m in a.mots)
-        print(f"De A = {x[0]}\na  B = {y[0]}\n\n{compare(x[1], y[1], a.tout)}")
+        text = f"De A = {x[0]}\na  B = {y[0]}\n\n{compare(x[1], y[1], a.tout, y[3], x[3])}"
+        if len(text) > LONG and not a.tout:  # tout afficher couterait plus cher que de chercher dedans
+            full, cut = a.dossier / ".documents/comparaison.txt", text.rfind("\n[", 0, LONG)
+            full.write_text(text, encoding="utf-8")
+            cut = cut if cut > LONG // 2 else LONG
+            heads = [x for x in text[cut:].split("\n") if re.match(r"\[|[A-Z][^ ].* (?:dans|de|ou|sans) ", x)]
+            text = text[:cut] + f"\n\n[COUPE ICI : {len(text) - cut} caracteres de plus, {len(heads)} blocs. Tout est dans {full.as_posix()} : y chercher un message ou un champ, ne pas l'ouvrir en entier]\n" + text[text.rfind("\nCompares :"):].strip()
+        print(text)
         index = json.loads((a.dossier / ".documents/index.json").read_text(encoding="utf-8"))
         for name in x[2] + y[2]:
             if index[name]["notes"]:

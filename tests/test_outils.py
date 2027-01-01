@@ -87,6 +87,23 @@ def test_waiting_for_gitlab():
     run("essai_attendre.py")
 
 
+def test_two_revisions_of_one_message(tmp_path):
+    """Un message decrit dans deux documents de B : chacun est compare, et nomme. Une tres longue comparaison est coupee."""
+    sys.path.insert(0, str(HERE.parent / "kit/.github/eco"))
+    import documents
+    table = lambda scale: f"## 1 Vitesse\n\n| Octet | Bit | Longueur | Champ | Echelle |\n|---|---|---|---|---|\n| 0 | 0 | 16 | vitesse | {scale} |\n| 2 | 0 | 8 | mode | 1 |\n"
+    parts = [("b/rev B.docx", "# Messages rev B\n\n" + table("0.5")), ("b/rev C.docx", "# Messages rev C\n\n" + table("0.25"))]
+    out = documents.compare("# Messages\n\n" + table("1"), "\n\n".join(t for _, t in parts), False, parts)
+    assert "DECRITS PAR PLUSIEURS" in out and "DANS b/rev B.docx" in out and "DANS b/rev C.docx" in out and "1 -> 0.5" in out and "1 -> 0.25" in out and "RENOMME" not in out and "SANS EQUIVALENT dans" not in out, out
+    for name, scale in (("a", 1), ("b", 2)):
+        (tmp_path / f"{name}.md").write_text("# T\n\n" + "".join(f"## {i} Message {i}\n\n| Octet | Champ | Echelle |\n|---|---|---|\n| {i} | champ_{i} | {scale} |\n| 1 | autre | 3 |\n\n" for i in range(600)), encoding="utf-8")
+    done = subprocess.run([sys.executable, "-X", "utf8", str(HERE.parent / "kit/.github/eco/documents.py"), "comparer", str(tmp_path), "a.md", "b.md"], capture_output=True, text=True, encoding="utf-8")
+    if "COUPE ICI" in done.stdout:
+        assert len(done.stdout) < 34000 and "champ_599" in (tmp_path / ".documents/comparaison.txt").read_text(encoding="utf-8")
+    else:
+        assert len(done.stdout) < 34000, done.stdout[:500] + done.stderr
+
+
 def test_witnesses(tmp_path):
     """temoin.py : rejouer, puis ne montrer que ce qui change."""
     project = tmp_path / "projet"
