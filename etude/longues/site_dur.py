@@ -5,6 +5,7 @@ from site_web import KINDS, Site, TEAMS
 
 
 class SiteDur(Site):
+    script = 2  # messages prevus ; les autres sont des relances
     title = "Plusieurs rapports et plusieurs fiches sur un site inconnu, puis une synthese"
 
     def __init__(self, seed, folder):

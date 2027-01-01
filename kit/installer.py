@@ -281,7 +281,7 @@ def remove(project, dry):
             file.write_bytes((text + "\n").replace("\n", end).encode("utf-8")) if text else file.unlink()
     if not dry:
         shutil.rmtree(project / ".github/eco/__pycache__", ignore_errors=True)
-        for build in (project / ".git").glob("eco-build*"):  # la construction C++ faite pour les tests
+        for build in [*(project / ".git").glob("eco-build*"), *(project / ".git").glob("eco-journaux")]:  # la construction C++ faite pour les tests
             shutil.rmtree(build, ignore_errors=True)
         for folder in sorted({p for g in gone for p in g.parents if project / ".github" in (p, *p.parents)}, key=lambda p: -len(p.parts)):
             if folder.is_dir() and not any(folder.iterdir()):

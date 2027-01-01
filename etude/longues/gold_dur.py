@@ -87,6 +87,7 @@ def aliases(db, seed):
 
 
 class GoldDur(Gold):
+    script = 2  # messages prevus ; les autres sont des relances
     title = "Accelerer un tableau de bord de six requetes, puis y ajouter deux regles"
     ASKS = [*Gold.ASKS, ("medianes", "Z2", "2026-03"), ("medianes", "Z7", "2026-02"), ("serie", "1007"), ("serie", "1033"), ("reprises", "2026-03"), ("reprises", "2026-01")]
 

@@ -107,6 +107,7 @@ RULE = ("Le support confirme que c'est corrige. Le service commercial ajoute une
 
 
 class CommandeDur(Commande):
+    script = 2  # messages prevus ; les autres sont des relances
     title = "Corriger six problemes dans une vraie application .NET, puis ajouter une regle metier"
     BUGS, minimum = BUGS, 5
 

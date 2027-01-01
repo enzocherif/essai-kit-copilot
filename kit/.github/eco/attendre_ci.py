@@ -21,7 +21,7 @@ import argparse, base64, http.client, json, os, re, shutil, subprocess, sys, tim
 from datetime import datetime
 from pathlib import Path
 
-ERROR = re.compile(r"\b(?:errors?|erreurs?|failed|failures?|failing|echec|échec|exception|fatal|traceback|panic|panicked|assert\w*|cannot|not found|introuvable|npm err!)(?!\w)|\b[\w.]*(?:Error|Exception)\b(?=:| )|\bFAIL\b|✖|✕", re.I)
+ERROR = re.compile(r"\b(?:errors?|erreurs?|failed|failures?|failing|echec|échec|exception|fatal|traceback|panic|panicked|assert\w*|cannot|not found|introuvable|npm err!)(?!\w)|\b[\w.]*(?:Error|Exception)\b(?=:| )|\bFAIL\b|✖|✕|\b(?:expected|attendu)\b.*\b(?:got|actual|received|but was|found|obtenu)\b", re.I)
 CALM = re.compile(r"\b(?:0|no|aucune?) +(?:\w+ +)?(?:errors?|failures?|failed|erreurs?)\b|\b(?:errors?|failures?|failed) *[:=] *0\b|\[ +(?:OK|RUN) +\]|\bPASS(?:ED)?\b", re.I)
 RUNNING, SUCCESS, FAILED, OTHER = "en cours", "reussi", "en echec", "ni reussi ni en echec"
 # La variable qui nomme le serveur de l'entreprise, et les serveurs publics connus
@@ -139,6 +139,10 @@ class Service:
             time.sleep(wait)
 
 
+    def warning(self, branch):
+        return ""
+
+
 class GitLab(Service):
     name, help = "GitLab", "Il faut un jeton read_api dans la variable GITLAB_TOKEN."
     STATES = {"success": SUCCESS, "failed": FAILED, **dict.fromkeys(("created", "waiting_for_resource", "preparing", "pending", "running", "scheduled", "canceling"), RUNNING)}
@@ -155,6 +159,11 @@ class GitLab(Service):
 
     def ready(self):
         return self.ask("")["path_with_namespace"]
+
+    def warning(self, branch):
+        """Un conflit avec la branche cible bloque la merge request, meme quand le pipeline est vert."""
+        found = [f"!{m['iid']}" for m in self.ask(f"/merge_requests?state=opened&source_branch={quote(branch)}") if m.get("has_conflicts")]
+        return f"ATTENTION : la merge request {', '.join(found)} a un conflit avec sa branche cible." if found else ""
 
     def runs(self, sha, branch, since):
         """Le dernier pipeline de ce commit. Un envoi peut en lancer deux, pour la branche et pour la merge request : les deux comptent.
@@ -429,6 +438,15 @@ def useful(log, size):
     return "\n".join((["Lignes d'erreur plus haut :", *kept, "", "Fin du journal :"] if kept else []) + [x for _, x in lines[-size:]])
 
 
+def keep(label, log):
+    """Garde le journal entier sur ce PC, dans .git, pour y chercher sans le telecharger encore."""
+    folder = Path(git("rev-parse", "--absolute-git-dir")) / "eco-journaux"
+    folder.mkdir(exist_ok=True)
+    path = folder / (re.sub(r"[^\w.-]+", "-", label).strip("-")[:80] + ".log")
+    path.write_text(log, encoding="utf-8")
+    return path
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -468,6 +486,9 @@ def main():
     print(f"{service.name}, commit {sha[:8]}, {round(time.time() - begin)} s d'attente")
     for state, text, link, _ in seen.values():
         print(f"{text}  {link}".rstrip())
+    warning = service.warning(branch)
+    if warning:
+        print(warning)
     if states == {SUCCESS}:
         return 0
     if broken and RUNNING in states:
@@ -477,7 +498,9 @@ def main():
         return 2
     failed = [f for r in runs if seen[r][0] in (FAILED, RUNNING) for f in service.failures(r)]
     for label, why, log in failed[:5]:
-        print(f"\n=== {label} : {why}\n{useful(log(), a.lignes)}")
+        text = log()
+        shown, count = useful(text, a.lignes), text.count("\n")
+        print(f"\n=== {label} : {why}\n{shown}" + (f"\n[journal entier, {count} lignes : {keep(label, text).as_posix()}]" if count > 4 * a.lignes else ""))
     if len(failed) > 5:
         print("\nAutres travaux en echec : " + ", ".join(f[0] for f in failed[5:]))
     if not failed:

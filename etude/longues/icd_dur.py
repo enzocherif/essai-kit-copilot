@@ -64,6 +64,7 @@ def revision_c(two, notes, seed):
 
 
 class IcdDur(Icd):
+    script = 5  # messages prevus ; les autres sont des relances
     title = "Adapter un parseur C# a un gros projet, puis a une revision qui arrive en route"
 
     def __init__(self, seed, folder):

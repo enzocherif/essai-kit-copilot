@@ -1,4 +1,5 @@
 """attendre_ci.py face a de faux GitHub, Azure DevOps et Jenkins. GitLab : essai_attendre.py."""
+import subprocess
 import http.server, importlib.util, json, os, subprocess, sys, threading
 from pathlib import Path
 import pytest
@@ -239,3 +240,20 @@ def test_pipelines_gitlab_du_meme_commit(sources, kept):
     lab = W.GitLab.__new__(W.GitLab)
     lab.ask = lambda path: [{"id": n, "source": s} for n, s in enumerate(sources)]
     assert lab.runs("abc", "main", 0) == kept
+
+
+def test_conflit_annonce_et_journal_garde(tmp_path, monkeypatch):
+    lab = W.GitLab.__new__(W.GitLab)
+    lab.ask = lambda path: [{"iid": 7, "has_conflicts": True}]
+    assert "!7 a un conflit" in lab.warning("ma-branche")
+    lab.ask = lambda path: [{"iid": 7, "has_conflicts": False}, {"iid": 8}]
+    assert lab.warning("ma-branche") == "" == W.Jenkins.__new__(W.Jenkins).warning("x")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.chdir(tmp_path)
+    path = W.keep("tests / lint: 3.9 <x>", "a\nb")
+    assert path.read_text(encoding="utf-8") == "a\nb" and path.parent.name == "eco-journaux" and not subprocess.run(["git", "status", "--short"], capture_output=True).stdout
+
+
+def test_ecarts_attendu_obtenu():
+    log = "\n".join(f"ligne {i} : " + ("identique" if i != 12 else "attendu « 1,25 », obtenu « 1,2 »") for i in range(1, 400))
+    assert "12: ligne 12 : attendu" in W.useful(log, 20)

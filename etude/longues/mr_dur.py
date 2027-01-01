@@ -33,6 +33,7 @@ CASE = 'Verifier("octet faible", "513", new Trame("generique", 0, new byte[] { 1
 
 
 class MergeRequestDur(MergeRequest):
+    script = 2  # messages prevus ; les autres sont des relances
     title = "Debloquer une merge request, puis resoudre un conflit avec le travail d'un collegue"
 
     def __init__(self, seed, folder, slow=25):
