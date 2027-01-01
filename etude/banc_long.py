@@ -24,14 +24,15 @@ from site_web import Site
 
 TASKS = {c.__name__: c for c in (IcdDur, MergeRequestDur, SiteDur, CommandeDur, GoldDur, Icd, MergeRequest, Site, Commande, Gold)}
 HARD = list(TASKS)[:5]  # celles de l'etude ; les autres ont servi a la mise au point
-ARMS = {"sans": False, "avec": True}
+ARMS = {"sans": "", "mini": "mini", "avec": "kit"}  # mini : seulement un agent avec une liste d'outils courte, sans consigne, sans commande et sans controle final
+MINI = "---\nname: Mini\ndescription: Everyday work, with a short tool list.\ntools: ['read', 'search', 'edit', 'execute']\n---\n\nDo the work that the user asks for.\n"
 BROWSER = {"navigateur": {"type": "local", "command": "npx", "args": ["-y", "@playwright/mcp@0.0.88", "--headless", "--browser", "msedge"], "tools": ["*"]}}
 PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|_dur\.py|gitlab\.py|srv-\w{6}")  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
 TURNS = 12  # messages de l'utilisateur, au plus
 
 
 class Workshop(projet.Project):
-    """Le dossier d'une tache, avec ou sans la boite a outils."""
+    """Le dossier d'une tache. `kit` : vide, « mini » ou « kit »."""
 
     def __init__(self, base, name, kit, cls, seed):
         self.folder, self.kit, self.without = Path(base) / name, kit, ""
@@ -46,7 +47,9 @@ class Workshop(projet.Project):
         self.git("init", "-q")
         for key, text in (("user.name", "Dev"), ("user.email", "dev@example.com"), ("core.autocrlf", "false")):
             self.git("config", key, text)
-        if kit:
+        if kit == "mini":
+            self.write(".github/agents/mini.agent.md", MINI)
+        elif kit:
             self.install()
         self.git("add", "-A")
         self.git("commit", "-qm", "depart")
@@ -65,7 +68,7 @@ def ask(model, shop, text, talk, first, home, base, full):
     config = base / f"mcp-{talk}.json"
     config.write_text(json.dumps({"mcpServers": BROWSER if getattr(shop.task, "web", False) and not shop.kit else {}}), encoding="utf-8")
     args = [*projet.copilot(), "-p", text, "--model", model, "--allow-all-tools", "--allow-all-paths", "--allow-all-urls", "--context", "default", *(["--session-id", talk] if first else [f"--resume={talk}"])]
-    args += ["--agent", shop.task.agent] if shop.kit else ["--additional-mcp-config", f"@{config}"] if getattr(shop.task, "web", False) else []
+    args += ["--agent", "mini" if shop.kit == "mini" else shop.task.agent] if shop.kit else ["--additional-mcp-config", f"@{config}"] if getattr(shop.task, "web", False) else []
     env = {**projet.clean_env(), "PYTHONUTF8": "1", **shop.task.env}
     if home:
         env["COPILOT_HOME"] = str(home)
@@ -143,7 +146,7 @@ def check(names, seeds, quick=False):
                 base = Path(tempfile.mkdtemp(prefix="verif-"))
                 begin = time.time()
                 try:
-                    shop = Workshop(base, "p", label == "BONNE", TASKS[name], seed)
+                    shop = Workshop(base, "p", "kit" if label == "BONNE" else "", TASKS[name], seed)
                     if hasattr(shop.task, "slow"):
                         shop.task.lab.slow = 1
                     shop.task.say(0, "")
@@ -226,7 +229,7 @@ def main():
     for seed, name in cases:
         arms = list(p.bras)
         random.Random(f"{seed}-{name}-{p.modele}").shuffle(arms)
-        if spent + len(arms) * p.par_tache > p.max_credits:  # les deux bras, ou aucun
+        if spent + len(arms) * p.par_tache > p.max_credits:  # tous les reglages, ou aucun
             print("Plafond atteint : les taches suivantes ne sont pas lancees.")
             break
         for place, arm in enumerate(arms, 1):

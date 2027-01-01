@@ -330,6 +330,19 @@ def test_task_tables(tmp_path):
     assert L.chance(5, 10) == 1 and round(L.chance(1, 10), 3) == 0.021
 
 
+def test_third_setting(tmp_path):
+    """Le reglage « mini » ne change pas la comparaison principale, et a ses propres tableaux."""
+    file = tmp_path / "t.jsonl"
+    cost = {"sans": 10, "mini": 8, "avec": 6}
+    rows = [trial(n, s, a, cost[a]) for n in list(L.TITLES)[:5] for s in range(3) for a in cost]
+    file.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    assert L.report(*L.load([file])) == L.report(*L.load([file], "sans", "avec")) and "−40 %" in L.report(*L.load([file]))
+    text = L.why([file])
+    assert "−20 %" in text and "−25 %" in text and "15 tâches sur 15" in text
+    file.write_text("\n".join(json.dumps(r) for r in rows if r["bras"] != "mini"), encoding="utf-8")
+    assert L.why([file]) == ""
+
+
 def test_the_pilot_stays_small():
     plan = json.loads((ROOT / "etude/plan-taches.json").read_text(encoding="utf-8"))
     assert len(plan) == 5 and sum(float(m["args"].split()[-1]) for m in plan) <= 250 and all("--graines 901 " in m["args"] for m in plan)
