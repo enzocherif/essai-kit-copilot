@@ -4,17 +4,19 @@
 
 Vrais modèles, vrai Copilot, vrai compte payant. Les tâches, les corrections et les calculs sont fixés et publiés **avant** les essais. Tout écart sera signalé dans les résultats.
 
-> **Changé le 28 décembre 2026, avant tout essai.** La première version posait des demandes courtes, d'environ cinq étapes. Un utilisateur a fait remarquer que son travail n'y ressemble pas. Elle est remplacée par cinq longues tâches. L'ancien programme (`etude/banc.py`) reste disponible, mais ne sera pas lancé.
+> **Changé le 1er janvier 2027, après l'essai de mise au point et avant l'étude.** Un modèle rapide a réussi les cinq premières tâches, avec et sans la boîte à outils : elles mesuraient un coût, pas une fiabilité. Elles sont remplacées par cinq tâches plus dures, et un troisième réglage est ajouté. Tout ce qui a changé, et pourquoi : [plus bas](#ce-que-lessai-de-mise-au-point-a-changé).
 
 ## Les cinq tâches
 
-| Tâche | Ce qui la rend difficile | Réussie si |
-|---|---|---|
-| **1. Adapter un parseur C# à un nouveau projet** | 19 documents dans des sous-dossiers, une révision périmée, un compte rendu qui contredit la spécification, des points que seul le document générique décrit | des journaux jamais montrés sont décodés sans une erreur, les anciens projets aussi, la contradiction est signalée |
-| **2. Débloquer une merge request** | quatre causes qui n'apparaissent que l'une après l'autre, une CI lente, une page et une lecture de l'API sur quatre qui plantent | le pipeline est vert, sans toucher à la CI ni retirer un test |
-| **3. Travailler sur un site jamais vu** | connexion, session qui expire, pages en panne, noms presque identiques, un piège dans les données | le bon fichier est téléchargé, une seule fiche est créée, avec les bonnes valeurs |
-| **4. Corriger quatre problèmes dans une vraie application .NET** | [eShop](https://github.com/dotnet/eShop), 22 Mo : des symptômes racontés par un support, sans dire où chercher | nos tests cachés passent, ceux d'origine aussi, au moins trois tests sont ajoutés |
-| **5. Accélérer un tableau de bord** | doublons, corrections de nuit, changement d'heure, valeurs absentes | mêmes chiffres sur une base jamais vue, sans relire les données brutes |
+Chaque tâche se déroule **en deux temps** : une première demande, puis une suite qui arrive quand tout semblait fini.
+
+| Tâche | D'abord | Ensuite | Réussie si |
+|---|---|---|---|
+| **1. Adapter un parseur C# à un nouveau projet** | 73 messages décrits dans 25 documents, 20 changements, une révision périmée, deux sources qui contredisent la spécification | une révision C modifie trois messages | des journaux jamais montrés sont décodés sans une erreur, les anciens projets aussi, la contradiction est signalée |
+| **2. Débloquer une merge request** | sept causes qui n'apparaissent que l'une après l'autre, des journaux de CI de plusieurs milliers de lignes, une lecture sur quatre qui plante | un collègue a fusionné avant : conflit à résoudre | le pipeline est vert, le travail du collègue est gardé, sans toucher à la CI, ni aux tests, ni à la référence |
+| **3. Travailler sur un site jamais vu** | trois rapports et leurs fiches, dont une existe déjà ; session qui expire, pages en panne, noms presque identiques | une synthèse de neuf lieux, et trois fiches à compléter | les fichiers, les fiches et la synthèse sont justes, sans doublon |
+| **4. Corriger une vraie application .NET** | [eShop](https://github.com/dotnet/eShop), 22 Mo : six problèmes racontés par un support, sans dire où chercher | une règle métier de plus | nos tests cachés passent, ceux d'origine aussi, au moins cinq tests sont ajoutés |
+| **5. Accélérer un tableau de bord** | six requêtes ; doublons, corrections de nuit, changement d'heure, valeurs absentes | deux règles de plus, dont une table qui change chaque nuit | mêmes chiffres sur une base jamais vue, sans relire les données brutes |
 
 Tout est inventé, sauf eShop. Le numéro de chaque cas change les documents, les valeurs et les pièges.
 
@@ -24,44 +26,60 @@ Un programme joue l'utilisateur. Il envoie la demande, attend, puis réagit comm
 
 ## Ce qui est comparé
 
-| | Copilot seul | Avec la boîte à outils |
-|---|---|---|
-| Agent | celui par défaut | celui que la notice conseille pour la tâche |
-| Tâches 2 et 3 | un navigateur piloté par MCP, comme beaucoup d'utilisateurs | le terminal, et des commandes prêtes |
-| Tâches 2 et 4 | rien ne lance les tests à sa place | la commande de test est déjà réglée, comme un utilisateur doit le faire à l'installation. L'installateur ne l'aurait pas trouvée seul pour la tâche 2 |
-| Fenêtre | 100 000 tokens | 100 000 tokens |
+| | Copilot seul (« sans ») | Liste courte (« mini ») | Boîte à outils (« avec ») |
+|---|---|---|---|
+| Agent | celui par défaut, avec tous ses outils | un agent d'une ligne, avec quatre outils | celui que la notice conseille pour la tâche |
+| Consignes, commandes prêtes, contrôle final | non | non | oui |
+| Tâches 2 et 3 | un navigateur piloté par MCP, comme beaucoup d'utilisateurs | le terminal | le terminal, et des commandes prêtes |
+| Tâches 2 et 4 | rien ne lance les tests à sa place | pareil | la commande de test est déjà réglée, comme à l'installation |
+| Fenêtre | 100 000 tokens | 100 000 tokens | 100 000 tokens |
 
-La fenêtre est la même des deux côtés, alors que Copilot en ligne de commande en prend une plus grande avec Haiku. C'est défavorable à la boîte à outils : [ce réglage seul divise le prix par quatre](ETUDE.md#dans-une-longue-conversation), et chacun peut le faire sans elle.
+**Pourquoi un troisième réglage ?** Dans l'essai de mise au point, démarrer avec moins d'outils expliquait l'essentiel du gain. « Mini » dit donc si **le reste** de la boîte à outils sert à quelque chose. S'il ne sert à rien, ce sera écrit, et il sera retiré.
+
+La fenêtre est la même partout, alors que Copilot en ligne de commande en prend une plus grande avec Haiku. C'est défavorable à la boîte à outils : [ce réglage seul divise le prix par quatre](ETUDE.md#dans-une-longue-conversation), et chacun peut le faire sans elle.
 
 ## Le déroulement
 
-1. **Un essai de mise au point** : les cinq tâches avec Haiku, une fois sans et une fois avec, numéro 901. Au plus 250 crédits. Il ne compte pas dans les résultats.
-2. **On corrige** ce qui ne marche pas dans le programme d'essai. La boîte à outils peut aussi être corrigée à ce moment, et plus ensuite.
-3. **L'étude**, avec des numéros jamais utilisés (1001 et plus). Le nombre de tâches est fixé par le budget restant, d'après le coût moyen des deux côtés ensemble, dans cet ordre : Haiku, GPT-6 Luna, puis Sonnet. Il sera publié ici avant de commencer.
+1. **Un premier essai de mise au point**, le 31 décembre 2026 : les cinq premières tâches, avec Haiku. 27 crédits. Il ne compte pas dans les résultats.
+2. **On corrige**, puis **un second essai de mise au point** avec les tâches dures, une seule fois chacune (numéro 902). 213 crédits au plus. Il ne compte pas non plus.
+3. **On corrige une dernière fois.** Ensuite, plus rien ne change, ni dans l'étude ni dans la boîte à outils.
+4. **L'étude**, avec des numéros jamais utilisés (1001 et plus). Le nombre de tâches est fixé par le budget restant, d'après le coût moyen des trois réglages ensemble, dans cet ordre : Haiku, GPT-6 Luna, puis Sonnet. Il sera publié ici avant de commencer.
 
-- L'ordre, sans ou avec d'abord, est tiré au sort pour chaque tâche. Chaque tâche part d'une conversation neuve.
+- L'ordre des réglages est tiré au sort pour chaque tâche. Chaque tâche part d'une conversation neuve.
 - Une tâche est arrêtée à son plafond de crédits, ou si un message dépasse 45 minutes, puis corrigée telle quelle.
 - Si Copilot ouvre un fichier du programme de l'étude ou de la correction, c'est compté et signalé.
-- Une panne de Copilot est refaite une fois. À la seconde, la tâche est écartée des deux côtés, et c'est dit.
+- Une panne de Copilot est refaite une fois. À la seconde, la comparaison est écartée, et c'est dit.
 - Aucun essai n'est ajouté après avoir vu les résultats.
 
 ## Les calculs
 
 Le programme [`etude/analyse_taches.py`](etude/analyse_taches.py) est publié avant les essais.
 
-- **La mesure principale : les crédits par tâche réussie.** Les crédits des tâches ratées comptent.
+- **La mesure principale : les crédits par tâche réussie, « sans » contre « avec ».** Les crédits des tâches ratées comptent.
+- **Les deux autres comparaisons**, « sans » contre « mini » et « mini » contre « avec », expliquent la première. Elles ne la remplacent pas.
 - **Le coût** : dans combien de tâches la boîte à outils est moins chère, et si cela dépasse le hasard (test des signes, seuil de 5 %, sans les égalités). Pas de conclusion en dessous de 12 tâches. Les tâches arrêtées au plafond sont comptées de chaque côté, car leur vrai coût serait plus élevé.
 - **La réussite** : si la boîte à outils réussit moins souvent, de plus d'une tâche sur vingt, l'économie ne compte pas, et ce sera écrit en premier. Les deux nombres sont toujours affichés, avec les tâches réussies d'un seul côté.
 - **« Fini » à tort** : la part des tâches réussies du premier coup, sans relance de l'utilisateur.
-- **Pourquoi** : messages de l'utilisateur, durée, gestes répétés à l'identique, passages par le navigateur, résumés de la conversation.
+- **Pourquoi** : messages de l'utilisateur, durée, tokens lus et écrits, gestes répétés à l'identique, passages par le navigateur, résumés de la conversation.
 
 ## La correction est-elle juste ?
 
-Pour chaque tâche, une bonne solution et trois ou quatre mauvaises, écrites à la main, passent dans la correction : la bonne doit être acceptée, les autres refusées. `python etude/banc_long.py --verifier` le refait, sans Copilot.
+Pour chaque tâche, une ou deux bonnes solutions et quatre ou cinq mauvaises, écrites à la main, passent dans la correction : les bonnes doivent être acceptées, les autres refusées. `python etude/banc_long.py --verifier` le refait, sans Copilot.
 
 ## Relu avant les essais
 
 Un agent d'IA séparé, qui n'avait pas écrit l'étude, a relu les tâches et le programme. Il a trouvé quatre défauts bloquants, dont une tâche qui ne démarrait pas, et neuf importants, comme de bonnes réponses refusées. Ils sont corrigés. Le 29 décembre, un second relecteur, nouveau lui aussi, en a trouvé d'autres, corrigés avant tout essai : une bonne réponse refusée à cause de sa mise en page, une autre à cause des accents, et un double départ possible. Il a aussi fait préciser les règles de calcul ci-dessus. Tout le déroulement a ensuite été répété sous Windows avec une bonne solution toute faite, sans appeler Copilot.
+
+## Ce que l'essai de mise au point a changé
+
+| Ce qu'on a vu | Ce qui a changé |
+|---|---|
+| Haiku réussit tout, des deux côtés | Des tâches plus longues, en deux temps, avec plus de pièges |
+| Sur quatre tâches, la boîte à outils coûte 24 % de moins, dont environ 18 points s'expliquent par la liste d'outils plus courte | Un troisième réglage, « mini » |
+| Avec la boîte à outils, Copilot relit 24 % de moins mais **écrit 32 % de plus** ; la tâche des spécifications coûte 49 % de plus | Des consignes plus courtes, sans double vérification |
+| Une tâche coûte environ 3 crédits, bien moins que prévu | Plus de tâches possibles |
+
+Les données : [`mise-au-point-901.jsonl`](etude/premieres-mesures/mise-au-point-901.jsonl).
 
 ## Limites connues d'avance
 
