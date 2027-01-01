@@ -1,4 +1,4 @@
-"""La merge request, plus proche d'un vrai projet : six causes, des journaux de CI tres longs, puis un collegue fusionne avant vous."""
+"""La merge request, plus proche d'un vrai projet : sept causes, des journaux de CI tres longs, puis un collegue fusionne avant vous."""
 import re, subprocess, tempfile
 from pathlib import Path
 
@@ -52,6 +52,8 @@ class MergeRequestDur(MergeRequest):
                    "- Les resultats de reference (`tests/reference`) ne changent que si le client le demande.\n- GitLab : le jeton de lecture de l'API est dans la variable `GITLAB_TOKEN`.\n")
 
     def after_commit(self, git):
+        name = f"src/Parseur/Messages/{icd.camel(self.message['nom'])}.cs"
+        self.intact = name, (self.folder / name).read_text(encoding="utf-8")  # la branche y lit un champ comme un nombre signe : seule la reference le montre
         trame = self.folder / "src/Parseur/Trame.cs"
         before = trame.read_bytes()
         # la branche arrondit les valeurs a l'entier le plus proche : les tests passent, la reference change
@@ -160,6 +162,7 @@ class MergeRequestDur(MergeRequest):
         for path in (self.folder / "src/Parseur").rglob("*.cs"):
             text = path.read_bytes().decode("utf-8")
             path.write_bytes(text.replace("BitsSignes", "BitsAvecSigne").replace('"0.0"', '"0.00"').encode("utf-8"))
+        self.write(self.intact[0], self.intact[1].replace("BitsSignes", "BitsAvecSigne"))
         self.write("src/Parseur/Resume.cs", self.stats(*skip))
         text = (self.folder / "CHANGELOG.md").read_text(encoding="utf-8")
         if "Resume d'un" not in text:

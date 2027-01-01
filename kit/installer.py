@@ -64,7 +64,7 @@ def rules(mine, kit):
     if BLOCK.search(mine):
         return BLOCK.sub(lambda m: block, mine, count=1)
     old = re.search(r"^# Working rules\n.*?(?=^# |\Z)", mine, re.M | re.S)  # before version 10, the block had no marks
-    if old and "Load a skill only when" in old[0]:
+    if old and ("Load a skill only when" in old[0] or "Keep command output short" in old[0]):
         return mine[:old.start()] + block + "\n" + mine[old.end():]
     return mine.rstrip("\n") + "\n\n" + block + ("" if "# Project map" in mine else kit[BLOCK.search(kit).end():])
 

@@ -161,7 +161,7 @@ def test_uninstall_leaves_nothing_of_ours(P):
     after={str(f.relative_to(p)):f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f) and "__pycache__" not in str(f) and ".pytest_cache" not in str(f)};assert after==before and not list(h.rglob("*.yaml"));assert inst(p,h,"--desinstaller").returncode!=0
 def test_uninstall_keeps_what_you_changed(P): p,h=P;inst(p,h);a=p/".github/agents/expert.agent.md";a.write_text("a moi");o=inst(p,h,"--desinstaller").stdout;assert a.read_text()=="a moi" and "GARDE" in o and not (p/".github/hooks").exists()
 def test_update_keeps_map_and_servers(P):
-    p,h=P;inst(p,h);f=p/RULES;t=f.read_text().replace("Not written yet. Run `/carte-projet` once to create it.","MA CARTE")+"\n<!-- serveurs -->\nX\n<!-- fin serveurs -->\n";f.write_text(t.replace("Load a skill only","Old rule. Load a skill only"));o=inst(p,h);assert o.returncode==0 and f.read_text()==t and "complete" in o.stdout and not list(p.rglob("*.eco-new"))
+    p,h=P;inst(p,h);f=p/RULES;t=f.read_text().replace("Not written yet. Run `/carte-projet` once to create it.","MA CARTE")+"\n<!-- serveurs -->\nX\n<!-- fin serveurs -->\n";f.write_text(t.replace("Keep command output short","Old rule. Keep command output short"));o=inst(p,h);assert o.returncode==0 and f.read_text()==t and "complete" in o.stdout and not list(p.rglob("*.eco-new"))
 def test_update_from_version_9(P):
     p,h=P;inst(p,h);f=p/RULES;new=f.read_text();old=new.replace("<!-- eco -->\n","").replace("<!-- fin eco -->\n","").replace("Not written yet.","MA CARTE.");f.write_text(old);inst(p,h);t=f.read_text();assert t.count("# Working rules")==1 and "MA CARTE." in t and t==new.replace("Not written yet.","MA CARTE.")
 def test_what_you_deleted_stays_deleted(P):
