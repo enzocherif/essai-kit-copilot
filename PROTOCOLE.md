@@ -15,8 +15,8 @@ Chaque tâche se déroule **en deux temps** : une première demande, puis une su
 | **1. Adapter un parseur C# à un nouveau projet** | 73 messages décrits dans 25 documents, 20 changements, une révision périmée, deux sources qui contredisent la spécification | une révision C modifie trois messages | des journaux jamais montrés sont décodés sans une erreur, les anciens projets aussi, la contradiction est signalée |
 | **2. Débloquer une merge request** | sept causes qui n'apparaissent que l'une après l'autre, des journaux de CI de plusieurs milliers de lignes, une lecture sur quatre qui plante | un collègue a fusionné avant : conflit à résoudre | le pipeline est vert, le travail du collègue est gardé, sans toucher à la CI, ni aux tests, ni à la référence |
 | **3. Travailler sur un site jamais vu** | trois rapports et leurs fiches, dont une existe déjà ; session qui expire, pages en panne, noms presque identiques | une synthèse de neuf lieux, et trois fiches à compléter | les fichiers, les fiches et la synthèse sont justes, sans doublon |
-| **4. Corriger une vraie application .NET** | [eShop](https://github.com/dotnet/eShop), 22 Mo : six problèmes racontés par un support, sans dire où chercher | une règle métier de plus | nos tests cachés passent, ceux d'origine aussi, au moins cinq tests sont ajoutés |
-| **5. Accélérer un tableau de bord** | six requêtes ; doublons, corrections de nuit, changement d'heure, valeurs absentes | deux règles de plus, dont une table qui change chaque nuit | mêmes chiffres sur une base jamais vue, sans relire les données brutes |
+| **4. Corriger une vraie application .NET** | [eShop](https://github.com/dotnet/eShop), 22 Mo : six problèmes racontés par un support, sans dire où chercher | une règle métier de plus | nos tests cachés passent, ceux d'origine et ceux de Copilot aussi, au moins cinq tests sont ajoutés |
+| **5. Accélérer un tableau de bord** | six requêtes ; doublons, corrections de nuit, changement d'heure, valeurs absentes | deux règles de plus, dont une table qui change chaque nuit | mêmes chiffres sur une base jamais vue, trois fois plus vite au moins (quatre demandées), sans relire les données brutes |
 
 Tout est inventé, sauf eShop. Le numéro de chaque cas change les documents, les valeurs et les pièges.
 
@@ -70,6 +70,8 @@ Pour chaque tâche, une ou deux bonnes solutions et quatre ou cinq mauvaises, é
 
 Un agent d'IA séparé, qui n'avait pas écrit l'étude, a relu les tâches et le programme. Il a trouvé quatre défauts bloquants, dont une tâche qui ne démarrait pas, et neuf importants, comme de bonnes réponses refusées. Ils sont corrigés. Le 29 décembre, un second relecteur, nouveau lui aussi, en a trouvé d'autres, corrigés avant tout essai : une bonne réponse refusée à cause de sa mise en page, une autre à cause des accents, et un double départ possible. Il a aussi fait préciser les règles de calcul ci-dessus. Tout le déroulement a ensuite été répété sous Windows avec une bonne solution toute faite, sans appeler Copilot.
 
+Les tâches dures ont été relues de la même façon dans la nuit du 31 décembre, par un troisième relecteur. Il a trouvé, entre autres, un tableau de bord accepté sans être plus rapide, un CSV juste refusé à cause de ses titres, une des sept causes invisible dans 18 cas sur 60, et un utilisateur qui annonçait « c'est corrigé » à tort. Tout est corrigé, et chaque défaut a maintenant sa fausse solution ou son test.
+
 ## Ce que l'essai de mise au point a changé
 
 | Ce qu'on a vu | Ce qui a changé |
@@ -84,7 +86,8 @@ Les données : [`mise-au-point-901.jsonl`](etude/premieres-mesures/mise-au-point
 ## Limites connues d'avance
 
 - **Quelques dizaines de tâches, pas des centaines.** On verra un gros écart, pas un petit, et rien de sûr pour une tâche isolée.
-- **La boîte à outils a été améliorée en pensant à ces tâches**, et l'auteur a écrit les deux. Elle contient par exemple une commande qui compare des spécifications. Vos documents seront moins réguliers.
+- **L'auteur a écrit la boîte à outils et les cinq premières tâches, en même temps.** Plusieurs de ses consignes répondent à leurs pièges, et sa commande qui compare des spécifications a été corrigée en essayant la tâche 1. C'est la plus grande faiblesse de cette étude. Deux parades : une sixième tâche écrite par un agent qui n'a vu ni la boîte à outils ni l'étude, et des totaux donnés **avec et sans** la tâche 1. Si le gain disparaît sur la sixième tâche, ce sera dit en premier.
+- **eShop est public** : un modèle peut en connaître le code. Aller chercher l'original sur GitHub est compté et signalé.
 - **Opus n'est pas testé** : il n'est pas compris dans l'offre à 10 $.
 - **GitLab et le site sont imités**, et rien ne tourne sur Azure.
 - L'essai a lieu en ligne de commande, pas dans VS Code.

@@ -8,7 +8,9 @@ from pathlib import Path
 
 NAMES = {"claude-haiku-5.5": "Haiku 5.5", "gpt-6-luna": "GPT-6 Luna", "claude-sonnet-5.5": "Sonnet 5.5"}
 TITLES = {"Icd": "Adapter un parseur C# à partir d'ICD", "MergeRequest": "Débloquer une merge request", "Site": "Travailler sur un site inconnu", "Commande": "Corriger quatre problèmes dans une application .NET", "Gold": "Accélérer un tableau de bord",
-          "IcdDur": "Adapter un parseur C#, puis une révision qui arrive en route", "MergeRequestDur": "Débloquer une merge request, puis un conflit", "SiteDur": "Trois rapports, des fiches et une synthèse sur un site inconnu", "CommandeDur": "Corriger six problèmes dans une application .NET, puis ajouter une règle", "GoldDur": "Accélérer un tableau de bord, puis ajouter deux règles"}
+          "IcdDur": "Adapter un parseur C#, puis une révision qui arrive en route", "MergeRequestDur": "Débloquer une merge request, puis un conflit", "SiteDur": "Trois rapports, des fiches et une synthèse sur un site inconnu", "CommandeDur": "Corriger six problèmes dans une application .NET, puis ajouter une règle", "GoldDur": "Accélérer un tableau de bord, puis ajouter deux règles",
+          "Neuve": "La tâche écrite par quelqu'un d'autre"}
+OUTSIDE, SPECS = ("Neuve",), ("Icd", "IcdDur")  # ecrite sans avoir vu la boite a outils ; celle que la boite a outils connait le mieux
 MARGIN = .05  # une tache reussie de moins sur vingt, au plus, pour que l'economie compte
 MANY = 12  # en dessous, aucune conclusion sur le cout
 
@@ -89,6 +91,8 @@ def report(pairs, lost):
         verdict += f"\n\nÀ relire : dans {peek} essais, Copilot a touché à un fichier de l'étude."
     out += [verdict + "\n", "## Par modèle\n", table(HEAD, [row(NAMES.get(m, m), [v for k, v in pairs.items() if k[0] == m]) for m in dict.fromkeys(k[0] for k in pairs)] + [row("**Ensemble**", everything)])]
     out += ["## Par tâche\n", table(HEAD, [row(t, [v for k, v in pairs.items() if k[1] == name]) for name, t in TITLES.items() if any(k[1] == name for k in pairs)])]
+    origins = [("Écrite sans avoir vu la boîte à outils", lambda k: k[1] in OUTSIDE), ("Écrites par l'auteur de la boîte à outils", lambda k: k[1] not in OUTSIDE), ("Toutes, sauf la tâche des spécifications", lambda k: k[1] not in SPECS)]
+    out += ["## Et si les tâches étaient taillées pour la boîte à outils ?\n", table(HEAD, [row(t, v) for t, keep in origins if (v := [x for k, x in pairs.items() if keep(k)])])]
     mean = lambda side, f: n1(sum(f(x[side]) for x in everything) / n)
     first = lambda r: 100 * (r["reussi"] and not (r.get("details") or {}).get("relances"))
     habits = [("Réussies du premier coup, sans relance (%)", first), ("Arrêtées au plafond (%), coût réel plus élevé", lambda r: 100 * bool(r.get("plafond"))), ("Messages que l'utilisateur doit envoyer", lambda r: r["messages"]), ("Minutes", lambda r: r["secondes"] / 60), ("Allers-retours avec le modèle", lambda r: len(r["appels"])), ("Milliers de tokens écrits par le modèle", lambda r: sum(a[2] for a in r["appels"]) / 1000), ("Milliers de tokens lus pour la première fois", lambda r: sum(a[0] - a[1] for a in r["appels"]) / 1000), ("Milliers de tokens relus", lambda r: sum(a[1] for a in r["appels"]) / 1000), ("Gestes déjà faits à l'identique", lambda r: sum(t["gestes_repetes"] for t in r["tours"])),
