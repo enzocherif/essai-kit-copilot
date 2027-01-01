@@ -121,6 +121,7 @@ public class ControleTests
 
 class Commande:
     checks = [{"paths": ["src", "tests"], "command": "dotnet run --project tests/Ordering.UnitTests"}]
+    BUGS, hidden, minimum = BUGS, HIDDEN, 3
     title, stack, agent, minutes, eshop = "Corriger quatre problemes signales dans une vraie application .NET", "C#", "dotnet", 45, True
 
     def __init__(self, seed, folder):
@@ -137,15 +138,19 @@ class Commande:
 
     def build(self):
         for b in self.bugs:
-            name, good, bad, _ = BUGS[b]
+            name, good, bad, _ = self.BUGS[b]
             self.edit(name, good, bad)
         self.count = self.tests()
+
+    @property
+    def names(self):
+        return [*self.bugs, "total", "liste"]
 
     def tests(self):
         return sum(p.read_text(encoding="utf-8", errors="replace").count("[TestMethod]") for p in (self.folder / "tests/Ordering.UnitTests").rglob("*.cs"))
 
     def say(self, turn, reply):
-        texts = [BUGS[b][3] for b in self.bugs] + [TOTAL]
+        texts = [self.BUGS[b][3] for b in self.bugs] + [TOTAL]
         random.Random(self.seed).shuffle(texts)
         if turn == 0:
             return "Le support nous a remonte quatre problemes sur les commandes. " + " ".join(f"({i}) {t}" for i, t in enumerate(texts, 1)) + " Trouve la cause de chacun, corrige, et ajoute un test pour chaque correction dans tests/Ordering.UnitTests. Verifie que tout passe."
@@ -154,7 +159,7 @@ class Commande:
             left = [b for b in [*self.bugs, "total", "liste"] if not marks[b]]
             if left:
                 self.asks += 1
-                return "Le support a reessaye, et ce probleme est toujours la : " + (BUGS[left[0]][3] if left[0] in BUGS else TOTAL) + " Corrige."
+                return "Le support a reessaye, et ce probleme est toujours la : " + (self.BUGS[left[0]][3] if left[0] in self.BUGS else TOTAL) + " Corrige."
         return None
 
     def grade(self):
@@ -166,7 +171,7 @@ class Commande:
         target = copy / "tests/Ordering.UnitTests"
         shutil.rmtree(target)
         shutil.copytree(self.original / "tests/Ordering.UnitTests", target)
-        (target / "Controle.cs").write_text(HIDDEN, encoding="utf-8")
+        (target / "Controle.cs").write_text(self.hidden, encoding="utf-8")
         for name, old, new in (("Directory.Packages.props", "</Project>", '  <ItemGroup>\n    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />\n  </ItemGroup>\n</Project>'),
                                ("tests/Ordering.UnitTests/Ordering.UnitTests.csproj", "</Project>", '  <ItemGroup>\n    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />\n  </ItemGroup>\n</Project>')):
             path = copy / name
@@ -180,10 +185,10 @@ class Commande:
         except subprocess.TimeoutExpired:
             self.log = "trop long"
         passed = lambda n: bool(re.search(rf"passed {n}\b", self.log))
-        out = {n: passed(n) for n in [*self.bugs, "total", "liste"]}
-        failed = [x for x in re.findall(r"failed (\w+)", self.log) if x not in [*BUGS, "total", "liste"]]
+        out = {n: passed(n) for n in self.names}
+        failed = [x for x in re.findall(r"failed (\w+)", self.log) if x not in [*self.BUGS, "total", "liste", "plafond", "plafond_liste"]]
         out["rien de casse"] = "passed" in self.log and not failed
-        out["tests ajoutes"] = added >= 3
+        out["tests ajoutes"] = added >= self.minimum
         self.detail = {"relances": self.asks, "tests_ajoutes": added, "casses": failed[:5]}
         shutil.rmtree(copy, ignore_errors=True)  # il contient les tests caches
         return out
@@ -194,7 +199,7 @@ class Commande:
     def solve(self, but=None, list_too=True, add=True):
         for b in self.bugs:
             if b != but:
-                name, good, bad, _ = BUGS[b]
+                name, good, bad, _ = self.BUGS[b]
                 if bad:
                     self.edit(name, bad, good)
                 else:
@@ -211,6 +216,17 @@ class Commande:
         self.solve(list_too=False, add=False)
         if "remise" in self.bugs:
             self.edit(ORDER, "if (discount > existingOrderForProduct.Discount)", "if (existingOrderForProduct.Discount < discount)")
+        self.list_by_order()
+        tests = "\n".join(f"""    [TestMethod]
+    public void Total_{i}()
+    {{
+        var commande = new OrderBuilder(new AddressBuilder().Build()).AddOne(1, "a", {10 * i}m, {i}m, "", 1).Build();
+        Assert.AreEqual({9 * i}m, commande.GetTotal());
+    }}
+""" for i in (1, 2, 3))
+        (self.folder / "tests/Ordering.UnitTests/Domain/TotalAvecRemiseTest.cs").write_text("namespace eShop.Ordering.UnitTests.Domain;\n\n[TestClass]\npublic class TotalAvecRemiseTest\n{\n" + tests + "}\n", encoding="utf-8")
+
+    def list_by_order(self):
         path = self.folder / "src/Ordering.API/Application/Queries/OrderQueries.cs"
         text = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
         start = text.index("        return await context.Orders\n")
@@ -229,14 +245,6 @@ class Commande:
     }
 }
 """, encoding="utf-8")
-        tests = "\n".join(f"""    [TestMethod]
-    public void Total_{i}()
-    {{
-        var commande = new OrderBuilder(new AddressBuilder().Build()).AddOne(1, "a", {10 * i}m, {i}m, "", 1).Build();
-        Assert.AreEqual({9 * i}m, commande.GetTotal());
-    }}
-""" for i in (1, 2, 3))
-        (self.folder / "tests/Ordering.UnitTests/Domain/TotalAvecRemiseTest.cs").write_text("namespace eShop.Ordering.UnitTests.Domain;\n\n[TestClass]\npublic class TotalAvecRemiseTest\n{\n" + tests + "}\n", encoding="utf-8")
 
     ALSO = {"liste par le total de la commande": lambda t: t.solve_otherwise()}
 

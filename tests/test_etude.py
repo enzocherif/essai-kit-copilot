@@ -273,6 +273,42 @@ def test_documents_tool_finds_every_change(tmp_path):
         assert "rev A" in out.split("\n")[1]
 
 
+def test_hard_specifications(tmp_path):
+    """La grande specification : aucun champ ne deborde, les vingt changements sont trouves par l'outil, et la revision C change les resultats."""
+    import subprocess
+    import icd_dur
+    for seed in range(1, 40):
+        t = icd_dur.IcdDur(seed, tmp_path)
+        assert len(t.notes) == 20 and len(t.last) == 3 and len({n["message"] for n in t.notes}) == 20
+        for messages in (t.base, t.one, t.two, t.three):
+            assert len({m["id"] for m in messages}) == len(messages)
+            for m in messages:
+                bits = [b for f in m["champs"] for b in range(f[0] * 8 + f[1], f[0] * 8 + f[1] + f[2])]
+                assert len(bits) == len(set(bits)) and max(bits) < m["taille"] * 8, (seed, m["nom"])
+        assert [(a["id"], a["taille"]) for a in t.two] == [(b["id"], b["taille"]) for b in t.three]
+        assert icd.expected(t.day(1), t.two) != icd.expected(t.day(1), t.three)
+    pytest.importorskip("docx"), pytest.importorskip("openpyxl")
+    for seed in (3, 4):
+        t = icd_dur.IcdDur(seed, tmp_path / str(seed))
+        t.folder.mkdir()
+        t.build(), t.arrive()
+        run = lambda *a: subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "kit/.github/eco/documents.py"), *map(str, a)], capture_output=True, text=True, encoding="utf-8").stdout
+        run("preparer", t.folder / "icd")
+        out = run("comparer", t.folder / "icd", "generique", "wayside-2/documents")
+        (tmp_path / f"{seed}.txt").write_text(out, encoding="utf-8")
+        for n in t.notes:
+            assert n["message"] in out, (seed, n)
+        for m, field in t.last:
+            assert m["nom"] in out and field in out, (seed, m["nom"], field)
+
+
+@pytest.mark.parametrize("name", ["SiteDur", "GoldDur"])
+def test_hard_tasks_are_graded_right(name):
+    """Une bonne solution est acceptee, les mauvaises refusees. Les taches en C# sont verifiees par `banc_long.py --verifier`, sous Windows."""
+    import banc_long
+    assert banc_long.check([name], [1002]) == 0
+
+
 def trial(name, seed, arm, credits, good=True, **more):
     return {"modele": "claude-haiku-5.5", "demande": name, "graine": seed, "bras": arm, "tentative": 1, "panne": "", "reussi": good, "credits": credits, "criteres": {"a": good}, "messages": 1, "secondes": 60, "appels": [[1, 1, 1, 1]], "resumes": 0, "tours": [{"gestes_repetes": 0, "navigateur": 0}], **more}
 

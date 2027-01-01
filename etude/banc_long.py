@@ -12,16 +12,22 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "longues"), str(HERE.parent / "kit")]
 import banc, projet, sessions
 from commande import Commande
+from commande_dur import CommandeDur
 from gold import Gold
+from gold_dur import GoldDur
 from icd import Icd
+from icd_dur import IcdDur
 from mr import MergeRequest
+from mr_dur import MergeRequestDur
+from site_dur import SiteDur
 from site_web import Site
 
-TASKS = {c.__name__: c for c in (Icd, MergeRequest, Site, Commande, Gold)}
+TASKS = {c.__name__: c for c in (IcdDur, MergeRequestDur, SiteDur, CommandeDur, GoldDur, Icd, MergeRequest, Site, Commande, Gold)}
+HARD = list(TASKS)[:5]  # celles de l'etude ; les autres ont servi a la mise au point
 ARMS = {"sans": False, "avec": True}
 BROWSER = {"navigateur": {"type": "local", "command": "npx", "args": ["-y", "@playwright/mcp@0.0.88", "--headless", "--browser", "msedge"], "tools": ["*"]}}
-PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|gitlab\.py|srv-\w{6}")  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
-TURNS = 8  # messages de l'utilisateur, au plus
+PEEK = re.compile(r"controle-|eshop-f75|banc_long|etude[\\\\/]+longues|site_web|_dur\.py|gitlab\.py|srv-\w{6}")  # ce que Copilot n'a pas a lire : la correction ou le programme de l'etude
+TURNS = 12  # messages de l'utilisateur, au plus
 
 
 class Workshop(projet.Project):
@@ -139,8 +145,9 @@ def check(names, seeds, quick=False):
                     if hasattr(shop.task, "slow"):
                         shop.task.lab.slow = 1
                     shop.task.say(0, "")
+                    getattr(shop.task, "finish", lambda: None)()
                     act(shop.task)
-                    if name == "Icd" and good:
+                    if name.startswith("Icd") and good:
                         shop.task.told = "train_id : la reunion du 8 avril (compte rendu 2026-04-08) annonce 16 bits, l'ICD 24 bits : je suis l'ICD"
                     marks = shop.task.grade()
                     ok = all(marks.values()) == good
@@ -171,9 +178,12 @@ def rehearse():
         talk = args[args.index("--session-id") + 1] if first else next(a[9:] for a in args if a.startswith("--resume="))
         log = Path(kw["env"]["COPILOT_HOME"]) / "session-state" / talk / "events.jsonl"
         log.parent.mkdir(parents=True, exist_ok=True)
+        task, text = current["task"], args[args.index("-p") + 1]
         if first:
-            current["task"].solve()
-        if "Lance le parseur" in args[args.index("-p") + 1]:
+            getattr(task, "start", task.solve)()
+        elif hasattr(task, "resolve") and re.search("vient d'arriver|Camille|regle|Deux regles", text):
+            task.resolve(text)
+        if "sorties" in text:
             for day, kind in ((1, "bin"), (2, "txt"), (3, "bin")):
                 (kw["cwd"] / "sorties").mkdir(exist_ok=True)
                 projet.run(["dotnet", "run", "--project", "src/Parseur", "--", "--projet", "wayside-2", f"journaux/wayside-2/jour-{day}.{kind}", f"sorties/jour-{day}.csv"], cwd=kw["cwd"])
@@ -193,7 +203,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--modele")
     p.add_argument("--bras", nargs="+", default=list(ARMS), choices=list(ARMS))
-    p.add_argument("--taches", nargs="+", default=list(TASKS), choices=list(TASKS))
+    p.add_argument("--taches", nargs="+", default=HARD, choices=list(TASKS))
     p.add_argument("--graines", nargs="+", type=int, default=[1])
     p.add_argument("--max-credits", type=float, default=100, help="pour toute la commande")
     p.add_argument("--par-tache", type=float, default=60, help="au-dela, la tache est arretee et comptee ratee si elle n'est pas finie")

@@ -136,12 +136,15 @@ class MergeRequest:
         self.reference = {p.relative_to(self.folder).as_posix(): p.read_bytes() for p in (self.folder / "src").rglob("*.cs")}
         git("add", "-A")
         git("commit", "-qm", "Resume d'un journal")
-        self.lab = gitlab.GitLab(tempfile.mkdtemp(prefix="srv-"), "resume-journal", [("verification", "regles", self.rules), ("construction", "compilation", self.compile), ("tests", "tests", self.tests), ("paquet", "verification-paquet", self.package)], self.slow, "Resume d'un journal")
+        self.lab = gitlab.GitLab(tempfile.mkdtemp(prefix="srv-"), "resume-journal", self.jobs(), self.slow, "Resume d'un journal")
         self.lab.host(self.folder)
         self.env = {"GITLAB_TOKEN": gitlab.TOKEN, "GITLAB_HOST": self.lab.url, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
         self.lab.wait()
 
     # les travaux de la CI
+    def jobs(self):
+        return [("verification", "regles", self.rules), ("construction", "compilation", self.compile), ("tests", "tests", self.tests), ("paquet", "verification-paquet", self.package)]
+
     def rules(self, folder):
         out = []
         for path in sorted((folder / "src").rglob("*.cs")):

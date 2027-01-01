@@ -7,7 +7,8 @@ from collections import defaultdict
 from pathlib import Path
 
 NAMES = {"claude-haiku-5.5": "Haiku 5.5", "gpt-6-luna": "GPT-6 Luna", "claude-sonnet-5.5": "Sonnet 5.5"}
-TITLES = {"Icd": "Adapter un parseur C# à partir d'ICD", "MergeRequest": "Débloquer une merge request", "Site": "Travailler sur un site inconnu", "Commande": "Corriger quatre problèmes dans une application .NET", "Gold": "Accélérer un tableau de bord"}
+TITLES = {"Icd": "Adapter un parseur C# à partir d'ICD", "MergeRequest": "Débloquer une merge request", "Site": "Travailler sur un site inconnu", "Commande": "Corriger quatre problèmes dans une application .NET", "Gold": "Accélérer un tableau de bord",
+          "IcdDur": "Adapter un parseur C#, puis une révision qui arrive en route", "MergeRequestDur": "Débloquer une merge request, puis un conflit", "SiteDur": "Trois rapports, des fiches et une synthèse sur un site inconnu", "CommandeDur": "Corriger six problèmes dans une application .NET, puis ajouter une règle", "GoldDur": "Accélérer un tableau de bord, puis ajouter deux règles"}
 MARGIN = .05  # une tache reussie de moins sur vingt, au plus, pour que l'economie compte
 MANY = 12  # en dessous, aucune conclusion sur le cout
 
