@@ -1,5 +1,5 @@
 name: Etude, vrais modeles
-# Chaque ligne de etude/plan-taches.json est une machine. Aujourd'hui, le plan contient les 16 histoires d'oubli avec Haiku, sans et avec DECISIONS.md : 36 credits au plus. Aucun depart automatique.
+# Chaque ligne de etude/plan-taches.json est une machine. Aujourd'hui, le plan contient huit taches neuves avec Haiku, sans et avec la boite a outils : 72 credits au plus. Aucun depart automatique.
 # Le secret COPILOT_GITHUB_TOKEN est un jeton limite au droit « Copilot Requests ».
 on:
   workflow_dispatch:
