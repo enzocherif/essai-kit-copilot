@@ -10,7 +10,7 @@
 | Site inconnu | 44,9 | **22,8** | −49 % |
 | Application .NET | **47,6** | 51,0 | +7 % |
 | Tableau de bord | 35,7 | **26,2** | −27 % |
-| **Total** | 152,1 | **119,1** | **−22 %** |
+| **Total** | 152,0 | **119,0** | **−22 %** |
 
 - **Pas de doublon sur le site**, le défaut vu avec Haiku. Un seul essai ne dit pas s'il est vraiment corrigé.
 - **Application .NET** : Copilot n'a utilisé aucune commande de la boîte à outils, et n'a rien gagné.
