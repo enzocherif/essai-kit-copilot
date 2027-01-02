@@ -53,7 +53,8 @@ def read(path):
                     price = {str(d.get("tokenType")): number(d.get("costPerBatch")) / (number(d.get("batchSize")) or 1)
                              for d in (usage.get("copilotUsage") or {}).get("tokenDetails") or []}
                     calls.append({
-                        "when": moment(item["timestamp"]), "agent": agent or str(data.get("agentId") or ""), "model": str(usage.get("model") or "?"),
+                        "when": moment(item["timestamp"]), "agent": agent or str(data.get("agentId") or ""),
+                        "sub": bool(agent or data.get("agentId")) or "agent" in str(usage.get("interactionType") or "").replace("conversation-agent", ""), "model": str(usage.get("model") or "?"),
                         "input": number(usage.get("inputTokens")), "cached": number(usage.get("cacheReadTokens")),
                         "written": number(usage.get("cacheWriteTokens")), "output": number(usage.get("outputTokens")),
                         "thinking": number(usage.get("reasoningTokens")), "effort": str(usage.get("reasoningEffort") or ""),

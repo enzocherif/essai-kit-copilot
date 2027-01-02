@@ -41,7 +41,7 @@ L'installation finit par **ce que Copilot pourra faire sur ce PC**, et ce qu'il 
 | Presque tout | agent **Eco**, modèle **Haiku** |
 | Travail répété sur un site web | **Eco**, plutôt qu'un navigateur piloté par un serveur MCP : −66 % de crédits sur quatre longues tâches (de −28 à −76 %). Relire ce qu'il a créé : dans un essai sur quatre, il avait fait des doublons. Corrigé depuis, pas remesuré |
 | Écrire une grosse fonction dans un gros projet | **Eco** convient, mais n'en attendez pas d'économie : aucune dans nos essais |
-| Architecture, plusieurs langages, erreur qui résiste | agent **Expert** (Sonnet, sinon Opus) |
+| Architecture, plusieurs langages, erreur qui résiste | agent **Expert** (Sonnet) |
 | Gros journal, CSV, JSON, Excel | agent **Donnees** : un script lit le fichier, pas le modèle. Ou, sans aucun crédit : `python .github/eco/apercu.py FICHIER`, avec `--sans-valeurs` si le contenu est confidentiel |
 | Relire un document Markdown | **Eco**. Ou, sans aucun crédit : `python .github/eco/relire.py FICHIER.md` |
 | Faire relire un gros changement | un **nouveau chat**, agent **Verifier**, avec la demande d'origine |

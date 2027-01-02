@@ -1,6 +1,7 @@
 ---
 name: Donnees
 description: Large logs, CSV, Excel, and exports. Parse, count, compare, find what is abnormal.
+model: claude-haiku-5.5
 tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---

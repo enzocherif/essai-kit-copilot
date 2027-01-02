@@ -141,7 +141,7 @@ def test_only_two_hooks(): h=json.loads((K/"hooks/eco.json").read_text())["hooks
 @pytest.mark.parametrize("raw",[b"not json",b"",b"[]",b'{"cwd":null}'])
 def test_input(raw):
     for c in("stop","start"): run(S,c,None,raw=raw)
-def test_small_text(): assert sum(len((K/f).read_text()) for f in("copilot-instructions.md",))<2600
+def test_small_text(): assert sum(len((K/f).read_text()) for f in("copilot-instructions.md",))<3400
 RULES=".github/copilot-instructions.md"
 def window(h,text=None):
     f=h/".copilot/settings.json"

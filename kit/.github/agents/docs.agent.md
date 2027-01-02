@@ -1,6 +1,7 @@
 ---
 name: Docs
 description: Markdown and technical documents. Write, shorten, update, find what is out of date.
+model: claude-haiku-5.5
 tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---

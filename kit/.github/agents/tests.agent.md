@@ -1,6 +1,7 @@
 ---
 name: Tests
 description: Add the tests that are missing, or repair failing or unstable ones.
+model: claude-haiku-5.5
 tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---

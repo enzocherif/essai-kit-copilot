@@ -26,6 +26,8 @@ Quoi changer, du plus utile au moins utile
 - `python` inconnu ? Essayer `py -3`.
 - « Aucune conversation » : Copilot tourne en mode **Local** sur ce PC, ou n'a pas servi.
 
+**Le bilan du mois** : `python bilan.py`. Il donne la part de chaque modèle, et le prix calculé si le travail facile passait à Haiku. C'est un calcul, pas une mesure.
+
 ## 2. Vérifier la relecture automatique des pull requests
 
 **C'est peut-être votre plus gros poste, et il ne se voit pas sur votre PC.**
@@ -85,8 +87,20 @@ Un modèle fort coûte **20 à 40 fois** plus par mot qu'un modèle rapide.
 
 <sub>Dollars par million de tokens (un token : environ trois quarts de mot). Page « Models and pricing » de GitHub, copie du 10 décembre 2026. Au-delà de 100 000 tokens dans une même conversation, Haiku passe à un tarif 5 fois plus cher. À revérifier, ces prix changent souvent.</sub>
 
-- **Haiku d'abord.** Sur nos 14 demandes difficiles, Haiku a réussi 31 essais sur 36 du premier coup, Sonnet 13 sur 14. Essais faits en dehors de Copilot, sur de petits projets.
-- **Sonnet ou Opus dès le départ** pour l'architecture, un changement qui traverse plusieurs parties, ou après un échec.
+- **Le modèle est écrit dans l'agent** : Eco et les agents par domaine prennent Haiku, Expert et Verifier prennent Sonnet. Jamais Opus sans que vous le choisissiez.
+- **Si vous étiez en Auto ou en Fusion** : choisir l'agent ne suffit peut-être pas. Regarder le nom du modèle sous la première réponse. S'il n'est pas bon, le choisir à la main.
+
+**Quand NE PAS prendre Haiku**
+
+| Situation | Pourquoi | Prendre |
+|---|---|---|
+| Règle métier subtile, sans exemple chiffré : dates, délais, arrondis, droits | Dans nos essais, les tests étaient verts et la règle était fausse. 12 essais sur 12 ont demandé au moins une relance | Expert, ou donner d'abord trois exemples avec leur résultat |
+| Personne ne pourra vérifier le résultat, ni un test ni un coup d'œil | Une erreur passerait sans bruit | Expert |
+| Architecture, changement qui traverse plusieurs parties | Une mauvaise décision coûte plus que des crédits | Expert |
+| Vous avez dit deux fois « c'est faux » sur le même point | Haiku défend parfois son erreur | **Nouveau chat** avec Expert : la demande, le bon résultat, ce qui a échoué |
+| Conversation de plus de 100 000 tokens | Haiku y coûte 5 fois plus | Nouveau chat, même modèle |
+| Votre temps presse | Haiku a mis environ deux fois plus de temps sur la plus grosse tâche | Expert |
+
 - **Effort de réflexion : bas pour une demande simple, normal sinon.** Avec Haiku et la boîte à outils, l'effort bas a fait passer l'économie de 27 à 38 % sur 60 demandes courtes, avec autant de bonnes réponses (59). Pas essayé sur de longues tâches. Le modèle écrit moins, et l'écrit est le plus cher.
 - **Vérifier le nom du modèle** sous la réponse, avec la souris. Si le vôtre n'est pas ouvert à votre compte, Copilot peut en prendre un autre sans le dire.
 
@@ -107,7 +121,7 @@ Sans rien installer : dans **Configure Tools**, décocher ce qui ne sert pas (na
 | Demande floue | Tout est à refaire | Donner un exemple du résultat attendu |
 | Boucle | L'agent relance la même commande | L'arrêter, donner l'information qui manque |
 
-**Une grosse tâche au meilleur prix** : un chat avec **Expert** (modèle fort) pour décider et écrire un plan dans un fichier, puis un nouveau chat avec **Eco** (modèle rapide) pour réaliser ce plan. Le modèle cher écrit peu, l'autre écrit beaucoup.
+**Une grosse tâche au meilleur prix** : un seul modèle du début à la fin. **Ne pas faire écrire le plan par Expert pour le faire réaliser par Eco** : le modèle cher lit alors tout le projet. Dans nos essais, le premier quart de ses appels a coûté plus que la tâche entière avec Haiku, 4 fois sur 5. Exception : une question courte à Expert, avec les faits utiles déjà dans le message.
 
 ## Et votre budget ?
 

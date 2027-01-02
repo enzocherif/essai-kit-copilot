@@ -1,6 +1,7 @@
 ---
 name: Azure
 description: Azure resources, Bicep or Terraform, pipelines, app settings.
+model: claude-haiku-5.5
 tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
