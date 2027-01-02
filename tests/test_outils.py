@@ -177,9 +177,13 @@ def test_rules_between_documents_come_first():
     """Une phrase qui dit quel document l'emporte est montree avant les differences ; un silence n'est pas annonce comme une suppression."""
     import documents as d
     yes = ["In case of conflict, this document takes precedence over the generic specification.", "Messages not described in this document are unchanged and remain as defined in the generic ICD.",
-           "Les messages non cités restent ceux de la spécification générique.", "Un message absent de l'ICD du projet suit l'ICD générique.", "Le présent document annule et remplace la version B."]
-    no = ["The priority of the message is 3.", "Ce document décrit les messages.", "Le train suit la voie.", "Each revision of the software follows the same process."]
-    assert [p for _, p in d.precedence([("x", "\n".join(yes + no))])] and set(p for _, p in d.precedence([("x", "\n".join(yes + no))])) == set(yes)
+           "Les messages non cités restent ceux de la spécification générique.", "Un message absent de l'ICD du projet suit l'ICD générique.", "Le présent document annule et remplace la version B.",
+           "For everything else, see the generic ICD.", "Ce document complète l'ICD générique.", "Messages not listed here are not used in this project.", "This document only lists differences.", "Pour le reste, se reporter au document générique."]
+    no = ["The priority of the message is 3.", "Ce document décrit les messages.", "Le train suit la voie.", "Each revision of the software follows the same process.", "The sensor sends one message every second."]
+    found = {p for _, p in d.precedence([("x", "\n".join(yes + no))], 50)}
+    assert found == set(yes), (found - set(yes), set(yes) - found)
+    noise = [f"The ERROR version field {n} overrides the previous standard value." for n in range(9)]
+    assert yes[1] in [p for _, p in d.precedence([("x", "\n".join(noise + yes[1:2]))])] and d.precedence([("x", "| Regle |\n| --- |\n| " + yes[3] + " |")])
     out = d.compare("# A\n\n## 1 Un\n\ntexte un\n\n## 2 Deux\n\ntexte deux\n", "# A\n\n## 1 Un\n\ntexte un\n")
     assert "ABSENTES DE B : 1" in out
 
@@ -204,6 +208,8 @@ def test_search_finds_titles_and_reading_is_limited(tmp_path):
     (tmp_path / "a.md").write_text("# A\n\n## 2.3 Message Heartbeat\n\nEvery second.\n\n## 9 Long\n\n" + "une ligne assez longue pour remplir\n\n" * 3000, encoding="utf-8")
     assert "Message Heartbeat" in run_documents("chercher", tmp_path, "Heartbeat")
     short = run_documents("lire", tmp_path, "a", "9")
+    (tmp_path / "b.md").write_text("# B\n\n## 1 Bloc\n\n" + "x" * 30000, encoding="utf-8")
+    assert len(run_documents("lire", tmp_path, "b", "1")) > 15000
     assert len(short) < 17000 and "COUPE ICI" in short and len(run_documents("lire", tmp_path, "a", "9", "--tout")) > 90000
 
 
@@ -212,4 +218,7 @@ def test_a_file_name_is_never_a_command(tmp_path):
     import temoin
     bad = tmp_path / "$(touch PIRATE).txt"
     bad.write_text("bonjour", encoding="utf-8")
-    assert temoin.run({"commande": "cat {entree}"}, bad, tmp_path) == (b"bonjour", "") and not (tmp_path / "PIRATE").exists()
+    assert temoin.run({"commande": "cat {entree}"}, bad, tmp_path) == (b"bonjour", "")
+    for command in ('cat "{entree}"', "cat '{entree}'"):
+        assert temoin.run({"commande": command}, bad, tmp_path) == (b"bonjour", "")
+    assert "sans guillemets" in temoin.run({"commande": 'cat "x/{entree}"'}, bad, tmp_path)[1] and not (tmp_path / "PIRATE").exists()

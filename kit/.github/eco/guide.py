@@ -99,7 +99,7 @@ def documents(project):
 - `{py} .github/eco/documents.py chercher FOLDER WORDS`: the lines that contain every word, with their document and section.
 - `{py} .github/eco/documents.py lire FOLDER DOCUMENT SECTION`: one section, by number or title.
 
-The comparison starts with the sentences that say which document wins, when it finds some: follow them. Otherwise the project's document completes the generic one: it wins where it speaks, and what it does not mention is NOT unknown, the generic definition applies. Archives, drafts and meeting notes do not count, but say so when they disagree. List every contradiction in your answer, with what you chose: do not stop to ask.
+The comparison starts with the sentences that say which document wins, when it finds some: follow them. If it finds none, read the introduction of the project's document and the general rules. If they say nothing either, the project's document completes the generic one: it wins where it speaks, and what it does not mention is NOT unknown, the generic definition applies. Between two full revisions of one document, absent means removed. Archives, drafts and meeting notes do not count, but say so when they disagree. List every contradiction in your answer, with what you chose: do not stop to ask.
 Images and diagrams are not converted: say which ones matter and were not read.{pdf}"""
 
 
@@ -171,12 +171,6 @@ def parser(project):
 To check the new project: run the program on one real file, look at the output with `{py} .github/eco/apercu.py OUTPUT`, then compare a few values with the specification by hand, field by field, including byte order, sign and scale. Once is enough: do not write a second parser to check the first.
 {UNKNOWN}
 When the user only asks to run the program, run it and give its counts. If an unusual share is unknown or rejected, say so first."""
-
-
-def notes():
-    """Dans .git, donc jamais dans un commit. Dans un worktree ou un sous-module, .git n'est pas un dossier."""
-    done = subprocess.run(["git", "rev-parse", "--git-path", "notes-eco.md"], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
-    return done.stdout.strip() or ".git/notes-eco.md"
 
 
 def company_rules():

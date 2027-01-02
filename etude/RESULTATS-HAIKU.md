@@ -20,7 +20,7 @@
 
 ## Les trois échecs, relus à la main
 
-1. **Parseur, numéro 1011, avec la boîte à outils.** Copilot a ignoré les messages absents de l'ICD du projet. Or l'ICD-000 dit qu'ils suivent le générique. Il l'a maintenu malgré six relances.
+1. **Parseur, numéro 1011, avec la boîte à outils.** Copilot a ignoré les messages absents de l'ICD du projet. Or l'ICD-000 dit qu'ils suivent le générique. Il a ajouté un seul message, puis maintenu son erreur pendant cinq relances.
 2. **Site, numéro 1011, avec la boîte à outils.** Son script a pris un envoi réussi pour un échec, et a créé quatre fiches en double. Il l'a dit de lui-même.
 3. **Site, numéro 1011, sans.** Le site lui a refusé la connexion, et il a atteint le plafond de 12 crédits. Son coût réel est donc plus élevé.
 

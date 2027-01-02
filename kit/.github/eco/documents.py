@@ -604,6 +604,9 @@ def load(folder, name=None):
 START = "(debut) "
 
 
+OLD = r"archive|ancien|obsolete|perime|\bold\b|backup"
+
+
 def group(folder, name):
     """Un document, ou tous ceux d'un sous-dossier. Les archives sont laissees de cote, et c'est dit."""
     texts, start = load(folder), name.replace("\\", "/").strip("/") + "/"
@@ -611,7 +614,7 @@ def group(folder, name):
     if not inside:
         found = next(iter(load(folder, name).items()))
         return (*found, [found[0]], [found])
-    old = [n for n in inside if re.search(r"archive|ancien|obsolete|perime|\bold\b|backup", flat(n[len(start):]))]
+    old = [n for n in inside if re.search(OLD, flat(n[len(start):]))]
     kept = {n: t for n, t in inside.items() if n not in old or len(old) == len(inside)}
     label = f"{start} ({len(kept)} documents)" + (f", sans les archives : {', '.join(old)}" if len(kept) < len(inside) else "")
     parts = [(n, t if t.lstrip().startswith("#") or len(kept) == 1 else f"# {START if re.search(r'^#+ ', t, re.M) else ''}{Path(n).stem}\n\n{t}") for n, t in kept.items()]  # le debut d'un document n'est pas la suite du precedent
@@ -996,25 +999,28 @@ def changed(x, y, around=6):
     return [(cut(a, i1, i2), cut(b, j1, j2)) for i1, i2, j1, j2 in groups if glued(a[i1:i2]) != glued(b[j1:j2]) or re.fullmatch("[-\u2212\u2013]", "".join(a[i1:i2] + b[j1:j2])) and (b[j2:j2 + 1] or [""])[0][:1].isdigit()]
 
 
-SILENCE = r"\b(?:absente?s?|missing|omitted|(?:not|non|n'est pas|ne sont pas) (?:described|listed|defined|specified|mentioned|decrite?s?|mentionnee?s?|definie?s?|liste?e?s?|citee?s?)|unless|sauf (?:si|mention)|autres?|other|remaining|else|le reste)\b"
-WINS = r"\b(?:prevaut|prevalent|l'emporte\w*|remplace(?:nt)?|annule(?:nt)?|supersedes?|superseded|overrides?|prevails?|takes? precedence|priorit\w+|ordre de preseance|order of precedence|replaces?)\b"
+DOCUMENT = r"\b(?:documents?|icds?|specifications?|revisions?|versions?|annexe?s?|appendix|generi\w+|standards?|normes?|projects?|projets?|baseline|herein|contract|contrat)\b"
+SILENCE = r"\b(?:absente?s?|missing|omitted|(?:not|non|n'est pas|ne sont pas|n'y sont pas) (?:explicitly |explicitement )?(?:described|listed|defined|specified|mentioned|covered|included|changed|modified|decrite?s?|mentionnee?s?|definie?s?|liste?e?s?|citee?s?|traitee?s?|modifiee?s?)|unless|sauf (?:si|mention|indication)|sauf|except|autres?|others?|remaining|everything else|anything else|tout le reste|le reste|pour le reste)\b"
+KEEPS = r"\b(?:suit|suivent|s'applique\w*|restent?|demeurent?|valables?|ne changent? pas|inchangee?s?|conformes?|identiques?|voir|se (?:referer|reporter)|appl(?:y|ies)|remains?|unchanged|follows?|as (?:defined|described|specified|stated|in)|see|refer|identical|not (?:used|applicable|supported|implemented)|(?:non|pas) (?:utilise|applicable)\w*|removed|deleted|withdrawn|supprimee?s?|retiree?s?|n'existent pas)\b"
+WINS = r"\b(?:prevaut|prevalent|prime(?:nt)?|l'emporte\w*|remplace(?:nt)?|annule(?:nt)?|fait foi|font foi|complete(?:nt)?|complements?|supplements?|amends?|supersedes?|superseded|overrides?|prevails?|takes? precedence|ordre de (?:priorite|preseance)|order of (?:precedence|priority)|priorite des documents|replaces?)\b"
 ONLY = r"\b(?:only|uniquement|seulement|ne (?:decrit|contient|liste|donne) que)\b.*\b(?:differences?|ecarts?|modifications?|changes?|deltas?)\b"
-KEEPS = r"\b(?:suit|suivent|s'applique\w*|restent?|ne changent? pas|inchangee?s?|conformes?|appl(?:y|ies)|remains?|unchanged|follows?)\b"
 
 
 def precedence(docs, limit=6):
-    """Les phrases qui disent quel document l'emporte, ou ce qui vaut quand un document se tait : [(document, phrase)]."""
-    best = []
+    """Les phrases qui parlent de la priorite entre documents, ou de ce qui vaut quand l'un se tait : [(document, phrase)]. Une aide, pas une preuve."""
+    best = {}
     for name, text in docs:
         for line in text.split("\n"):
-            if line.startswith(("|", "#")):
+            if line.startswith("#") or re.fullmatch(RULE, line):
                 continue
-            for phrase in re.split(r"(?<=[.;!?])\s+", line):
-                low = flat(phrase)
-                score = bool(re.search(r"\b(?:document|icd|specification|revision|version|annexe?|appendix|generi\w+|standard|norme)\b", low)) * (2 * bool(re.search(WINS, low)) + 2 * bool(re.search(SILENCE, low) and re.search(KEEPS, low)) + 2 * bool(re.search(ONLY, low)))
-                if score and 20 < len(phrase) <= 400 and phrase not in [p for _, _, p in best]:
-                    best.append((-score, name, phrase.strip()))
-    return [(name, phrase) for _, name, phrase in sorted(best, key=lambda x: x[0])[:limit]]
+            for piece in cells(line) if line.startswith("|") else [line]:
+                for phrase in re.split(r"(?<=[.;!?])\s+", piece):
+                    low = flat(phrase)
+                    words = re.findall(DOCUMENT, low)
+                    score = 4 * bool(re.search(SILENCE, low) and re.search(KEEPS, low)) + 4 * bool(re.search(ONLY, low)) + bool(re.search(WINS, low)) * (3 if len(words) > 1 else 1)
+                    if words and score and 20 < len(phrase) <= 400:
+                        best.setdefault(low, (-score, name, phrase.strip()))
+    return [(name, phrase) for _, name, phrase in sorted(best.values(), key=lambda x: x[0])[:limit]]
 
 
 def compare(old_text, new_text, everything=False, parts=(), old_parts=()):
@@ -1169,15 +1175,18 @@ def main():
         hit = [(t, b) for t, b in parts if t == wanted or leaf(t) == wanted or leaf(t).split(" ")[0].rstrip(".") == wanted] or [(t, b) for t, b in parts if flat(wanted) in flat(leaf(t))] or [(t, b) for t, b in parts if flat(wanted) in flat(t)]
         shown = "\n\n".join(f"## {t}\n" + "\n".join(b) for t, b in hit[:5])
         if len(shown) > READ and not a.tout:
-            shown = shown[:shown.rfind("\n", 0, READ)] + f"\n[COUPE ICI, {len(shown)} caracteres en tout. Utiliser `chercher` avec un mot, ou ajouter --tout]"
+            stop = shown.rfind("\n", READ // 2, READ)
+            shown = shown[:stop if stop > 0 else READ] + f"\n[COUPE ICI, {len(shown)} caracteres en tout. Utiliser `chercher` avec un mot, ou ajouter --tout]"
         print(shown + (f"\n\n[{len(hit)} sections correspondent, 5 affichees : preciser le titre]" if len(hit) > 5 else "") or "Section introuvable. Sections :\n" + "\n".join(leaf(t) for t, _ in parts))
     elif a.action == "comparer" and len(a.mots) == 2:
         x, y = (group(a.dossier, m) for m in a.mots)
-        rules = precedence([*x[3], *y[3]])
-        rules = "REGLES ENTRE DOCUMENTS, trouvees dans le texte, a suivre avant tout le reste\n" + "\n".join(f"  - {n} : « {p} »" for n, p in rules) + "\n\n" if rules else ""
+        rules = precedence([(n, t) for n, t in load(a.dossier).items() if not re.search(OLD, flat(n)) or n in x[2] + y[2]])
+        rules = ("PHRASES SUR LA PRIORITE ENTRE DOCUMENTS (recherche automatique, a verifier)\n" + "\n".join(f"  - {n} : « {p} »" for n, p in rules) if rules else "Aucune phrase sur la priorite entre documents trouvee automatiquement : lire l'introduction de B et les regles generales.") + "\n\n"
         text = compare(x[1], y[1], a.tout, y[3], x[3])
         if "ABSENT DE B" in text or "ABSENTES DE B" in text:
             rules = "ABSENT DE B ne veut pas dire retire. Si B complete A (un projet, des modifications), ce qui manque reste valable tel que dans A. Si B remplace A en entier, c'est retire. Trouver la phrase qui le dit avant d'ecrire du code.\n\n" + rules
+        else:
+            rules = rules if "«" in rules else ""
         text = f"De A = {x[0]}\na  B = {y[0]}\n\n{rules}{text}"
         if len(text) > LONG and not a.tout:  # tout afficher couterait plus cher que de chercher dedans
             full, cut = a.dossier / ".documents/comparaison.txt", text.rfind("\n[", 0, LONG)

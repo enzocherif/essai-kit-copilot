@@ -178,7 +178,7 @@ def main(names):
             print(f"{name} : fichier introuvable")
             continue
         start = path.read_bytes()[:4096]
-        if start.startswith(b"PK") or b"\0" in start and not start.startswith((b"\xff\xfe", b"\xfe\xff")) or start.startswith(b"%PDF"):
+        if start.startswith(b"PK\x03\x04") or b"\0" in start and not start.startswith((b"\xff\xfe", b"\xfe\xff")) or start.startswith(b"%PDF"):
             print(f"{name} : ce n'est pas un fichier texte, rien n'a ete relu. Pour Word, Excel ou PDF : documents.py preparer DOSSIER, puis relire le texte dans DOSSIER/.documents")
             continue
         count, found = check(path)

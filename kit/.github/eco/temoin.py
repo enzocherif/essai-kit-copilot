@@ -78,7 +78,10 @@ def run(item, source, root):
         if os.name == "nt" and "%" in str(source):
             return None, "nom de fichier refuse : le terminal de Windows interprete le signe %. Le renommer"
         quote = (lambda p: f'"{p}"') if os.name == "nt" else (lambda p: shlex.quote(str(p)))  # un nom de fichier ne doit jamais devenir une commande
-        command = item["commande"].replace("{entree}", quote(source)).replace("{sortie}", quote(target))
+        plain = re.sub(r"""(["'])(\{entree\}|\{sortie\})\1""", r"\2", item["commande"])  # les guillemets sont mis ici, selon le terminal
+        if re.search(r"""["'][^"'\s]*\{(?:entree|sortie)\}|\{(?:entree|sortie)\}[^"'\s]*["']""", plain):
+            return None, "ecrire {entree} et {sortie} seuls, sans guillemets ni texte colle"
+        command = plain.replace("{entree}", quote(source)).replace("{sortie}", quote(target))
         try:
             done = subprocess.run(command, shell=True, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=item.get("secondes", 600))
         except subprocess.TimeoutExpired:

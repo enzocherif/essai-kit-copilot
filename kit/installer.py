@@ -414,6 +414,8 @@ def main():
         if left.is_file() and known[key] == sha(content(left)):
             left.unlink()
             print(f"retire       {left} (ancienne version)")
+        elif left.is_file() and known[key]:
+            print(f"GARDE        {left} : vous l'aviez modifie, et il ne sert plus. A supprimer a la main si vous n'en voulez plus.")
     for old in sorted((project / ".github/agents").glob("mcp-*.agent.md")):
         name = old.name[4:-9]
         if "Your caller pays" not in old.read_text(encoding="utf-8-sig", errors="replace"):

@@ -6,7 +6,7 @@ Pour que la boîte à outils serve à toutes les équipes, quels que soient le l
 
 **Corrigé après l'étude et une relecture extérieure**
 
-- **Absent ne veut plus dire retiré.** `documents.py comparer` montre d'abord les phrases qui disent quel document l'emporte. Dans l'étude, Copilot avait ignoré la moitié des messages parce que le document du projet n'en parlait pas.
+- **Absent ne veut plus dire retiré.** `documents.py comparer` montre d'abord les phrases qui disent quel document l'emporte. Dans l'étude, Copilot avait une fois ignoré plus de la moitié des trames, parce que le document du projet n'en parlait pas.
 - **Plus de doublons sur un site** : ce qui crée ou envoie n'est jamais relancé en boucle. Dans l'étude, un script avait créé quatre fiches en trop.
 - **Quand vous dites deux fois que c'est faux**, Copilot doit revenir à la source, pas répéter son explication.
 - **Sécurité** : dans `temoin.py`, un nom de fichier piégé pouvait lancer une commande. `mcp_econome.py` refuse les outils que vous n'avez pas choisis.
