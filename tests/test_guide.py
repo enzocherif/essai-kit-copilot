@@ -103,8 +103,8 @@ def test_every_command_exists(pc):
             assert word in source.read_text(encoding="utf-8"), (script, word)
         seen.add(script)
     assert {"documents", "apercu", "attendre_ci", "temoin", "relire", "guide"} <= seen
-    named = re.search(r"TOPIC is (.*)", (KIT / ".github/copilot-instructions.md").read_text(encoding="utf-8"))[1]
-    assert set(re.findall(r"`(\w+)`", named)) <= set(G.TOPICS)
+    named = re.search(r"Four kinds of work (.*)", (KIT / ".github/copilot-instructions.md").read_text(encoding="utf-8"))[1]
+    assert set(re.findall(r"\(`(\w+)`\)", named)) == {"documents", "data", "pipeline", "website"}
 
 
 def test_company_block_is_told_not_avoided(pc, monkeypatch):

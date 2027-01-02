@@ -100,7 +100,8 @@ def documents(project):
 - `{py} .github/eco/documents.py lire FOLDER DOCUMENT SECTION`: one section, by number or title.
 
 The comparison starts with the sentences that say which document wins, when it finds some: follow them. If it finds none, read the introduction of the project's document and the general rules. If they say nothing either, the project's document completes the generic one: it wins where it speaks, and what it does not mention is NOT unknown, the generic definition applies. Between two full revisions of one document, absent means removed. Archives, drafts and meeting notes do not count, but say so when they disagree. List every contradiction in your answer, with what you chose: do not stop to ask.
-Images and diagrams are not converted: say which ones matter and were not read.{pdf}"""
+Images and diagrams are not converted: say which ones matter and were not read.{pdf}
+If the request is then to change an existing parser from these documents: `{py} .github/eco/guide.py parser`, before you touch the code."""
 
 
 def data(project):

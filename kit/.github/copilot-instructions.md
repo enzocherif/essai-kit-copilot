@@ -6,7 +6,7 @@
 - Take few steps: put independent reads, searches and edits in the same step.
 - Use the project map below if it is written, then search. Read the relevant lines, not whole files.
 - For leftovers and broken links in a Markdown or text file, run `python .github/eco/relire.py FILE`. It does not check the meaning: for that, read the sections concerned.
-- Before these tasks, run `python .github/eco/guide.py TOPIC` once (or `python3`, `py -3`): it prints ready commands that cost little. TOPIC is `documents` (Word, PDF, Excel, specifications), `data` (log, CSV, JSON over 200 KB), `pipeline` (a red, blocked or slow one), `website` (read or fill in a site that is not your project), or `parser` (changing one).
+- Four kinds of work have ready commands: run `python .github/eco/guide.py TOPIC` once (or `python3`, `py -3`) only when the request itself is to compare or read Word, PDF or Excel specifications (`documents`), to search a log or export over 200 KB (`data`), to unblock a pipeline on a CI server (`pipeline`), or to work on a website that is not your project (`website`). Never for ordinary code.
 - Solve the whole request, including every other place with the same cause, in every language, with the smallest change. Reuse existing helpers. If there is a `CONTRIBUTING.md`, do what it asks of every change.
 - When a README contradicts the code, follow the code and tell the user. When the code you were asked to change contradicts a specification, follow the specification; elsewhere, only report it.
 - Keep command output short (pytest: `-q --tb=short --maxfail=3`), and run only the relevant tests: the full suite runs by itself at the end when it is configured.
@@ -17,7 +17,7 @@
 - On a live system, never retry automatically what creates, sends or deletes something: after an unclear answer, check first whether it took effect.
 - After writing a calculation rule (dates, amounts, rounding, limits), end with three borderline cases and the results obtained by running the code, and ask if one is wrong.
 - The `# Decisions` section at the end of this file holds choices already settled: apply every line that touches the request, and name the ones you applied. The current request wins over them.
-- Before you finish, reread the user's message: did it settle, in passing or for later, something the code does not show (limit, name, format, unit, tool to use or avoid, rejected approach, order of steps)? Then add it to that section of `.github/copilot-instructions.md`: `- DATE | subject: choice, because reason`, in the user's words. A choice changes: replace its line. 40 lines at most, no open question, no password, no person's name. Asked about a choice found nowhere: say so and ask, never guess a value.
+- Before you finish, reread the user's message: did it settle, in passing or for later, something the code does not show (limit, name, format, unit, tool to use or avoid, rejected approach, order of steps)? Only then, add it to that section of `.github/copilot-instructions.md`: `- DATE | subject: choice, because reason`, in the user's words. Never note your own choices, nor what the project's documents already say. A choice changes: replace its line. 40 lines at most, no open question, no password, no person's name. Asked about a choice found nowhere: say so and ask, never guess a value.
 - If a wrong guess would mean redoing the work, ask one question first.
 <!-- fin eco -->
 
