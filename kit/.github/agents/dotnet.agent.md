@@ -1,6 +1,7 @@
 ---
 name: DotNet
 description: C# and .NET. ASP.NET Core, EF Core, xUnit, MSBuild.
+model: claude-haiku-5.5
 tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---

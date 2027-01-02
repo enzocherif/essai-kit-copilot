@@ -1,3 +1,4 @@
 [
-{"nom": "sonnet-neuve", "args": "--modele claude-sonnet-5.5 --bras sans avec --taches Neuve --graines 1021 --par-tache 240 --max-credits 480"}
+{"nom": "neuves-1", "args": "--modele claude-haiku-5.5 --bras sans avec --taches NeuveProrata NeuveConges NeuveReleves NeuvePagination --graines 2002 --par-tache 9 --max-credits 36"},
+{"nom": "neuves-2", "args": "--modele claude-haiku-5.5 --bras sans avec --taches NeuveMigration NeuveConstruction NeuveReprise NeuveIncident --graines 2002 --par-tache 9 --max-credits 36"}
 ]

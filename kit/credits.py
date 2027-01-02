@@ -16,6 +16,9 @@ from datetime import datetime
 from pathlib import Path
 
 
+HAIKU_MORE = 1.9  # 5 taches faites par les deux modeles : 30,4 credits Haiku contre 16,2 pour les tokens de Sonnet au prix de Haiku
+
+
 def number(text):
     text = re.sub(r"\s", "", text or "")
     if "," in text and "." in text:  # the last sign is the decimal one: 1.234,5 or 1,234.5
@@ -74,6 +77,21 @@ def load(path, me):
     return rows, ignored, others
 
 
+def replay(rows):
+    """{modele fort: (credits payes, rejoue au plus bas, rejoue au plus haut)}. Le rapport ne dit pas si « input » contient deja le cache : on fait
+    les deux calculs. Un modele est « fort » s'il coute plus de 3 fois Haiku pour les memes tokens."""
+    sums = defaultdict(lambda: [0.0] * 4)
+    for _, _, model, credits, fresh, written, cached, sku in rows:
+        if not re.search(r"review", f"{sku} {model}", re.I) and fresh + written > 0:
+            sums[model] = [a + b for a, b in zip(sums[model], (credits, fresh, written, cached))]
+    out = {}
+    for model, (paid, fresh, written, cached) in sums.items():
+        both = sorted((new * 12.5 + cached + written * 50) / 1e6 for new in (max(fresh - cached, 0), fresh))
+        if "haiku" not in model.lower() and paid > 3 * both[1]:
+            out[model] = (paid, *both)
+    return out
+
+
 def table(title, totals, total, limit=12):
     print(f"\n{title}")
     ranked = sorted(totals.items(), key=lambda x: -x[1])
@@ -121,8 +139,15 @@ def main():
         ranked = sorted(users.values(), reverse=True)
         top = max(1, round(len(ranked) / 5))
         print(f"\n{len(ranked)} personnes. Les {top} plus gros usages font {sum(ranked[:top]) / total:.0%} du total.")
-    strong = sum(v for m, v in models.items() if "haiku" not in m.lower() and "mini" not in m.lower())
-    print(f"\nPart des modeles autres que Haiku et mini : {strong / total:.0%}. C'est le plafond de ce que le routage peut economiser.")
+    strong = replay(rows)
+    if strong:
+        paid, low, high = (sum(v[i] for v in strong.values()) for i in range(3))
+        print(f"\nGros modeles ({', '.join(sorted(strong))}) : {paid:.0f} credits, {paid / total:.0%} du total.")
+        print(f"CALCUL, PAS UNE MESURE : les memes tokens au prix de Haiku couteraient {low:.0f} a {high:.0f} credits. Dans nos essais, Haiku a demande "
+              f"{HAIKU_MORE} fois plus pour finir la meme sorte de travail : plutot {low * HAIKU_MORE:.0f} a {high * HAIKU_MORE:.0f}, reprises non comptees. Tout ne doit pas "
+              "passer a Haiku : voir FACTURE.md. Detail sur ce PC : python bilan.py")
+    elif not any(tokens):
+        print("\nCe rapport ne donne pas les tokens : impossible de rejouer la facture. Voir python bilan.py")
 
 
 if __name__ == "__main__":

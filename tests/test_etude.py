@@ -345,7 +345,7 @@ def test_third_setting(tmp_path):
 
 def test_the_plan_stays_in_the_budget():
     plan = json.loads((ROOT / "etude/plan-taches.json").read_text(encoding="utf-8"))
-    assert len(plan) == 1 and sum(float(m["args"].split()[-1]) for m in plan) <= 480 and all("--graines 1021 " in m["args"] for m in plan)
+    assert sum(float(re.search(r"--max-credits (\S+)", m["args"])[1]) for m in plan) <= 72
 
 
 def test_copilot_is_started_without_the_cmd(tmp_path, monkeypatch):

@@ -1,5 +1,5 @@
 name: Etude, vrais modeles
-# Chaque ligne de etude/plan-taches.json est une machine. Aujourd'hui, le plan contient la tache 6 avec Sonnet, sans et avec : 480 credits au plus. Aucun depart automatique.
+# Chaque ligne de etude/plan-taches.json est une machine. Aujourd'hui, le plan contient le dernier plan joue, huit taches neuves avec Haiku : plus de credits avant fevrier. Aucun depart automatique.
 # Le secret COPILOT_GITHUB_TOKEN est un jeton limite au droit « Copilot Requests ».
 on:
   workflow_dispatch:
@@ -79,7 +79,7 @@ jobs:
             11.0.x
       - run: npm install -g @github/copilot@1.0.129 @playwright/mcp@0.0.88 @playwright/cli@0.1.27
       - run: python -m pip install python-docx openpyxl pytest
-      - run: python -u -X utf8 etude/banc_long.py ${{ matrix.machine.args }} --sortie taches.jsonl
+      - run: python -u -X utf8 etude/${{ matrix.machine.programme || 'banc_long.py' }} ${{ matrix.machine.args }} --sortie taches.jsonl
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
       - if: always()

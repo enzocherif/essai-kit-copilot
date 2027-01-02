@@ -20,7 +20,7 @@ python diagnostic.py --jours 30
 python installer.py CHEMIN_DU_PROJET
 ```
 
-Vers la fin, vous devez lire « Installe : version 14.0 ».
+Vers la fin, vous devez lire « Installe : version 15.0 ».
 
 **Pour vous seul, dans un projet d'équipe** : ajouter `--perso`. Les fichiers restent sur votre PC et n'iront pas dans vos commits. L'installation essaie vos tests, ce qui peut durer longtemps sur un gros projet : `--sans-tests` l'évite.
 
@@ -28,7 +28,7 @@ L'installation finit par **ce que Copilot pourra faire sur ce PC**, et ce qu'il 
 
 **La dernière ligne importante est « CONTROLE FINAL ».** Si elle dit INACTIF, ou si vous lisez « Tests automatiques : DESACTIVES », vos tests n'ont pas été trouvés. Mettre leur commande dans `test_command`, dans `.github/eco/config.json` du projet. Sans elle, rien n'est contrôlé à la fin.
 
-**3. Dans VS Code** : ouvrir la **racine** du projet et l'approuver. Nouveau chat, puis en bas de la fenêtre : cible **Copilot** (pas Local), agent **Eco**, modèle **Haiku**. Si la liste des modèles propose une taille de contexte et un effort de réflexion, choisir **100K** et **bas** (Low).
+**3. Dans VS Code** : ouvrir la **racine** du projet et l'approuver. Nouveau chat, puis en bas de la fenêtre : cible **Copilot** (pas Local), agent **Eco**. Le modèle doit passer tout seul à **Haiku**, même si vous étiez en « Auto » ou en « Copilot Fusion » : vérifier son nom sous la zone de texte. Sinon, le choisir à la main. Si la liste des modèles propose une taille de contexte et un effort de réflexion, choisir **100K** et **bas** (Low).
 
 **4. Taper `/carte-projet`** une fois. Copilot écrit une carte de 30 lignes de votre projet. La relire : elle évite de chercher à chaque demande.
 
@@ -38,10 +38,13 @@ L'installation finit par **ce que Copilot pourra faire sur ce PC**, et ce qu'il 
 
 | Situation | Choix dans le chat |
 |---|---|
-| Presque tout | agent **Eco**, modèle **Haiku** |
+| Presque tout | agent **Eco** (Haiku) |
+| Haiku s'est trompé deux fois sur le même point | un **nouveau chat** avec **Expert**. Ne pas changer de modèle au milieu d'un chat : tout est relu au prix fort |
+| Vous tranchez un choix pour la suite | le dire, tout simplement. Copilot le note sous `# Decisions`, dans `.github/copilot-instructions.md`. S'il oublie : « note-le » |
+| Savoir où partent vos crédits | `python bilan.py` dans ce dossier, sans aucun crédit |
 | Travail répété sur un site web | **Eco**, plutôt qu'un navigateur piloté par un serveur MCP : −66 % de crédits sur quatre longues tâches (de −28 à −76 %). Relire ce qu'il a créé : dans un essai sur quatre, il avait fait des doublons. Corrigé depuis, pas remesuré |
 | Écrire une grosse fonction dans un gros projet | **Eco** convient, mais n'en attendez pas d'économie : aucune dans nos essais |
-| Architecture, plusieurs langages, erreur qui résiste | agent **Expert** (Sonnet, sinon Opus) |
+| Architecture, plusieurs langages, erreur qui résiste | agent **Expert** (Sonnet) |
 | Gros journal, CSV, JSON, Excel | agent **Donnees** : un script lit le fichier, pas le modèle. Ou, sans aucun crédit : `python .github/eco/apercu.py FICHIER`, avec `--sans-valeurs` si le contenu est confidentiel |
 | Relire un document Markdown | **Eco**. Ou, sans aucun crédit : `python .github/eco/relire.py FICHIER.md` |
 | Faire relire un gros changement | un **nouveau chat**, agent **Verifier**, avec la demande d'origine |

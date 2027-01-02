@@ -1,7 +1,7 @@
 ---
 name: Expert
 description: Strong model for complex work. Architecture, bugs that resisted a first fix, changes across several parts or languages.
-model: ['claude-sonnet-5.5', 'Claude Sonnet 5.5 (copilot)', 'claude-opus-5.5', 'Claude Opus 5.5 (copilot)']
+model: claude-sonnet-5.5
 tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---

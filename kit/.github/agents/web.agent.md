@@ -1,6 +1,7 @@
 ---
 name: Web
 description: HTML, CSS, and JavaScript. Pages, forms, calls to the API.
+model: claude-haiku-5.5
 tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---

@@ -30,7 +30,7 @@ from eco import SIGNAL, WEAK, execute  # noqa: E402
 from attendre_ci import is_error  # noqa: E402
 from guide import computer  # noqa: E402
 from detecter import all_groups, python_command, tracked  # noqa: E402
-VERSION = "14.0"
+VERSION = "15.0"
 MANIFEST = Path(".github/eco/manifest.json")
 RULES = Path(".github/copilot-instructions.md")
 BLOCK = re.compile(r"<!-- eco -->\n.*?<!-- fin eco -->\n", re.S)
@@ -62,7 +62,8 @@ def rules(mine, kit):
     """The user's instructions with the kit's block, up to date. Everything else is kept."""
     block = BLOCK.search(kit)[0]
     if BLOCK.search(mine):
-        return BLOCK.sub(lambda m: block, mine, count=1)
+        mine = BLOCK.sub(lambda m: block, mine, count=1)
+        return mine if re.search(r"(?m)^# Decisions\s*$", mine) else mine.replace(block, block + "\n# Decisions\n\nNone yet.\n", 1)
     old = re.search(r"^# Working rules\n.*?(?=^# |\Z)", mine, re.M | re.S)  # before version 10, the block had no marks
     if old and ("Load a skill only when" in old[0] or "Keep command output short" in old[0]):
         return mine[:old.start()] + block + "\n" + mine[old.end():]
@@ -275,6 +276,7 @@ def remove(project, dry):
         raw = file.read_bytes().decode("utf-8-sig")
         end = "\r\n" if "\r\n" in raw else "\n"
         text = re.sub(r"\n*<!-- serveurs -->\n.*?<!-- fin serveurs -->\n?", "\n", BLOCK.sub("", raw.replace("\r\n", "\n")), flags=re.S)
+        text = re.sub(r"# Decisions\n\nNone yet\.\n*", "", text)
         text = re.sub(r"# Project map\n\nNot written yet\..*\n?", "", text).strip("\n")
         print(f"{'allege       ' if text else 'retire       '}{file}")
         if not dry:
@@ -288,7 +290,7 @@ def remove(project, dry):
                 folder.rmdir()
     for path in kept:
         print(f"GARDE        {path} : vous l'aviez modifie. A supprimer a la main si vous n'en voulez plus.")
-    print("\nSimulation : rien n'a ete retire." if dry else "\nBoite a outils retiree. La carte du projet, si elle existe, est restee dans vos consignes.")
+    print("\nSimulation : rien n'a ete retire." if dry else "\nBoite a outils retiree. La carte du projet et les decisions notees, si elles existent, sont restees dans vos consignes.")
 
 
 def valid(config):

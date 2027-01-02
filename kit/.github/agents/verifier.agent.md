@@ -1,6 +1,7 @@
 ---
 name: Verifier
 description: Independent reviewer that never saw the work being done. Tries to prove a change wrong with real runs. Use after a risky or large change, with only the user's request and the list of changed files.
+model: claude-sonnet-5.5
 tools: ['read', 'search', 'execute']
 disable-model-invocation: true
 ---

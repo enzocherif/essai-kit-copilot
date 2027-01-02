@@ -1,6 +1,7 @@
 ---
 name: GitHub
 description: GitHub issues, pull requests, and pipeline runs. Read, count, compare, update.
+model: claude-haiku-5.5
 tools: ['execute', 'github/issue_read', 'github/list_issues', 'github/search_issues', 'github/pull_request_read', 'github/list_pull_requests', 'github/get_job_logs']
 ---
 

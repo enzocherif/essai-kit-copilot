@@ -1,6 +1,7 @@
 ---
 name: Eco
 description: Everyday coding across the whole project, with a short tool list.
+model: claude-haiku-5.5
 tools: ['read', 'search', 'edit', 'execute']
 ---
 

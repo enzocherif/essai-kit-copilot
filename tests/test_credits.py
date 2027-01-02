@@ -8,7 +8,7 @@ def go(p,t,*a,enc="utf-8"):
 def test_sum(tmp_path):
     t=H+row("2026-12-01","ann","Claude Opus 5.5",60)+row("2026-12-02","bob","Auto: Claude Haiku 5.5",40)
     o=go(tmp_path,t); assert o.returncode==0,o.stderr; assert "100 credits, soit 1.00 $" in o.stdout and "60%" in o.stdout and "ann" not in o.stdout and "bob" not in o.stdout
-    assert "autres que Haiku et mini : 60%" in o.stdout
+    assert "Gros modeles (Claude Opus 5.5) : 60 credits, 60% du total" in o.stdout
 def test_me(tmp_path): t=H+row("2026-12-01","Ann","a",60)+row("2026-12-02","bob","b",40); assert "60 credits" in go(tmp_path,t,"--moi","ann").stdout; assert go(tmp_path,t,"--moi","zed").returncode!=0
 def test_requests_not_counted(tmp_path): o=go(tmp_path,H+row("2026-12-01","a","m",5,"requests",aic="")+row("2026-12-01","a","m",7)).stdout; assert "7 credits" in o and "ATTENTION : 1 ligne" in o
 def test_other_product(tmp_path): assert "7 credits" in go(tmp_path,H+row("2026-12-01","a","m",5,prod="spark")+row("2026-12-01","a","m",7)).stdout

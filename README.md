@@ -32,6 +32,8 @@ Première mesure dans VS Code, sur 198 demandes posées deux fois, avec un compt
 - **Longues tâches avec Sonnet** : −10 % sur cinq tâches, trop peu pour conclure. Même tendance, et toujours aucun gain sur cette dernière tâche. [Les résultats](etude/RESULTATS-SONNET.md).
 - **Pas encore prouvé** : Haiku et Sonnet dans VS Code même, et Opus. L'essai dans VS Code utilisait l'offre gratuite, où Copilot choisit un modèle rapide (MAI Code 2 Flash ou GPT-6 Luna). [Les limites](ETUDE.md#6-limites).
 
+- **Nouveau, version 15** : sur une tâche, Copilot Fusion Standard a coûté **4,5 fois** le prix de Haiku. Choisir l'agent Eco fait passer VS Code sur Haiku tout seul. Et Copilot respecte un choix fait dans un ancien chat **8 fois sur 12, contre 1 sans** la boîte à outils. Sur huit tâches de code ordinaires, à modèle égal, elle ne fait rien économiser. [Les résultats](etude/RESULTATS-15.md).
+
 ## Le problème
 
 Un modèle d'IA n'a pas de mémoire. Pour changer une ligne, Copilot fait environ cinq allers-retours avec lui, et **renvoie tout à chaque fois**, à commencer par le mode d'emploi de tous ses outils.

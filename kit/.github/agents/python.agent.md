@@ -1,6 +1,7 @@
 ---
 name: Python
 description: Python and Flask. Routes, services, SQLAlchemy, pytest.
+model: claude-haiku-5.5
 tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---

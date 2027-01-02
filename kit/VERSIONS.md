@@ -1,5 +1,17 @@
 # Versions
 
+## 15.0 (2 janvier 2027)
+
+**Le prix dépend surtout du modèle, et Copilot oublie d'un chat à l'autre.** Cette version s'occupe des deux. [Les mesures](https://github.com/enzocherif/essai-kit-copilot/blob/main/etude/RESULTATS-15.md).
+
+- **Le modèle est écrit dans chaque agent** : Haiku partout, Sonnet pour Expert et Verifier, jamais Opus. Choisir Eco suffit : dans VS Code, le chat quitte « Copilot Fusion » et passe sur Haiku tout seul.
+- **Nouveau : la mémoire.** Quand vous tranchez quelque chose que le code ne montre pas, Copilot l'écrit sous `# Decisions`, dans `.github/copilot-instructions.md`, et le suit dans les chats suivants. 8 choix respectés sur 12, contre 1 sans.
+- **Nouveau : `bilan.py`**, le bilan du mois. Quel modèle a dépensé vos crédits, ce que coûtent les changements de modèle, et un calcul : le prix si le travail court passait à Haiku.
+- **Règles de calcul** : Copilot finit par trois cas limites avec leur résultat, et demande si l'un d'eux est faux.
+- **Conseil retiré** : faire écrire le plan par Expert puis le faire réaliser par Eco. Le calcul montre que c'est plus cher.
+- **Guides réservés aux travaux qui en ont besoin** : Copilot en ouvrait un pour rien dans 5 tâches sur 8.
+- **Ce qui ne change pas** : sur huit tâches de code ordinaires, à modèle égal, la boîte à outils ne fait rien économiser.
+
 ## 14.0 (2 janvier 2027)
 
 Pour que la boîte à outils serve à toutes les équipes, quels que soient le langage, le service et le PC. **Mesurée sur 24 longues tâches avec Haiku : −15 % de crédits, sans gain de fiabilité** ([résultats](https://github.com/enzocherif/essai-kit-copilot/blob/main/etude/RESULTATS-HAIKU.md)). Elle a ensuite été corrigée d'après ces essais. La version corrigée a seulement été essayée avec Sonnet, sur cinq tâches : −10 %, trop peu pour conclure.
