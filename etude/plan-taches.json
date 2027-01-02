@@ -1,3 +1,5 @@
 [
-{"nom": "sonnet-neuve", "args": "--modele claude-sonnet-5.5 --bras sans avec --taches Neuve --graines 1021 --par-tache 240 --max-credits 480"}
+{"nom": "fusion-mergerequest", "args": "--modele fusion-standard --bras sans --taches MergeRequestDur --graines 1012 --par-tache 35 --max-credits 35"},
+{"nom": "fusion-commande", "args": "--modele fusion-standard --bras sans --taches CommandeDur --graines 1012 --par-tache 35 --max-credits 35"},
+{"nom": "fusion-site", "args": "--modele fusion-standard --bras sans --taches SiteDur --graines 1012 --par-tache 35 --max-credits 35"}
 ]

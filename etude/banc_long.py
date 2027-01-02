@@ -70,7 +70,7 @@ def ask(model, shop, text, talk, first, home, base, full):
     """Un message a Copilot. Pour les taches web, Copilot seul a un navigateur pilote par MCP ; la boite a outils passe par le terminal. Meme fenetre des deux cotes."""
     config = base / f"mcp-{talk}.json"
     config.write_text(json.dumps({"mcpServers": BROWSER if getattr(shop.task, "web", False) and not shop.kit else {}}), encoding="utf-8")
-    args = [*projet.copilot(), "-p", text, "--model", model, "--allow-all-tools", "--allow-all-paths", "--allow-all-urls", "--context", "default", *(["--session-id", talk] if first else [f"--resume={talk}"])]
+    args = [*projet.copilot(), "-p", text, *(["--model", "fusion", "--fusion-tier", model.split("-")[1]] if model.startswith("fusion-") else ["--model", model]), "--allow-all-tools", "--allow-all-paths", "--allow-all-urls", "--context", "default", *(["--session-id", talk] if first else [f"--resume={talk}"])]
     args += ["--agent", "mini" if shop.kit == "mini" else shop.task.agent] if shop.kit else ["--additional-mcp-config", f"@{config}"] if getattr(shop.task, "web", False) else []
     env = {**projet.clean_env(), "PYTHONUTF8": "1", **shop.task.env}
     if home:
@@ -137,7 +137,8 @@ def play(model, arm, cls, seed, base, limit, keep):
             task.detail = {**getattr(task, "detail", {}), "relances": max(0, len(turns) - cls.script)}
         return {"serie": "taches", "modele": model, "vrai_modele": read["modeles"], "demande": cls.__name__, "graine": seed, "bras": arm, "criteres": marks, "reussi": bool(marks) and all(marks.values()), "details": getattr(task, "detail", {}), "credits": round(spent, 4), "secondes": sum(t["secondes"] for t in turns),
                 "messages": len(turns), "plafond": spent >= limit, "panne": broken if broken != "trop long" else "", "trop_long": broken == "trop long" and spent < limit, "indiscretions": sum(t["indiscretions"] for t in turns), "resumes": sum(e["type"] == "session.compaction_complete" and bool(e["data"].get("success")) for e in events),
-                "appels": [[c["lus"], c["cache"], c["ecrits"], round(c["credits"], 5)] for c in detail], "tours": turns, "changements": changes, "heure": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+                "appels": [[c["lus"], c["cache"], c["ecrits"], round(c["credits"], 5)] for c in detail], "modeles": [c["modele"] for c in detail],
+                "reflexion": [(e["data"].get("usage") or {}).get("reasoningTokens") for e in events if e["type"] == "session.usage_record"], "effort": sorted({str((e["data"].get("usage") or {}).get("reasoningEffort")) for e in events if e["type"] == "session.usage_record"}), "tours": turns, "changements": changes, "heure": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     finally:
         getattr(task, "close", lambda: None)()
         if home:
