@@ -1,6 +1,3 @@
 [
-{"nom": "sonnet-mergerequest", "args": "--modele claude-sonnet-5.5 --bras sans avec --taches MergeRequestDur --graines 1021 --par-tache 80 --max-credits 160"},
-{"nom": "sonnet-site", "args": "--modele claude-sonnet-5.5 --bras sans avec --taches SiteDur --graines 1021 --par-tache 110 --max-credits 220"},
-{"nom": "sonnet-commande", "args": "--modele claude-sonnet-5.5 --bras sans avec --taches CommandeDur --graines 1021 --par-tache 90 --max-credits 180"},
-{"nom": "sonnet-gold", "args": "--modele claude-sonnet-5.5 --bras sans avec --taches GoldDur --graines 1021 --par-tache 90 --max-credits 180"}
+{"nom": "sonnet-neuve", "args": "--modele claude-sonnet-5.5 --bras sans avec --taches Neuve --graines 1021 --par-tache 240 --max-credits 480"}
 ]

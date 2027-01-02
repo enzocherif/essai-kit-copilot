@@ -2,7 +2,7 @@
 
 ## 14.0 (2 janvier 2027)
 
-Pour que la boîte à outils serve à toutes les équipes, quels que soient le langage, le service et le PC. **Mesurée sur 24 longues tâches avec Haiku : −15 % de crédits, sans gain de fiabilité** ([résultats](https://github.com/enzocherif/essai-kit-copilot/blob/main/etude/RESULTATS-HAIKU.md)). Elle a ensuite été corrigée d'après ces essais. L'effet de ces corrections n'est pas mesuré.
+Pour que la boîte à outils serve à toutes les équipes, quels que soient le langage, le service et le PC. **Mesurée sur 24 longues tâches avec Haiku : −15 % de crédits, sans gain de fiabilité** ([résultats](https://github.com/enzocherif/essai-kit-copilot/blob/main/etude/RESULTATS-HAIKU.md)). Elle a ensuite été corrigée d'après ces essais. La version corrigée a seulement été essayée avec Sonnet, sur cinq tâches : −10 %, trop peu pour conclure.
 
 **Corrigé après l'étude et une relecture extérieure**
 

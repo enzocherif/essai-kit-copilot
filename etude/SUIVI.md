@@ -2,6 +2,10 @@
 
 Ce qui a été fait, ce qui a été trouvé, ce qui reste. Le plus récent en premier.
 
+## 1er janvier 2027, dans la nuit : premier essai avec Sonnet
+
+Version 14.0 publiée, cinq tâches, 572 crédits : −10 %, tout réussi des deux côtés. Aucun gain sur la tâche écrite par quelqu'un d'autre (+1 %). Trop peu pour conclure. [Les résultats](RESULTATS-SONNET.md).
+
 ## 1er janvier 2027, au soir : l'étude avec Haiku
 
 **24 tâches, 537 crédits, aucune panne.** −15 % de crédits avec la boîte à outils, sans gain de fiabilité. Sans la tâche du site web, −7 %, pas prouvé. Sur la tâche écrite par quelqu'un d'autre, +2 %. Tout est dans [les résultats](RESULTATS-HAIKU.md).

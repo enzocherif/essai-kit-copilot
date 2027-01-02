@@ -1,5 +1,5 @@
 name: Etude, vrais modeles
-# Chaque ligne de etude/plan-taches.json est une machine. Aujourd'hui, le plan contient un essai avec Sonnet : 4 taches, deux reglages, 740 credits au plus. Aucun depart automatique.
+# Chaque ligne de etude/plan-taches.json est une machine. Aujourd'hui, le plan contient la tache 6 avec Sonnet, sans et avec : 480 credits au plus. Aucun depart automatique.
 # Le secret COPILOT_GITHUB_TOKEN est un jeton limite au droit « Copilot Requests ».
 on:
   workflow_dispatch:
