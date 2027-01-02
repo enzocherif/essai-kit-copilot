@@ -30,7 +30,7 @@ from eco import SIGNAL, WEAK, execute  # noqa: E402
 from attendre_ci import is_error  # noqa: E402
 from guide import computer  # noqa: E402
 from detecter import all_groups, python_command, tracked  # noqa: E402
-VERSION = "14.0"
+VERSION = "15.0"
 MANIFEST = Path(".github/eco/manifest.json")
 RULES = Path(".github/copilot-instructions.md")
 BLOCK = re.compile(r"<!-- eco -->\n.*?<!-- fin eco -->\n", re.S)
