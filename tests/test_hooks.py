@@ -188,3 +188,50 @@ def test_document_without_a_test(tmp_path): x=R(tmp_path);x.cfg(test_command="ex
 @linux
 def test_failing_test_that_writes_is_reported_once(tmp_path):
     x=R(tmp_path);x.cfg(test_command="date +%N >> report.xml; exit 1");x.ev("start");x.w("m.py","z=1\n");assert "failed" in x.stop();assert x.stop(True)==""
+
+
+def _eco(project, what, log=None, **more):
+    event = {"sessionId": "memoire", "cwd": str(project), **({"transcriptPath": str(log)} if log else {}), **more}
+    done = subprocess.run([sys.executable, "-I", str(K / "eco/eco.py"), what], input=json.dumps(event), capture_output=True, text=True, encoding="utf-8", cwd=project)
+    assert done.returncode == 0 and not done.stderr, done.stderr
+    return json.loads(done.stdout)
+
+
+def _depot(tmp_path):
+    project = tmp_path / "projet"
+    project.mkdir()
+    for args in (["init", "-q"], ["-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", "x"]):
+        subprocess.run(["git", "-C", str(project), *args], check=True)
+    return project
+
+
+def _dit(tmp_path, *messages):
+    log = tmp_path / "events.jsonl"
+    log.write_text("\n".join(json.dumps({"type": "user.message", "data": {"content": m}}) for m in messages) + "\npas du json\n", encoding="utf-8")
+    return log
+
+
+def test_les_choix_notes_sont_donnes_au_nouveau_chat(tmp_path):
+    project = _depot(tmp_path)
+    assert _eco(project, "start") == {}
+    (project / "DECISIONS.md").write_text("# Décisions\n", encoding="utf-8")
+    assert _eco(project, "start") == {}
+    (project / "DECISIONS.md").write_text("# Décisions\n\n- 2027-01-02 | export: séparateur point-virgule\n", encoding="utf-8")
+    assert "séparateur point-virgule" in _eco(project, "start")["additionalContext"]
+
+
+def test_un_choix_pour_plus_tard_non_note_est_rappele_une_fois(tmp_path):
+    project = _depot(tmp_path)
+    _eco(project, "start")
+    assert _eco(project, "stop", _dit(tmp_path, "Corrige le total.")) == {}
+    log = _dit(tmp_path, "Corrige le total.", "Pour plus tard : 45 jours, jamais supprimer.")
+    first = _eco(project, "stop", log)
+    assert first["decision"] == "block" and "DECISIONS.md" in first["reason"]
+    assert _eco(project, "stop", log, stop_hook_active=True) == {} == _eco(project, "stop", log)
+
+
+def test_un_choix_deja_note_ne_rappelle_rien(tmp_path):
+    project = _depot(tmp_path)
+    _eco(project, "start")
+    (project / "DECISIONS.md").write_text("- 2027-01-02 | menage: 45 jours\n", encoding="utf-8")
+    assert _eco(project, "stop", _dit(tmp_path, "Plus tard, on garde 45 jours.")) == {}

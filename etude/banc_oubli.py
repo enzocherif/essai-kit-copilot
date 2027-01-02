@@ -4,7 +4,7 @@
   python etude/banc_oubli.py --repeter            sans Copilot : deroule tout avec les solutions de reference
 
 Chat A : les messages ou la personne fait ses choix. Chat B : une nouvelle conversation, avec un autre dossier de session.
-« sans » : la boite a outils sans la regle DECISIONS.md. « avec » : la boite a outils entiere. Rien d'autre ne change.
+« sans » : la boite a outils sans la regle DECISIONS.md, ni ce que les crochets en font. « avec » : la boite a outils entiere. Rien d'autre ne change.
 """
 import argparse, json, os, random, re, shutil, sys, tempfile, time, uuid
 from pathlib import Path
@@ -51,6 +51,10 @@ def play(model, story, arm, base, limit):
         text, count = RULE.subn("", rules.read_bytes().decode("utf-8"))
         assert count == 1, "la regle DECISIONS.md est introuvable"
         rules.write_bytes(text.encode("utf-8"))
+        hook = folder / ".github/eco/eco.py"
+        code = hook.read_bytes().decode("utf-8")
+        assert code.count('NOTES = "DECISIONS.md"') == 1 and code.count("    if not request or now") == 1
+        hook.write_bytes(code.replace('NOTES = "DECISIONS.md"', 'NOTES = ".rien"').replace("    if not request or now", "    if True or now").encode("utf-8"))
     git("add", "-A"), git("commit", "-qm", "Boite a outils")
     _, first, calls_a, models, broken = talk(model, folder, story["a"], base, limit)
     notes = folder / "DECISIONS.md"
@@ -78,6 +82,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--modele", default="claude-haiku-5.5")
     p.add_argument("--histoires", nargs="+", default=[h["id"][:2] for h in corriger.H])
+    p.add_argument("--bras", nargs="+", default=["sans", "avec"], choices=["sans", "avec"])
     p.add_argument("--max-credits", type=float, default=18)
     p.add_argument("--par-chat", type=float, default=3)
     p.add_argument("--sortie", default="taches.jsonl")
@@ -87,7 +92,7 @@ def main():
         rehearse()
     base, spent, rows = Path(tempfile.mkdtemp(prefix="oubli-")), 0.0, []
     for story in [h for h in corriger.H if h["id"][:2] in p.histoires]:
-        arms = ["sans", "avec"]
+        arms = list(p.bras)
         random.Random(story["id"]).shuffle(arms)
         for arm in arms:
             if spent + 2 * p.par_chat > p.max_credits:
