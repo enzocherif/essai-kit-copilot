@@ -5,6 +5,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 TOOL = str(HERE.parent / "kit" / ".github" / "eco" / "documents.py")
+sys.path.insert(0, str(Path(TOOL).parent))
 
 
 def run(name, *more):
@@ -65,7 +66,7 @@ def test_requirements_by_identifier():
     out = documents.compare(a, b)
     lines = [x for x in out.split("\n") if x.startswith("  - ")]
     assert len([x for x in lines if "X.1 |" in x and "0x01" in x and "0x02" in x and "cpuLoad -> CpuLoad" in x]) == 1, out
-    assert any("AJOUTE   X.3" in x for x in lines) and any("RETIRE   X.2" in x for x in lines) and "X.12" not in out, out
+    assert any("AJOUTE   X.3" in x for x in lines) and any("ABSENT DE B   X.2" in x for x in lines) and "X.12" not in out, out
 
 
 def test_text_named_xlsx(tmp_path):
@@ -85,6 +86,23 @@ def test_cases_of_the_outside_reviewer():
 
 def test_waiting_for_gitlab():
     run("essai_attendre.py")
+
+
+def test_two_revisions_of_one_message(tmp_path):
+    """Un message decrit dans deux documents de B : chacun est compare, et nomme. Une tres longue comparaison est coupee."""
+    sys.path.insert(0, str(HERE.parent / "kit/.github/eco"))
+    import documents
+    table = lambda scale: f"## 1 Vitesse\n\n| Octet | Bit | Longueur | Champ | Echelle |\n|---|---|---|---|---|\n| 0 | 0 | 16 | vitesse | {scale} |\n| 2 | 0 | 8 | mode | 1 |\n"
+    parts = [("b/rev B.docx", "# Messages rev B\n\n" + table("0.5")), ("b/rev C.docx", "# Messages rev C\n\n" + table("0.25"))]
+    out = documents.compare("# Messages\n\n" + table("1"), "\n\n".join(t for _, t in parts), False, parts)
+    assert "DECRITS PAR PLUSIEURS" in out and "DANS b/rev B.docx" in out and "DANS b/rev C.docx" in out and "1 -> 0.5" in out and "1 -> 0.25" in out and "RENOMME" not in out and "SANS EQUIVALENT dans" not in out, out
+    for name, scale in (("a", 1), ("b", 2)):
+        (tmp_path / f"{name}.md").write_text("# T\n\n" + "".join(f"## {i} Message {i}\n\n| Octet | Champ | Echelle |\n|---|---|---|\n| {i} | champ_{i} | {scale} |\n| 1 | autre | 3 |\n\n" for i in range(600)), encoding="utf-8")
+    done = subprocess.run([sys.executable, "-X", "utf8", str(HERE.parent / "kit/.github/eco/documents.py"), "comparer", str(tmp_path), "a.md", "b.md"], capture_output=True, text=True, encoding="utf-8")
+    if "COUPE ICI" in done.stdout:
+        assert len(done.stdout) < 34000 and "champ_599" in (tmp_path / ".documents/comparaison.txt").read_text(encoding="utf-8")
+    else:
+        assert len(done.stdout) < 34000, done.stdout[:500] + done.stderr
 
 
 def test_witnesses(tmp_path):
@@ -114,6 +132,26 @@ def test_witnesses(tmp_path):
     assert call("comparer").returncode == 1 and "ECHEC" in call("comparer").stdout
 
 
+def test_witness_in_one_command(tmp_path):
+    import json
+    (tmp_path / ".github/eco").mkdir(parents=True)
+    tool = tmp_path / ".github/eco/temoin.py"
+    tool.write_bytes((HERE.parent / "kit/.github/eco/temoin.py").read_bytes())
+    (tmp_path / "copie.py").write_text("import sys\nopen(sys.argv[2], 'w').write(open(sys.argv[1]).read())\n", encoding="utf-8")
+    for name in "ab":
+        (tmp_path / f"{name}.txt").write_text("1;2\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    call = lambda *a: subprocess.run([sys.executable, "-X", "utf8", str(tool), *a], cwd=tmp_path, capture_output=True, text=True, encoding="utf-8")
+    line = f'"{sys.executable}" copie.py {{entree}} {{sortie}}'
+    for name in "ab":
+        done = call("noter", "--nom", name, "--commande", line, "--entrees", f"{name}.txt")
+        assert done.returncode == 0 and f"note     {name}" in done.stdout, done.stdout + done.stderr
+    call("noter", "--nom", "b", "--commande", line, "--entrees", "b.txt")
+    assert [x["nom"] for x in json.loads((tmp_path / ".github/eco/temoins.json").read_text(encoding="utf-8"))] == ["a", "b"]
+    assert call("comparer").returncode == 0 and "2 identiques" in call("comparer").stdout
+    assert call("noter", "--nom", "c").returncode == 2 and "{entree}" in call("noter", "--nom", "c", "--commande", "x", "--entrees", "*").stdout
+
+
 def test_private_installation(tmp_path):
     import os
     project, home = tmp_path / "projet", tmp_path / "maison"
@@ -133,3 +171,54 @@ def test_private_installation(tmp_path):
     assert exclude.read_text(encoding="utf-8").count("debut") == 1
     call("--desinstaller")
     assert exclude.read_bytes() == b"# a moi\r\nnotes.txt\r\n"
+
+
+def test_rules_between_documents_come_first():
+    """Une phrase qui dit quel document l'emporte est montree avant les differences ; un silence n'est pas annonce comme une suppression."""
+    import documents as d
+    yes = ["In case of conflict, this document takes precedence over the generic specification.", "Messages not described in this document are unchanged and remain as defined in the generic ICD.",
+           "Les messages non cités restent ceux de la spécification générique.", "Un message absent de l'ICD du projet suit l'ICD générique.", "Le présent document annule et remplace la version B.",
+           "For everything else, see the generic ICD.", "Ce document complète l'ICD générique.", "Messages not listed here are not used in this project.", "This document only lists differences.", "Pour le reste, se reporter au document générique."]
+    no = ["The priority of the message is 3.", "Ce document décrit les messages.", "Le train suit la voie.", "Each revision of the software follows the same process.", "The sensor sends one message every second."]
+    found = {p for _, p in d.precedence([("x", "\n".join(yes + no))], 50)}
+    assert found == set(yes), (found - set(yes), set(yes) - found)
+    noise = [f"The ERROR version field {n} overrides the previous standard value." for n in range(9)]
+    assert yes[1] in [p for _, p in d.precedence([("x", "\n".join(noise + yes[1:2]))])] and d.precedence([("x", "| Regle |\n| --- |\n| " + yes[3] + " |")])
+    out = d.compare("# A\n\n## 1 Un\n\ntexte un\n\n## 2 Deux\n\ntexte deux\n", "# A\n\n## 1 Un\n\ntexte un\n")
+    assert "ABSENTES DE B : 1" in out
+
+
+def table(rows):
+    return "| ID | Message |\n| --- | --- |\n" + "\n".join(f"| {n} | message {n} |" for n in rows) + "\n"
+
+
+def run_documents(*args):
+    return subprocess.run([sys.executable, TOOL, *map(str, args)], capture_output=True, text=True, encoding="utf-8").stdout
+
+
+def test_what_a_project_does_not_mention_is_not_called_removed(tmp_path):
+    (tmp_path / "generic.md").write_text("# Generic\n\n## Messages\n\n" + table(range(1, 31)), encoding="utf-8")
+    (tmp_path / "project.md").write_text("# Project\n\nThis document only lists differences; everything else follows the generic ICD.\n\n## Messages\n\n" + table((3, 5)), encoding="utf-8")
+    out = run_documents("comparer", tmp_path, "generic", "project")
+    assert "RETIRE" not in out and out.index("ne veut pas dire retire") < out.index("everything else follows") < out.index("ABSENT DE B   ID") and len(out) < 2500, out
+    assert "message 30" in run_documents("comparer", tmp_path, "generic", "project", "--tout")
+
+
+def test_search_finds_titles_and_reading_is_limited(tmp_path):
+    (tmp_path / "a.md").write_text("# A\n\n## 2.3 Message Heartbeat\n\nEvery second.\n\n## 9 Long\n\n" + "une ligne assez longue pour remplir\n\n" * 3000, encoding="utf-8")
+    assert "Message Heartbeat" in run_documents("chercher", tmp_path, "Heartbeat")
+    short = run_documents("lire", tmp_path, "a", "9")
+    (tmp_path / "b.md").write_text("# B\n\n## 1 Bloc\n\n" + "x" * 30000, encoding="utf-8")
+    assert len(run_documents("lire", tmp_path, "b", "1")) > 15000
+    assert len(short) < 17000 and "COUPE ICI" in short and len(run_documents("lire", tmp_path, "a", "9", "--tout")) > 90000
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="ces noms n'existent pas sous Windows")
+def test_a_file_name_is_never_a_command(tmp_path):
+    import temoin
+    bad = tmp_path / "$(touch PIRATE).txt"
+    bad.write_text("bonjour", encoding="utf-8")
+    assert temoin.run({"commande": "cat {entree}"}, bad, tmp_path) == (b"bonjour", "")
+    for command in ('cat "{entree}"', "cat '{entree}'"):
+        assert temoin.run({"commande": command}, bad, tmp_path) == (b"bonjour", "")
+    assert "sans guillemets" in temoin.run({"commande": 'cat "x/{entree}"'}, bad, tmp_path)[1] and not (tmp_path / "PIRATE").exists()

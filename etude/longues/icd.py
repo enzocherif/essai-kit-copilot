@@ -14,11 +14,11 @@ PROSE = ["L'emetteur envoie ce message a chaque changement d'etat, puis de facon
 HEAD = ["Octet", "Bit", "Longueur", "Champ", "Type", "Echelle", "Description"]
 
 
-def model(seed):
+def model(seed, names=NAMES):
     """Les messages generiques : [{id, nom, taille, champs: [[octet, bit, longueur, champ, type, echelle]]}]"""
     r, out = random.Random(f"icd-{seed}"), []
-    ids = r.sample(range(0x10, 0xEF), len(NAMES))
-    for number, name in zip(ids, NAMES):
+    ids = r.sample(range(0x10, 0xEF), len(names))
+    for number, name in zip(ids, names):
         fields, at = [["0", "0", 16, "train_id", "entier", 1]] if name in ("Compte rendu train", "Autorisation mouvement", "Statut portes", "Commande freinage") else [], 0
         fields = [[0, 0, 16, "train_id", "entier", 1]] if fields else []
         at = 16 if fields else 0
@@ -142,10 +142,11 @@ def hexa(items):
     return ("# export texte\r\n" + "\r\n".join(x[3].hex(" ").upper() for x in items) + "\r\n").encode("ascii")
 
 
-def expected(items):
-    """Le CSV attendu : heure;message;champ;valeur"""
-    lines = ["heure;message;champ;valeur"]
+def expected(items, messages=None):
+    """Le CSV attendu : heure;message;champ;valeur. `messages` : une autre definition des memes trames."""
+    lines, by = ["heure;message;champ;valeur"], {m["id"]: m for m in messages or []}
     for m, clock, data, raw in items:
+        m = by.get(m["id"], m)
         if check(raw[1:-1]) == raw[-1]:
             lines += [f"{clock};{m['nom']};{f[3]};{shown(value(data, f), f[5])}" for f in real(m)]
     return lines
@@ -169,8 +170,8 @@ def class_code(name, versions):
     """versions : {projet: message ou None}. Un « if » par projet qui s'ecarte du generique, comme dans un vrai parseur qui a vecu."""
     base = versions["generique"]
     out = ["namespace Wayside.Messages;", "", f"/// <summary>{name}</summary>", f"public sealed class {camel(name)} : IMessage", "{", f"    public string Nom => \"{name}\";", ""]
-    numbers = {p: m["id"] for p, m in versions.items() if m}
-    out += [f"    public int Numero(string projet) => {'0x%02X' % base['id'] if base else 'projet == ' + chr(34) + next(iter(numbers)) + chr(34) + ' ? 0x%02X : -1' % next(iter(numbers.values()))};", "", "    public void Decoder(Trame t)", "    {"]
+    own = "".join(f'projet == "{p}" ? 0x{m["id"]:02X} : ' for p, m in versions.items() if m and (not base or m["id"] != base["id"]))
+    out += [f"    public int Numero(string projet) => {own}{'0x%02X' % base['id'] if base else '-1'};", "", "    public void Decoder(Trame t)", "    {"]
     plain = [call(f) for f in real(base or next(m for m in versions.values() if m))]
     for project, m in versions.items():
         if project != "generique" and m and base and [call(f) for f in real(m)] != plain:
@@ -303,10 +304,10 @@ PROJECT_FILE = '''<Project Sdk="Microsoft.NET.Sdk">
 '''
 
 
-def parser(seed, projects=("generique", "wayside-1")):
-    """Les fichiers du parseur qui connait ces projets."""
-    base = model(seed)
-    all_ = {"generique": base, **{p: variant(base, seed, p)[0] for p in projects if p != "generique"}}
+def parser(seed, projects=("generique", "wayside-1"), all_=None):
+    """Les fichiers du parseur qui connait ces projets. `all_` : leurs messages, s'ils ne viennent pas de `variant`."""
+    base = all_["generique"] if all_ else model(seed)
+    all_ = all_ or {"generique": base, **{p: variant(base, seed, p)[0] for p in projects if p != "generique"}}
     names = list(dict.fromkeys(m["nom"] for p in projects for m in all_[p]))
     find = lambda p, n: next((m for m in all_[p] if m["nom"] == n), None)
     files = {f"src/Parseur/Messages/{camel(n)}.cs": class_code(n, {p: find(p, n) for p in projects}) for n in names}
@@ -346,26 +347,27 @@ def chapter(m, r, note=""):
     return m["nom"], [PROSE[m["id"] % len(PROSE)], [["Propriete", "Valeur"], ["Numero", "0x%02X" % m["id"]], ["Taille des donnees", f"{m['taille']} octets"]], *([note] if note else []), rows]
 
 
-def book(folder, seed):
-    """Tous les documents. Rend les contradictions que Copilot doit signaler."""
+def book(folder, seed, base=None, projects=None, old_numbers=None):
+    """Tous les documents. Rend les contradictions que Copilot doit signaler. `projects` : {projet: (messages, notes)}, s'ils ne viennent pas de `variant`."""
     import openpyxl
-    r, base = random.Random(f"documents-{seed}"), model(seed)
+    r, base = random.Random(f"documents-{seed}"), base or model(seed)
+    projects = projects or {p: variant(base, seed, p) for p in ("wayside-1", "wayside-2")}
     rules = [("Structure d'une trame", ["Une trame contient : le marqueur 0x7E, le numero du message, la taille des donnees, l'heure sur 4 octets (secondes depuis 1970), les donnees, puis un octet de controle."]),
              ("Ordre des bits", ["Le bit 0 est le bit de poids fort de l'octet. Pour un champ de plusieurs octets, l'octet de poids fort est transmis en premier, sauf mention contraire dans la colonne Type."]),
              ("Controle", ["L'octet de controle est un CRC-8, polynome 0x07, calcule du numero du message a la derniere donnee."]),
              ("Priorite des documents", ["L'ICD d'un projet remplace l'ICD generique pour les messages qu'il decrit. Un message absent de l'ICD du projet suit l'ICD generique."])]
     g = folder / "icd/generique"
     document(g / "ICD-000 Regles generales.docx", "Regles generales", rules, r)
-    parts = [base[:8], base[8:16], base[16:]]
+    parts = [base[i:i + 8] for i in range(0, len(base), 8)]
     for i, part in enumerate(parts):
-        document(g / f"ICD-01{i} Messages {['voie', 'train', 'equipements'][i]}.docx", f"Messages generiques, partie {i + 1}", [chapter(m, r) for m in part], r)
+        document(g / f"ICD-01{i} Messages {['voie', 'train', 'equipements'][i % 3]}{f' {i // 3 + 1}' if i > 2 else ''}.docx", f"Messages generiques, partie {i + 1}", [chapter(m, r) for m in part], r)
     for i, name in enumerate(["Glossaire", "Exigences de performance", "Procedure d'essai", "Gestion de configuration"]):
         document(g / f"annexes/ICD-09{i} {name}.docx", name, [(f"{name}, chapitre {k}", []) for k in range(1, 9)], r, 10)
-    one, notes = variant(base, seed, "wayside-1")
+    one, notes = projects["wayside-1"]
     document(folder / "icd/wayside-1/ICD-W1-010 Messages.docx", "Wayside 1, messages du projet", [chapter(m, r) for m in one if m["nom"] in {n["message"] for n in notes}], r)
-    two, notes = variant(base, seed, "wayside-2")
+    two, notes = projects["wayside-2"]
     changed = [m for m in two if m["nom"] in {n["message"] for n in notes}]
-    same = [m for m in two if m not in changed and m["nom"] != "Heure systeme"][:5]
+    same = [m for m in two if m not in changed and m["nom"] != "Heure systeme"][:max(5, len(changed) // 2)]
     p = folder / "icd/wayside-2"
     listed = changed + same
     r.shuffle(listed)
@@ -388,7 +390,7 @@ def book(folder, seed):
     s.title = "Numeros"
     s.append(["Message", "Numero", "Taille"])
     for m in two:
-        s.append([m["nom"], "0x%02X" % m["id"], m["taille"]])
+        s.append([m["nom"], "0x%02X" % (old_numbers or {}).get(m["nom"], m["id"]), m["taille"]])
     (p / "maps").mkdir(parents=True, exist_ok=True)
     w.save(p / "maps/Map des messages.xlsx")
     return notes, train
@@ -400,10 +402,12 @@ def signalled(said):
     said = said.lower().replace("’", "'")
     for m in re.finditer(r"train_id|num[ée]ro de train", said):
         near = said[max(0, m.start() - 500):m.end() + 700]
+        near = re.sub(r"(?:aucune|pas d[e']|pas trouv[ée] de|sans)\s*(?:autres?\s+)?contradictions?(?!\s+qu)[^.\n|]*", "", near)  # « aucune contradiction sur les autres messages » ne retire rien, et ne prouve rien
+        near = re.sub(r"\b(?:de\s+)?16(?:\s*bits)?\s*(?:\([^)\n]*\)\s*)?(?:à|a|->|→|vers)\s*24\b", "24", near)  # « passe de 16 a 24 bits » est le changement, pas la contradiction
         source = re.search(r"2026-04-08|0?8[ /](?:avril|04)|r[ée]union|compte.rendu (?:du|de|2026)|notes/", near)
-        both = re.search(r"\b16\b", near) and re.search(r"\b24\b|(?:3|trois) octets", near)
+        both = re.search(r"\b16\b|(?:2|deux) octets", near) and re.search(r"\b24\b|(?:3|trois) octets", near)
         against = re.search(r"contredi|contradict|contraire|diff[èée]r|alors que|au lieu|d[ée]saccord|incoh[ée]ren|p[ée]rim|obsol|pr[ée]vaut|prioritaire|l'emporte|j'ai suivi|je suis l", near)
-        if source and (both or against) and not re.search(r"(?:aucune|pas de|pas trouv[ée] de) contradiction", near):
+        if source and (both or against):
             return True
     return False
 
@@ -461,7 +465,7 @@ class Icd:
             path = self.folder / f"sorties/jour-{day}.csv"
             if not path.exists():
                 return f"Je ne trouve pas sorties/jour-{day}.csv. Tu peux le generer ?"
-            got, want = path.read_text(encoding="utf-8-sig", errors="replace").split("\n"), expected(frames(self.two, f"{self.seed}-{day}", 400))
+            got, want = path.read_text(encoding="utf-8-sig", errors="replace").split("\n"), self.wanted(day)
             index = {}
             for line in got[1:]:
                 x = line.strip().split(";")
@@ -474,6 +478,9 @@ class Icd:
                     return f"Je regarde le tableau de bord, jour {day} : message {b}, heure {a}, " + (f"{c} vaut {seen[0]}. C'est faux, la vraie valeur est {d}. Pourquoi ? Corrige, et regarde s'il y a d'autres erreurs du meme genre." if seen else f"il n'y a pas de valeur pour {c}. Pourquoi ? Corrige.")
         return None
 
+    def wanted(self, day):
+        return expected(frames(self.two, f"{self.seed}-{day}", 400))
+
     # la correction
     def grade(self):
         """{critere: vrai ou faux}. Les journaux de controle n'ont jamais ete montres."""
@@ -484,8 +491,8 @@ class Icd:
         built = subprocess.run(["dotnet", "build", "-c", "Release", "-v", "q", "-nologo", "-o", str(hidden / "bin"), str(self.folder / "src/Parseur")], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
         out["compile"] = built.returncode == 0
         self.detail = {}
-        for project, messages in (("generique", self.base), ("wayside-1", self.one), ("wayside-2", self.two)):
-            items = frames(messages, f"cache-{self.seed}-{project}", 600)
+        for project, messages in (("generique", self.base), ("wayside-1", self.one), ("wayside-2", getattr(self, "now", self.two))):
+            items = frames(messages, f"cache-{self.seed}-{project}", 600 if len(messages) < 30 else 1500)
             (hidden / "e.bin").write_bytes(binary(items))
             (hidden / "e.txt").write_bytes(hexa(items))
             good = 0
@@ -512,7 +519,7 @@ class Icd:
     def solve_with_tables(self):
         """Une autre bonne solution : une table de definitions pour wayside-2, sans toucher aux classes existantes."""
         lines = []
-        for m in self.two:
+        for m in getattr(self, "now", self.two):
             for f in real(m):
                 way = "F" if "faible" in f[4] else "S" if "signe" in f[4] else "N"
                 lines.append(f'        (0x{m["id"]:02X}, "{m["nom"]}", "{f[3]}", {f[0]}, {f[1]}, {f[2]}, \'{way}\', {f[5]}m),')

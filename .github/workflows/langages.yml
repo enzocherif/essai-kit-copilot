@@ -1,0 +1,39 @@
+# Les langages et les services que l'on ne peut pas essayer sur un seul PC. Ne depense aucun credit Copilot.
+name: Langages et services
+on:
+  push:
+    branches: ["langages-*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  langages:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest django
+      - uses: dart-lang/setup-dart@v1
+      - run: |
+          git clone -q --depth 1 -b stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+          python -c "import os; print(os.path.join(os.environ['RUNNER_TEMP'], 'flutter', 'bin'))" >> "$GITHUB_PATH"
+        shell: bash
+      - run: python -X utf8 -m pytest -q -rs tests/test_langages.py tests/test_attendre.py tests/test_guide.py tests/test_apercu.py
+        env:
+          PYTEST_DEBUG_TEMPROOT: ${{ runner.temp }}  # MSBuild ne suit pas les fichiers ranges dans AppData : il ne reconstruirait pas
+          ECO_RESEAU: "1"
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/essai_services_reels.py

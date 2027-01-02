@@ -5,7 +5,7 @@ tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 
-Follow the project's working rules. Group independent reads and searches in one step. Before you finish, check what `CONTRIBUTING.md` asks of every change (tests, changelog, documents) and do what is missing.
+Follow the project's working rules.
 
 - Use the project's own interpreter (`.venv` when present) from the terminal. Do not configure an environment or install a package to run a test.
 - Follow a route from its blueprint to the template or JSON it returns, through decorators, services, and queries. A rule used by a page is often repeated in its API route, export, and scheduled job.

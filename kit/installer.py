@@ -13,10 +13,8 @@ Aucun fichier modifie par vous n'est ecrase : la nouvelle version est posee a co
 Vos consignes (.github/copilot-instructions.md) sont gardees : la boite a outils n'y touche que son propre bloc.
 """
 import hashlib
-import itertools
 import json
 import os
-import posixpath
 import re
 import shutil
 import subprocess
@@ -27,9 +25,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(HERE / ".github" / "eco"))
-from eco import execute  # noqa: E402
-VERSION = "13.1"
+sys.path[:0] = [str(HERE), str(HERE / ".github" / "eco")]
+from eco import SIGNAL, WEAK, execute  # noqa: E402
+from attendre_ci import is_error  # noqa: E402
+from guide import computer  # noqa: E402
+from detecter import all_groups, python_command, tracked  # noqa: E402
+VERSION = "14.0"
 MANIFEST = Path(".github/eco/manifest.json")
 RULES = Path(".github/copilot-instructions.md")
 BLOCK = re.compile(r"<!-- eco -->\n.*?<!-- fin eco -->\n", re.S)
@@ -63,102 +64,49 @@ def rules(mine, kit):
     if BLOCK.search(mine):
         return BLOCK.sub(lambda m: block, mine, count=1)
     old = re.search(r"^# Working rules\n.*?(?=^# |\Z)", mine, re.M | re.S)  # before version 10, the block had no marks
-    if old and "Load a skill only when" in old[0]:
+    if old and ("Load a skill only when" in old[0] or "Keep command output short" in old[0]):
         return mine[:old.start()] + block + "\n" + mine[old.end():]
     return mine.rstrip("\n") + "\n\n" + block + ("" if "# Project map" in mine else kit[BLOCK.search(kit).end():])
 
 
-def python_command():
-    """What starts Python on this PC. On Windows, `python` can be a shortcut to the Store that starts nothing."""
-    if sys.platform != "win32":
-        return "python3"
-    for name, command in (("python", "python"), ("py", "py -3"), ("python3", "python3")):
-        path = shutil.which(name)
-        if path and "WindowsApps" not in path:
-            return command
-    return "python"
-
-
-def tracked(project):
-    """Project files as posix paths, without build output or installed packages."""
-    done = subprocess.run(["git", "-C", str(project), "-c", "core.quotepath=off", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-                          capture_output=True)
-    skip = {"node_modules", "bin", "obj", ".venv", "venv", "site-packages", "dist", ".git", ".github"}
-    names = done.stdout.decode("utf-8", "replace").split("\0")
-    return [n for n in names if n and not skip & set(n.split("/")[:-1]) and (project / n).is_file()]
-
-
-def folder_of(name):
-    return name.rpartition("/")[0]
-
-
-def dotnet_groups(project, files):
-    """One group per .NET test project: its folder and those of the projects it uses, directly or not."""
-    projects = {n: (project / n).read_text(encoding="utf-8-sig", errors="replace") for n in files if n.endswith(("csproj", "fsproj", "vbproj"))}
-
-    def used(name, seen):
-        for ref in re.findall(r"<ProjectReference\b[^>]*?Include\s*=\s*\"([^\"]+)\"", projects.get(name, "")):
-            path = posixpath.normpath(posixpath.join(folder_of(name), ref.replace("\\", "/")))
-            if path not in seen:
-                seen.add(path)
-                used(path, seen)
-        return seen
-
-    for name, text in projects.items():
-        if re.search(r"Microsoft\.NET\.Test\.Sdk|MSTest\.Sdk|<IsTestProject>\s*true|\"(?:xunit|nunit)[\w.]*\"", text, re.I):
-            yield {"paths": sorted({folder_of(n) for n in used(name, {name})}), "command": f'dotnet test "{name}" --nologo -v m'}
-
-
-def python_groups(project, files):
-    """One group per Python project that has tests."""
-    marks = {"pytest.ini", "pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "conftest.py", "manage.py"}
-    roots = {folder_of(n) for n in files if n.rpartition("/")[2] in marks or re.match(r"requirements.*\.txt$", n.rpartition("/")[2])}
-    roots = {re.sub(r"(^|/)tests?$", "", x) for x in roots}  # a conftest.py inside tests/ belongs to the folder above
-    found = {}
-    for name in files:
-        if re.match(r"(?:test_.*|.*_test)\.py$", name.rpartition("/")[2]):
-            above = [x for x in roots if not x or name.startswith(x + "/")]
-            top = max(above, key=len) if above else re.sub(r"(^|/)tests?(?:/.*)?$", "", folder_of(name))
-            found.setdefault(top, name)
-    for root in found:
-        base, up = project / root, "../" * len([x for x in root.split("/") if x])
-        python = python_command()
-        for where, prefix in ((base, ""), (project, up)):
-            for folder in (".venv", "venv"):
-                for exe in ("Scripts/python.exe", "bin/python"):
-                    if not python.startswith('"') and (where / folder / exe).exists():
-                        python = '"' + (prefix + folder + "/" + exe).replace("/", "\\" if sys.platform == "win32" else "/") + '"'
-        yield {"paths": [root], "command": (f'cd "{root}" && ' if root else "") + f"{python} -m pytest -q --tb=short --maxfail=3"}
-
-
-def node_groups(project, files):
-    for name in files:
-        if name.rpartition("/")[2] == "package.json":
-            try:
-                scripts = json.loads((project / name).read_text(encoding="utf-8-sig"))["scripts"]
-            except (OSError, ValueError, KeyError, TypeError):
-                continue
-            if isinstance(scripts, dict) and scripts.get("test") and "no test specified" not in scripts["test"]:
-                root = folder_of(name)
-                yield {"paths": [root], "command": f'npm --prefix "{root}" test --silent' if root else "npm test --silent"}
+def reason(text):
+    """La ligne qui dit pourquoi la commande a echoue : la cause de Gradle, la premiere erreur, sinon la derniere ligne."""
+    said = [x.strip() for x in text.splitlines() if x.strip()]
+    for i, x in enumerate(said[:-1]):
+        if x.endswith("went wrong:"):
+            return " ".join(said[i + 1:i + 3])
+    return next((x for x in said if SIGNAL.search(x) and not WEAK.search(x) and is_error(x)), said[-1] if said else "")
 
 
 def find_tests(project):
     """Return (general command, working groups, groups to fix by hand, note). A command is kept only if it passes right now."""
-    files = tracked(project)
-    kinds = [list(k(project, files)) for k in (python_groups, node_groups, dotnet_groups)]
-    groups = [g for row in itertools.zip_longest(*kinds) for g in row if g]  # one of each language in turn
+    groups = all_groups(project)
     kept, refused, end = [], [], time.time() + 1200
     for group in groups:
-        command = group["command"]
-        if time.time() > end:
-            refused.append(group)
+        tool, second, tries = group.pop("tool", ""), group.pop("else", ""), 0
+        if tool and not shutil.which(tool):
+            print(f"Pas essaye : {group['command']}\n    « {tool} » n'est pas installe sur ce PC, ou pas dans le PATH")
+            refused.append({**group, "why": f"{tool} absent de ce PC"})
             continue
-        print(f"Essai de : {command}", flush=True)
-        begin = time.time()
-        code = execute(command, project, 270)[0]
-        print(f"    {'reussi' if code == 0 else 'trop long' if code is None else 'ECHOUE, non retenu'} en {time.time() - begin:.0f} s")
-        (kept if code == 0 else refused).append(group)
+        if time.time() > end:
+            refused.append({**group, "why": "pas essaye, faute de temps"})
+            continue
+        while True:
+            print(f"Essai de : {group['command']}", flush=True)
+            begin = time.time()
+            code, text = execute(group["command"], project, 270)
+            if code is None and tool in ("cmake", "cargo", "swift", "make") and tries < 3 and time.time() < end:
+                tries += 1  # la premiere compilation est longue ; la suivante reprend ou celle-ci s'est arretee
+                print("    premiere compilation longue : elle continue", flush=True)
+                continue
+            if code and second and "No module named pytest" in text:
+                print("    pytest n'est pas installe : essai avec unittest")
+                group["command"], second = second, ""
+                continue
+            break
+        said = reason(text)
+        print(f"    {'reussi' if code == 0 else 'trop long' if code is None else 'ECHOUE, non retenu'} en {time.time() - begin:.0f} s" + (f"\n    {said[:300]}" if code and said else ""))
+        kept.append(group) if code == 0 else refused.append({**group, "why": "trop long" if code is None else "echoue"})
     note = f"{len(kept)} retenue(s)" + (f", {len(refused)} a regler a la main" if refused else "") if groups else "aucun test trouve"
     if len(kept) == 1 and kept[0]["paths"] == [""] and not refused:
         return kept[0]["command"], [], [], "les tests passent"
@@ -241,11 +189,8 @@ def full_check(project):
         say(code == 0, f"{'reussi' if code == 0 else 'trop long' if code is None else 'echoue'} en {time.time() - begin:.0f} s", "lancer cette commande a la main, reparer, ou la changer dans config.json")
     for group in config.get("tests_to_fix") or []:
         say(None, f"tests non retenus : {group.get('command')}", "les reparer, puis relancer l'installation")
-    from importlib.util import find_spec
-    say(True if find_spec("pdfplumber") else None, "lecture des PDF par documents.py", "si vos specifications sont en PDF : python -m pip install pdfplumber")
-    remote = subprocess.run(["git", "-C", str(project), "remote", "get-url", "origin"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
-    if remote and not re.search(r"github\.com|dev\.azure\.com|visualstudio\.com|bitbucket\.org", remote):
-        say(True if os.environ.get("GITLAB_TOKEN") else None, "jeton GitLab, pour attendre les pipelines sans credit", "creer un jeton read_api, puis le ranger dans la variable GITLAB_TOKEN. Essai : python .github/eco/attendre_ci.py --verifier")
+    for ok, what, advice in computer(project):
+        say(ok, what, advice)
     names = re.findall(r"^## (.+)$", (re.search(r"<!-- serveurs -->(.*?)<!-- fin serveurs -->", text, re.S) or [0, ""])[1], re.M)
     for name in names:
         done = subprocess.run([sys.executable, str(project / ".github/eco/mcp_econome.py"), "appel", name], cwd=project, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -336,6 +281,8 @@ def remove(project, dry):
             file.write_bytes((text + "\n").replace("\n", end).encode("utf-8")) if text else file.unlink()
     if not dry:
         shutil.rmtree(project / ".github/eco/__pycache__", ignore_errors=True)
+        for build in [*(project / ".git").glob("eco-build*"), *(project / ".git").glob("eco-journaux")]:  # la construction C++ faite pour les tests
+            shutil.rmtree(build, ignore_errors=True)
         for folder in sorted({p for g in gone for p in g.parents if project / ".github" in (p, *p.parents)}, key=lambda p: -len(p.parts)):
             if folder.is_dir() and not any(folder.iterdir()):
                 folder.rmdir()
@@ -378,8 +325,6 @@ def main():
     valid(config)
     pairs = [(s, project / s.relative_to(HERE), s.relative_to(HERE).as_posix())
              for s in sorted((HERE / ".github").rglob("*")) if s.is_file() and "__pycache__" not in s.parts]
-    router = HERE / "router" / "eco.model-router.yaml"
-    pairs.append((router, Path.home() / ".agents" / "model-routers" / router.name, "router"))
     writes, manifest, compare, seen, latest, refused = [], {}, [], known.get("vu", {}), {}, []
     for source, target, key in pairs:
         parent = next(p for p in target.parents if p.exists())
@@ -428,6 +373,8 @@ def main():
         for group in again:
             print(f"Nouvel essai de : {group['command']}", flush=True)
         good = [g for g in again if execute(g["command"], project, 270)[0] == 0]
+        for group in good:
+            group.pop("why", None)
         merged["tests"] = (merged.get("tests") or []) + good
         merged["tests_to_fix"] = [g for g in again if g not in good]
     if not merged.get("test_command") and not merged.get("tests"):
@@ -455,7 +402,7 @@ def main():
     for group in merged["tests"]:
         print(f"  {', '.join(group['paths']) or '(racine)'} -> {group['command']}")
     for group in merged.get("tests_to_fix") or []:
-        print(f"  A REGLER {', '.join(group['paths']) or '(racine)'} : {group['command']} ne passe pas. L'agent le signalera.")
+        print(f"  A REGLER {', '.join(group['paths']) or '(racine)'} : {group['command']} : {group.get('why') or 'ne passe pas'}. L'agent le signalera.")
     if not merged["test_command"] and not merged["tests"]:
         print(f"  A remplir a la main dans {CONFIG.as_posix()} (test_command ou tests).")
     if compare:
@@ -463,10 +410,12 @@ def main():
     if refused:
         print("Laisses de cote, car vous les aviez supprimes : " + ", ".join(refused) + ". Pour les remettre : --remettre.")
     for key in sorted(set(known) - set(manifest) - {"vu", "version", "fenetre"}):  # files of an older version of the kit
-        left = project / key
+        left = Path.home() / ".agents/model-routers/eco.model-router.yaml" if key == "router" else project / key
         if left.is_file() and known[key] == sha(content(left)):
             left.unlink()
             print(f"retire       {left} (ancienne version)")
+        elif left.is_file() and known[key]:
+            print(f"GARDE        {left} : vous l'aviez modifie, et il ne sert plus. A supprimer a la main si vous n'en voulez plus.")
     for old in sorted((project / ".github/agents").glob("mcp-*.agent.md")):
         name = old.name[4:-9]
         if "Your caller pays" not in old.read_text(encoding="utf-8-sig", errors="replace"):
@@ -477,6 +426,9 @@ def main():
     print("\nEssai du controle final sur un petit projet jetable :")
     works = check(project)
     active = merged["test_command"] or merged["tests"]
+    print("\nCe que Copilot pourra faire sur ce PC, en plus :")
+    for ok, what, advice in computer(project):
+        print(f"  {'oui' if ok else 'pas encore'} : {what}" + ("" if ok else f"\n      -> {advice}"))
     print("\nCONTROLE FINAL : " + ("ACTIF, vos tests seront lances a la fin de chaque tache." if works and active else "INACTIF. " + ("Voir l'echec ci-dessus." if not works else f"Ecrire la commande de vos tests dans test_command, dans {CONFIG.as_posix()}.")))
     print(f"""
 Installe : version {VERSION}. Ensuite, dans VS Code :

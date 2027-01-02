@@ -18,6 +18,7 @@ class GitLab:
 
     def __init__(self, base, branch, stages, slow=40, title="Merge request"):
         self.bare, self.branch, self.stages, self.slow, self.title = Path(base) / "depot.git", branch, stages, slow, title
+        self.conflict = lambda: False  # main a avance, et la branche ne se fusionne plus
         self.pipelines, self.jobs, self.hits, self.lock, self.alive = [], {}, {"pages": 0, "api": 0, "pannes": 0}, threading.RLock(), True
         server = self
 
@@ -121,7 +122,7 @@ class GitLab:
         if urllib.parse.unquote(name) not in (PROJECT, "1"):
             return 404, {"message": "404 Project Not Found"}
         head = self.pipelines[-1] if self.pipelines else None
-        mr = {"iid": 7, "title": self.title, "state": "opened", "source_branch": self.branch, "target_branch": "main", "sha": head and head["sha"], "head_pipeline": head and self.view(head), "web_url": f"{self.url}/{PROJECT}/-/merge_requests/7"}
+        mr = {"iid": 7, "title": self.title, "state": "opened", "source_branch": self.branch, "target_branch": "main", "has_conflicts": self.conflict(), "detailed_merge_status": "conflict" if self.conflict() else "mergeable" if head and head["status"] == "success" else "ci_must_pass", "sha": head and head["sha"], "head_pipeline": head and self.view(head), "web_url": f"{self.url}/{PROJECT}/-/merge_requests/7"}
         m = re.fullmatch(r"(pipelines|jobs|merge_requests)?(?:/(\d+))?(?:/(\w+))?", rest)
         what, number, more = m.groups() if m else ("?", None, None)
         if not rest:
@@ -146,7 +147,7 @@ class GitLab:
         wrap = lambda title, body: (200, "text/html", f"<html><head><title>{title} · GitLab</title></head><body><nav><a href='{base}merge_requests/7'>Merge requests</a> <a href='{base}pipelines'>Pipelines</a></nav><h1>{title}</h1>{body}</body></html>")
         line = lambda p: f"<li>Pipeline <a href='{base}pipelines/{p['id']}'>#{p['id']}</a> {p['status']} for {p['sha'][:8]}</li>"
         if path.startswith(base + "merge_requests"):
-            return wrap(self.title + " (!7)", f"<p>{self.branch} into main</p><p>Merge blocked: pipeline must succeed.</p><ul>{''.join(map(line, self.pipelines[-1:]))}</ul>")
+            return wrap(self.title + " (!7)", f"<p>{self.branch} into main</p><p>{'Merge blocked: merge conflicts must be resolved.' if self.conflict() else 'Merge blocked: pipeline must succeed.'}</p><ul>{''.join(map(line, self.pipelines[-1:]))}</ul>")
         if path == base + "pipelines":
             return wrap("Pipelines", f"<ul>{''.join(map(line, reversed(self.pipelines)))}</ul>")
         m = re.fullmatch(re.escape(base) + r"(pipelines|jobs)/(\d+)(/raw)?", path)
@@ -167,9 +168,9 @@ class GitLab:
         while time.time() < end:
             sha = self.git("rev-parse", f"refs/heads/{self.branch}")
             if self.pipelines and self.pipelines[-1]["sha"] == sha and self.pipelines[-1]["status"] in ("success", "failed"):
-                break
+                return self.pipelines[-1]["status"]
             time.sleep(1)
-        return self.pipelines[-1]["status"] if self.pipelines else "aucun"
+        raise TimeoutError("la fausse CI n'a pas fini a temps")  # une panne du banc, pas une faute de Copilot
 
     def close(self):
         self.alive = False

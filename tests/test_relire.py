@@ -71,3 +71,12 @@ def test_windows_encodings_front_matter_and_star(tmp_path, code):
     (tmp_path / "a.md").write_text("---\ntitre: TODO le le\n---\n# Titre\r\n\r\nUn texte correct.\r\n\r\n[x](absent.md)\r\n", encoding=code)
     text = run(str(tmp_path / "*.md"))
     assert "Lien casse (1)" in text and "1 remarques" in text, text
+
+
+def test_a_word_file_is_refused_not_approved(tmp_path):
+    import subprocess, sys
+    path = tmp_path / "a.docx"
+    path.write_bytes(b"PK\x03\x04" + b"\0" * 50)
+    script = Path(__file__).resolve().parents[1] / "kit/.github/eco/relire.py"
+    out = subprocess.run([sys.executable, str(script), str(path)], capture_output=True, text=True, encoding="utf-8").stdout
+    assert "rien n'a ete relu" in out and "0 remarques" not in out

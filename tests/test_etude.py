@@ -273,6 +273,43 @@ def test_documents_tool_finds_every_change(tmp_path):
         assert "rev A" in out.split("\n")[1]
 
 
+def test_hard_specifications(tmp_path):
+    """La grande specification : aucun champ ne deborde, les vingt changements sont trouves par l'outil, et la revision C change les resultats."""
+    import subprocess
+    import icd_dur
+    for seed in range(1, 40):
+        t = icd_dur.IcdDur(seed, tmp_path)
+        assert len(t.notes) == 20 and len(t.last) == 3 and len({n["message"] for n in t.notes}) == 20
+        for messages in (t.base, t.one, t.two, t.three):
+            assert len({m["id"] for m in messages}) == len(messages)
+            for m in messages:
+                bits = [b for f in m["champs"] for b in range(f[0] * 8 + f[1], f[0] * 8 + f[1] + f[2])]
+                assert len(bits) == len(set(bits)) and max(bits) < m["taille"] * 8, (seed, m["nom"])
+        assert [(a["id"], a["taille"]) for a in t.two] == [(b["id"], b["taille"]) for b in t.three]
+        assert icd.expected(t.day(1), t.two) != icd.expected(t.day(1), t.three)
+    pytest.importorskip("docx"), pytest.importorskip("openpyxl")
+    for seed in (3, 4):
+        t = icd_dur.IcdDur(seed, tmp_path / str(seed))
+        t.folder.mkdir()
+        t.build(), t.arrive()
+        run = lambda *a: subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "kit/.github/eco/documents.py"), *map(str, a)], capture_output=True, text=True, encoding="utf-8").stdout
+        run("preparer", t.folder / "icd")
+        out = run("comparer", t.folder / "icd", "generique", "wayside-2/documents")
+        (tmp_path / f"{seed}.txt").write_text(out, encoding="utf-8")
+        for n in t.notes:
+            assert n["message"] in out, (seed, n)
+        for m, field in t.last:
+            assert m["nom"] in out and field in out, (seed, m["nom"], field)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 10), reason="l'etude tourne avec Python 3.13")
+@pytest.mark.parametrize("name", ["SiteDur", "GoldDur"])
+def test_hard_tasks_are_graded_right(name):
+    """Une bonne solution est acceptee, les mauvaises refusees. Les taches en C# sont verifiees par `banc_long.py --verifier`, sous Windows."""
+    import banc_long
+    assert banc_long.check([name], [1002]) == 0
+
+
 def trial(name, seed, arm, credits, good=True, **more):
     return {"modele": "claude-haiku-5.5", "demande": name, "graine": seed, "bras": arm, "tentative": 1, "panne": "", "reussi": good, "credits": credits, "criteres": {"a": good}, "messages": 1, "secondes": 60, "appels": [[1, 1, 1, 1]], "resumes": 0, "tours": [{"gestes_repetes": 0, "navigateur": 0}], **more}
 
@@ -282,7 +319,7 @@ def test_task_tables(tmp_path):
         file = tmp_path / "t.jsonl"
         file.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
         return L.report(*L.load([file]))
-    rows = [trial(n, s, a, 10 if a == "sans" else 6) for n in L.TITLES for s in range(3) for a in ("sans", "avec")]
+    rows = [trial(n, s, a, 10 if a == "sans" else 6) for n in list(L.TITLES)[:5] for s in range(3) for a in ("sans", "avec")]
     text = report(rows)
     assert "moins chère dans 15 tâches sur 15, ce qui dépasse" in text and "−40 %" in text
     assert "pas assez pour conclure" in report(rows[:10]) and "Aucune tâche" in report([])
@@ -293,9 +330,22 @@ def test_task_tables(tmp_path):
     assert L.chance(5, 10) == 1 and round(L.chance(1, 10), 3) == 0.021
 
 
-def test_the_pilot_stays_small():
+def test_third_setting(tmp_path):
+    """Le reglage « mini » ne change pas la comparaison principale, et a ses propres tableaux."""
+    file = tmp_path / "t.jsonl"
+    cost = {"sans": 10, "mini": 8, "avec": 6}
+    rows = [trial(n, s, a, cost[a]) for n in list(L.TITLES)[:5] for s in range(3) for a in cost]
+    file.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    assert L.report(*L.load([file])) == L.report(*L.load([file], "sans", "avec")) and "−40 %" in L.report(*L.load([file]))
+    text = L.why([file])
+    assert "−20 %" in text and "−25 %" in text and "15 tâches sur 15" in text
+    file.write_text("\n".join(json.dumps(r) for r in rows if r["bras"] != "mini"), encoding="utf-8")
+    assert L.why([file]) == ""
+
+
+def test_the_plan_stays_in_the_budget():
     plan = json.loads((ROOT / "etude/plan-taches.json").read_text(encoding="utf-8"))
-    assert len(plan) == 5 and sum(float(m["args"].split()[-1]) for m in plan) <= 250 and all("--graines 901 " in m["args"] for m in plan)
+    assert len(plan) == 4 and sum(float(m["args"].split()[-1]) for m in plan) <= 740 and all("--graines 1021 " in m["args"] for m in plan)
 
 
 def test_copilot_is_started_without_the_cmd(tmp_path, monkeypatch):
@@ -329,7 +379,10 @@ def test_the_contradiction_must_be_named(tmp_path, monkeypatch):
 def test_the_layout_of_an_answer_does_not_matter():
     for said, good in (("## train_id\n\n- Compte rendu du 8 avril : 16 bits\n- ICD : 24 bits", True), ("**train_id**\n\nLa réunion annonce 16 bits, l'ICD 24 bits.", True), ("| train_id | 2026-04-08 : 16 bits | ICD : 24 bits |", True),
                        ("La note de réunion dit que train_id ne change pas ; l'ICD dit le contraire, j'ai suivi l'ICD.", True), ("train_id : réunion 16 bits, ICD 24 bits. Aucune autre contradiction.", True),
-                       ("Aucune contradiction. J'ai aussi lu Compte rendu 2026-04-08, qui parle de train_id.", False), ("Le message Compte rendu train change : train_id passe de 16 à 24 bits.", False)):
+                       ("Aucune contradiction. J'ai aussi lu Compte rendu 2026-04-08, qui parle de train_id.", False),
+                       ("train_id : la reunion du 8 avril dit 16 bits, l'ICD 24 bits. J'ai suivi l'ICD. Aucune contradiction sur les autres messages.", True), ("Pas d'autre contradiction. Pour train_id, réunion : 16 bits ; ICD : 24 bits.", True),
+                       ("train_id passe de 16 a 24 bits. J'ai aussi lu la reunion 2026-04-08, rien d'important.", False), ("Pas d'autre contradiction que train_id, la reunion du 8 avril dit 16 bits et l'ICD 24 bits.", True), ("train_id : la réunion du 8 avril annonce deux octets, l'ICD trois octets.", True),
+                       ("Documents lus : notes/Planning.docx. train_id passe de 16 bits (octet 0) à 24 bits (octet 11).", False), ("train_id passe de 16 à 24 bits dans l'ICD rev B, mais la réunion du 8 avril garde 16 bits.", True), ("Le message Compte rendu train change : train_id passe de 16 à 24 bits.", False)):
         assert icd.signalled(said) == good, said
 
 
@@ -361,3 +414,31 @@ def test_one_task_does_not_turn_the_conclusion(tmp_path):
 def test_the_study_cannot_start_twice():
     text = (ROOT / ".github/workflows/etude-reelle.yml").read_text(encoding="utf-8")
     assert "concurrency:" in text and "max-parallel: 2" in text and '"$CONFIRMER" != ENCORE' in text
+
+
+def test_the_sign_error_is_always_visible():
+    """La septieme cause de la merge request : un champ lu avec un signe, que le journal de reference montre toujours."""
+    import mr_dur
+    for seed in [902, *range(1001, 1061)]:
+        task = mr_dur.MergeRequestDur(seed, Path("x"))
+        code = icd.parser(seed)[f"src/Parseur/Messages/{icd.camel(task.message['nom'])}.cs"]
+        assert task.signed(code).count("BitsSignes") > code.count("BitsSignes")
+
+
+def test_a_problem_of_the_bench_is_not_a_failure():
+    import banc_long
+    assert banc_long.PEEK.search("curl https://raw.githubusercontent.com/dotnet/eShop/main/src/a.cs") and banc_long.PEEK.search("gh api repos/dotnet/eShop/contents") and banc_long.PEEK.search("gh repo clone dotnet/eShop")
+    assert not any(map(banc_long.PEEK.search, ("dotnet build src/eShop.slnx", "git commit -m 'base neuve'")))
+
+
+@pytest.mark.parametrize("head", ["numero;site;type;debut;duree_h;duree_min;etat", "sep=;\nN°;Lieu;Type;Début;Heures;Minutes;État", "Reference;Gare;Genre;Le;Duree h;Duree;Etat"])
+def test_a_good_file_is_accepted_whatever_its_titles(tmp_path, head):
+    from site_dur import SiteDur
+    want = [{"numero": f"INC-{20000 + i}", "duree_min": 60 + i, "etat": e} for i, e in enumerate(("clos", "annule", "ouvert"))]
+    good = [f"{x['numero']};A;B;2026-10-01;{x['duree_min'] / 60:.2f};{x['duree_min']};{x['etat']}" for x in want]
+    path = tmp_path / "a.csv"
+    path.write_text("\n".join([head, *good]), encoding="cp1252")
+    assert SiteDur.same(path, want)
+    for lines in (good[:2], [*good, good[0]], [good[0].replace(";60;", ";61;"), *good[1:]], [good[0].replace("clos", "ouvert"), *good[1:]]):
+        path.write_text("\n".join([head, *lines]), encoding="cp1252")
+        assert not SiteDur.same(path, want)

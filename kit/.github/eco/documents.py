@@ -275,27 +275,104 @@ def pdf_table(page, table, every):
     out, part = [], []
     for row in table.rows:
         values = [pdf_cell(plain_page, c) for c in row.cells]
-        part += [values] if any(values) or not part else []
+        part += stacked(plain_page, row.cells, values) if any(values) or not part else []
         for t in sorted((t for t in inner if row.bbox[1] <= (t.bbox[1] + t.bbox[3]) / 2 <= row.bbox[3]), key=lambda t: t.bbox[1]):
             out += [part, [[pdf_cell(page, c) for c in x.cells] for x in t.rows]]
             part = [list(out[0][0])]
     if len(part) > 1 or not out:
         out.append(part)
-    return [(table.bbox[1] + n * .001, x) for n, x in enumerate(out)]
+    return [(table.bbox[1] + n * .001, Part(x, table if len(out) == 1 else None)) for n, x in enumerate(out)]
+
+
+class Part(list):
+    """Les lignes d'un tableau de PDF, avec la place de ses colonnes."""
+    def __init__(self, rows, table=None):
+        super().__init__(rows)
+        self.left, self.right = sorted({c[0] for c in table.cells}) if table else [], table.bbox[2] if table else 0
+
+
+def closing(page, tables):
+    """Une ligne coupee par la page n'a pas de bord en haut ou en bas : ce bord, la ou s'arretent les traits verticaux du tableau."""
+    lines, upright = [], [e for e in page.edges if e["orientation"] == "v" and e["bottom"] - e["top"] > 3]
+    flat = [e for e in page.edges if e["orientation"] == "h" and e["x1"] - e["x0"] > 15]  # pas les petits carres des coins
+    for columns in {tuple(sorted({round(c[0]) for c in t.cells} | {round(t.bbox[2])})) for t in tables}:
+        for side, other in (("top", "bottom"), ("bottom", "top")):
+            stops = [{round(e[side]) for e in upright if abs(e["x0"] - x) < 3 and not any(f is not e and abs(f["x0"] - e["x0"]) < 1.5 and abs(f[other] - e[side]) < 3 for f in upright)} for x in columns]
+            for y in set().union(*stops):
+                if sum(any(abs(y - z) < 3 for z in x) for x in stops) >= 2 and not any(abs(e["top"] - y) < 4 and e["x0"] < columns[-1] and e["x1"] > columns[0] for e in flat + lines):
+                    lines.append({"object_type": "line", "orientation": "h", "x0": columns[0], "x1": columns[-1], "top": y, "bottom": y, "width": columns[-1] - columns[0], "height": 0})
+    return lines
+
+
+def tighten(rows):
+    """Deux colonnes voisines jamais remplies en meme temps n'en font qu'une : des cellules decalees par le dessin du tableau."""
+    k = 1
+    while len(rows) > 2 and k + 1 < len(rows[0]):
+        if any(x[k] and x[k + 1] for x in rows) or not any(x[k + 1] for x in rows):
+            k += 1
+        else:
+            for x in rows:
+                x[k:k + 2] = [x[k] or x[k + 1]]
+    return rows
+
+
+def aligned(last, piece):
+    """La suite d'un tableau peut avoir moins de colonnes, ou plus, que son debut : on les remet en face, d'apres leur place dans la page."""
+    if len(last[0]) == len(piece[0]):
+        return True
+    if not (getattr(last, "left", 0) and getattr(piece, "left", 0)) or len(last.left) != len(last[0]) or len(piece.left) != len(piece[0]) or abs(last.right - piece.right) > 4:
+        return False
+    few, many = sorted((last, piece), key=lambda t: len(t.left))
+    places = [next((k for k, x in enumerate(many.left) if abs(x - y) < 4), None) for y in few.left]
+    if None in places or len(few.left) < 2:
+        return False
+    few[:] = [[row[places.index(k)] if k in places else "" for k in range(len(many.left))] for row in few]
+    few.left = many.left
+    return True
+
+
+CODE = r"(?:Bit )?(?:0x)?[\dA-F]+(?: ?(?:-|–|…|\.{2,3}) ?[\dA-F]+)?|[01x]+(?: [01x]+)*|…"
+
+
+def stacked(page, boxes, values):
+    """Des valeurs empilees dans une seule cellule, « 0 » puis « 1 », en face de leurs libelles : une ligne pour chacune."""
+    if not any(re.match(r"(?:Bit )?[\dx]+\W", v or "") for v in values):
+        return [values]
+    lines = [inside_of(page, c).extract_text_lines(strip=True, x_tolerance_ratio=.15) if c else [] for c in boxes]
+    codes = [x for x in lines if len(x) > 1 and all(re.fullmatch(CODE, y["text"]) for y in x)]
+    if not codes:
+        return [values]
+    marks = max(codes, key=len)
+    near = lambda x, m: next((k for k, y in enumerate(x) if abs(y["top"] - m["top"]) < 4), None)
+    faces = [bool(x) and near(x, marks[0]) == 0 and None not in [near(x, m) for m in marks] for x in lines]
+    if faces[0] and any(x["text"][:1].islower() for x in lines[0][1:]):  # « Special/reserved », puis « value » : un seul intitule
+        faces[0] = False
+    if sum(faces) < 2:  # rien en face : on ne decoupe pas
+        return [values]
+    out = []
+    for n, m in enumerate(marks):
+        until = marks[n + 1]["top"] - 4 if n + 1 < len(marks) else 1e9
+        out.append([" ".join(y["text"] for y in x if m["top"] - 4 < y["top"] <= until) if face else v if not n else "" for x, v, face in zip(lines, values, faces)])
+    return out
+
+
+def inside_of(page, box):
+    """Les lettres dont le milieu est dans la cellule : la premiere touche parfois le trait."""
+    return page.filter(lambda o: o["object_type"] == "char" and box[0] <= (o["x0"] + o["x1"]) / 2 <= box[2] and box[1] <= (o["top"] + o["bottom"]) / 2 <= box[3])
 
 
 def pdf_cell(page, box):
     """Le texte d'une cellule. Un mot trop long pour la colonne est coupe par le PDF : on le recolle, sans coller deux mots."""
     if not box:
         return ""
-    part = page.within_bbox((max(box[0], page.bbox[0]), max(box[1], page.bbox[1]), min(box[2], page.bbox[2]), min(box[3], page.bbox[3])), strict=False)
+    part = inside_of(page, box)
     lines = part.extract_text_lines(strip=True, return_chars=True, x_tolerance_ratio=.15)
     if not lines:
         return ""
     edge, out = min(x["x0"] for x in lines) - box[0], lines[0]["text"]
     for before, line in zip(lines, lines[1:]):
         letter = line["chars"][0]["x1"] - line["chars"][0]["x0"]
-        full = " " not in before["text"].strip() and before["x1"] + letter > box[2] - max(edge, 1) - .5
+        full = " " not in before["text"].strip() and before["x1"] + letter > box[2] - max(edge, 1) - .5 and not (before["text"].isdigit() and line["text"].isdigit() and len(line["text"]) >= len(before["text"]))  # « 0 » puis « 1 » : deux valeurs, pas « 01 »
         out += line["text"] if full or re.search(r"\w-$", out) else " " + line["text"]  # « E- » puis « Mail »
     return out
 
@@ -305,13 +382,13 @@ def joined(last, piece):
     same = lambda a, b: [plain_value(x) for x in a] == [plain_value(x) for x in b]
     while piece and any(same(piece[0], x) for x in last[:2]):
         piece = piece[1:]
-    if piece and len(last) == 1 and 0 < len([x for x in piece[0] if x]) <= len(piece[0]) // 2 and not any(re.search(r"\d", x) for x in piece[0]):
+    if piece and len(last) == 1 and (not piece[0][0] or last[0][0].endswith("-") or not getattr(last, "left", 0)) and 0 < len([x for x in piece[0] if x]) <= len(piece[0]) // 2 and not any(re.search(r"\d", x) for x in piece[0]):
         last[0], piece = [a + b for a, b in zip(last[0], piece[0])], piece[1:]  # l'en-tete elle-meme est coupee
     if piece and len(last) > 1:
         filled = [k for k, x in enumerate(piece[0]) if x]
         shape = lambda x: re.sub(r"\d+", "#", x)
         fresh = bool(re.search(r"\d", piece[0][0])) and shape(piece[0][0]) == shape(last[-1][0])  # « Eu.X.12 » apres « Eu.X.11 » : une nouvelle ligne
-        if not fresh and filled and filled != [0] and len(filled) <= len(piece[0]) // 2 and all(last[-1][k] for k in filled):
+        if not fresh and filled and filled != [0] and len(filled) <= len(piece[0]) // 2 and all(last[-1][k] for k in filled) and not re.fullmatch(CODE, piece[0][filled[0]]):  # « Bit 23 » apres « Bit 22 » : une nouvelle ligne
             for k in filled:
                 last[-1][k] += ("" if re.search(r"_\w*$", last[-1][k]) else " ") + piece[0][k]
             piece = piece[1:]
@@ -332,7 +409,7 @@ def pdf(path, notes):
         import pdfplumber
     except ImportError:
         raise RuntimeError("PDF non converti : lancer d'abord `python -m pip install pdfplumber`")
-    out, empty, last, pages, turned, images = [], 0, None, [], [], 0
+    out, empty, last, pages, turned, images, before = [], 0, None, [], [], 0, []
     with pdfplumber.open(path) as doc:
         letters = [c for page in doc.pages[:30] for c in page.chars]
         usual, bold = Counter(round(c["size"], 1) for c in letters).most_common(1)[0][0] if letters else 0, lambda c: re.search("bold|black|heavy", c["fontname"], re.I)
@@ -341,6 +418,9 @@ def pdf(path, notes):
             if aside:  # un texte couche sortirait en charabia
                 page = page.filter(lambda o: o["object_type"] != "char" or o["upright"])
             tables = page.find_tables()
+            missing = closing(page, tables + before)
+            tables = page.find_tables({"explicit_horizontal_lines": missing}) if missing else tables
+            before = tables[-1:]
             boxes = [t.bbox for t in tables]
             inside = lambda o: any(b[0] <= (o["x0"] + o["x1"]) / 2 <= b[2] and b[1] <= (o["top"] + o["bottom"]) / 2 <= b[3] for b in boxes)
             pieces = [(line["top"], line) for line in page.filter(lambda o: o["object_type"] != "char" or not inside(o)).extract_text_lines(x_tolerance_ratio=.15)]
@@ -361,6 +441,7 @@ def pdf(path, notes):
             summary = len(entries) >= 5 and sum(entries) >= .8 * len(entries)  # une table des matieres
             common_edge = lambda x, side: any(e[0] == side and often[e] >= max(3, len(pages) * (.5 if isinstance(x[0], list) else .2)) for e in x[1])
             top_run = next((n for n, x in enumerate(page) if not common_edge(x, "haut")), len(page))
+            start = next((n for n, x in enumerate(page) if not common_edge(x, "haut")), 0)
             low_run = next((n for n, x in enumerate(reversed(page)) if not common_edge(x, "bas")), len(page))
             for n_piece, (piece, edge) in enumerate(page):
                 edge = edge if n_piece < top_run or n_piece >= len(page) - low_run else set()
@@ -369,7 +450,7 @@ def pdf(path, notes):
                     seen.setdefault(edge, " / ".join(c for r in piece for c in r if c) if isinstance(piece, list) else piece["text"])
                     continue
                 if isinstance(piece, list):
-                    if last and out and out[-1] is last and len(last[0]) == len(piece[0]):  # suite du tableau de la page d'avant
+                    if last and out and out[-1] is last and (len(last[0]) == len(piece[0]) or n_piece == start and aligned(last, piece)):  # suite du tableau de la page d'avant
                         joined(last, piece)
                     elif last and out and out[-1] is last and len(last) == 1 and len(piece[0]) > len(last[0]) and any(piece[0]):  # la page coupe une en-tete sur deux lignes
                         lead, span = next(k for k, x in enumerate(piece[0]) if x), len(piece[0]) - len(last[0])
@@ -398,7 +479,7 @@ def pdf(path, notes):
         notes.append(f"texte couche non lu, pages {', '.join(map(str, turned))}")
     if empty:
         notes.append(f"{empty} pages sans texte (images scannees ?)")
-    return "\n\n".join(grid(x) if isinstance(x, list) else x for x in out)
+    return "\n\n".join(grid(tighten(x)) if isinstance(x, list) else x for x in out).replace("\uf0b7", "•").replace("\uf02d", "-")
 
 
 def plain(path):
@@ -520,17 +601,24 @@ def load(folder, name=None):
     return {n: (store / (n + ".md")).read_text(encoding="utf-8") for n in names}
 
 
+START = "(debut) "
+
+
+OLD = r"archive|ancien|obsolete|perime|\bold\b|backup"
+
+
 def group(folder, name):
     """Un document, ou tous ceux d'un sous-dossier. Les archives sont laissees de cote, et c'est dit."""
     texts, start = load(folder), name.replace("\\", "/").strip("/") + "/"
     inside = {n: t for n, t in texts.items() if n.startswith(start)}
     if not inside:
         found = next(iter(load(folder, name).items()))
-        return (*found, [found[0]])
-    old = [n for n in inside if re.search(r"archive|ancien|obsolete|perime|\bold\b|backup", flat(n[len(start):]))]
+        return (*found, [found[0]], [found])
+    old = [n for n in inside if re.search(OLD, flat(n[len(start):]))]
     kept = {n: t for n, t in inside.items() if n not in old or len(old) == len(inside)}
     label = f"{start} ({len(kept)} documents)" + (f", sans les archives : {', '.join(old)}" if len(kept) < len(inside) else "")
-    return label, "\n\n".join(t if re.search(r"^#+ ", t, re.M) else f"# {Path(n).stem}\n\n{t}" for n, t in kept.items()), [n for n in kept]
+    parts = [(n, t if t.lstrip().startswith("#") or len(kept) == 1 else f"# {START if re.search(r'^#+ ', t, re.M) else ''}{Path(n).stem}\n\n{t}") for n, t in kept.items()]  # le debut d'un document n'est pas la suite du precedent
+    return label, "\n\n".join(t for _, t in parts), list(kept), parts
 
 
 def sections(text):
@@ -644,10 +732,10 @@ def short(path, deep):
     return " > ".join(bare(x) for x in path.split(" > ")[-deep:])
 
 
-def depth(old, new):
+def depth(*docs):
     """Combien de niveaux de titre il faut pour ne pas confondre deux « Format des donnees »."""
     for deep in (1, 2, 3):
-        if all(max(Counter(short(p, deep) for p in doc).values(), default=1) == 1 for doc in (old, new)):
+        if all(max(Counter(short(p, deep) for p in doc).values(), default=1) == 1 for doc in docs):
             return deep
     return 3
 
@@ -687,6 +775,7 @@ def names(table):
 def pair_tables(old, new, deep):
     """[(i, j, renomme)] : meme titre d'abord, puis meme contenu sous un autre titre."""
     ranked, pairs, left, done = [], [], set(range(len(new))), set()
+    here, there = {short(t[0], deep) for t in old}, {short(t[0], deep) for t in new}
     for i, a in enumerate(old):
         for j, b in enumerate(new):
             columns = common(a, b)
@@ -698,7 +787,7 @@ def pair_tables(old, new, deep):
             same = len(x & y) / max(1, len(x | y))
             if alike >= .9:
                 ranked.append((2 + alike + head + same - abs(i - j) * .001, i, j, False))
-            elif same >= .6 and len(x & y) >= 3:
+            elif same >= .6 and len(x & y) >= 3 and short(b[0], deep) not in here and short(a[0], deep) not in there:  # le meme titre existe de l'autre cote : pas renomme
                 ranked.append((same, i, j, True))
     for _, i, j, renamed in sorted(ranked, reverse=True):
         if i not in done and j in left:
@@ -723,7 +812,7 @@ def upper(x, y):
 RENAMED = "colonne renommee : "
 
 
-def compare_rows(a, b):
+def compare_rows(a, b, everything=False):
     """Les lignes a afficher pour deux tableaux qui se correspondent, et le nombre de descriptions reformulees."""
     columns, lines, k = common(a, b), [], key_column(a, b)
     other = columns.get(k, 0)
@@ -786,7 +875,10 @@ def compare_rows(a, b):
         moved = [at(r, k) or show(a[1], r) for n, (r, _) in enumerate(seq) if n not in set(best)]
         if moved:
             lines.append(f"  - ORDRE    {len(moved)} lignes deplacees (l'offset peut changer) : {', '.join(moved[:20])}{' ...' if len(moved) > 20 else ''}")
-    lines += [f"  - RETIRE   {show(a[1], row)}" for row in x] + [f"  - AJOUTE   {show(b[1], row)}" for row in y]
+    missing = [f"  - ABSENT DE B   {show(a[1], row)}" for row in x]
+    if len(missing) > 12 and not everything:
+        missing = missing[:3] + [f"  - ABSENT DE B   et {len(x) - 3} autres lignes : {', '.join(at(r, k) or show(a[1], r)[:40] for r in x[3:])[:1500]}. Detail : ajouter --tout"]
+    lines += missing + [f"  - AJOUTE   {show(b[1], row)}" for row in y]
     other_names = [f"{a[1][p]} -> {b[1][q]}" for p, q in columns.items() if flat(a[1][p]) != flat(b[1][q])]
     extra = [h for q, h in enumerate(b[1]) if q not in columns.values() and h] + [f"-{h}" for p, h in enumerate(a[1]) if p not in columns and h]
     if extra:
@@ -856,7 +948,7 @@ def compare_requirements(a, b, everything):
             say(title, f"  - CHANGE   {key} | " + " ; ".join(lines))
     for key, (title, values) in a.items():
         if key not in b:
-            say(title + " (section de A)", f"  - RETIRE   {key} : " + " | ".join(values.values()))
+            say(title + " (section de A)", f"  - ABSENT DE B   {key} : " + " | ".join(values.values()))
     of = lambda doc: {bare(t.split(" > ")[-1]) for t, _ in doc.values()}
     here, there, trips = of(a), of(b), {}
     for key, (title, _) in b.items():
@@ -907,20 +999,56 @@ def changed(x, y, around=6):
     return [(cut(a, i1, i2), cut(b, j1, j2)) for i1, i2, j1, j2 in groups if glued(a[i1:i2]) != glued(b[j1:j2]) or re.fullmatch("[-\u2212\u2013]", "".join(a[i1:i2] + b[j1:j2])) and (b[j2:j2 + 1] or [""])[0][:1].isdigit()]
 
 
-def compare(old_text, new_text, everything=False):
+DOCUMENT = r"\b(?:documents?|icds?|specifications?|revisions?|versions?|annexe?s?|appendix|generi\w+|standards?|normes?|projects?|projets?|baseline|herein|contract|contrat)\b"
+SILENCE = r"\b(?:absente?s?|missing|omitted|(?:not|non|n'est pas|ne sont pas|n'y sont pas) (?:explicitly |explicitement )?(?:described|listed|defined|specified|mentioned|covered|included|changed|modified|decrite?s?|mentionnee?s?|definie?s?|liste?e?s?|citee?s?|traitee?s?|modifiee?s?)|unless|sauf (?:si|mention|indication)|sauf|except|autres?|others?|remaining|everything else|anything else|tout le reste|le reste|pour le reste)\b"
+KEEPS = r"\b(?:suit|suivent|s'applique\w*|restent?|demeurent?|valables?|ne changent? pas|inchangee?s?|conformes?|identiques?|voir|se (?:referer|reporter)|appl(?:y|ies)|remains?|unchanged|follows?|as (?:defined|described|specified|stated|in)|see|refer|identical|not (?:used|applicable|supported|implemented)|(?:non|pas) (?:utilise|applicable)\w*|removed|deleted|withdrawn|supprimee?s?|retiree?s?|n'existent pas)\b"
+WINS = r"\b(?:prevaut|prevalent|prime(?:nt)?|l'emporte\w*|remplace(?:nt)?|annule(?:nt)?|fait foi|font foi|complete(?:nt)?|complements?|supplements?|amends?|supersedes?|superseded|overrides?|prevails?|takes? precedence|ordre de (?:priorite|preseance)|order of (?:precedence|priority)|priorite des documents|replaces?)\b"
+ONLY = r"\b(?:only|uniquement|seulement|ne (?:decrit|contient|liste|donne) que)\b.*\b(?:differences?|ecarts?|modifications?|changes?|deltas?)\b"
+
+
+def precedence(docs, limit=6):
+    """Les phrases qui parlent de la priorite entre documents, ou de ce qui vaut quand l'un se tait : [(document, phrase)]. Une aide, pas une preuve."""
+    best = {}
+    for name, text in docs:
+        for line in text.split("\n"):
+            if line.startswith("#") or re.fullmatch(RULE, line):
+                continue
+            for piece in cells(line) if line.startswith("|") else [line]:
+                for phrase in re.split(r"(?<=[.;!?])\s+", piece):
+                    low = flat(phrase)
+                    words = re.findall(DOCUMENT, low)
+                    score = 4 * bool(re.search(SILENCE, low) and re.search(KEEPS, low)) + 4 * bool(re.search(ONLY, low)) + bool(re.search(WINS, low)) * (3 if len(words) > 1 else 1)
+                    if words and score and 20 < len(phrase) <= 400:
+                        best.setdefault(low, (-score, name, phrase.strip()))
+    return [(name, phrase) for _, name, phrase in sorted(best.values(), key=lambda x: x[0])[:limit]]
+
+
+def compare(old_text, new_text, everything=False, parts=(), old_parts=()):
+    """`parts`, `old_parts` : les documents de B et de A, [(nom, texte)], pour dire d'ou vient un tableau decrit plusieurs fois."""
     old, new, out = tables(old_text), tables(new_text), []
+    owners = [n for n, t in parts for _ in tables(t)] if len(parts) > 1 else []
+    owner = {id(t): n for t, n in zip(new, owners)} if len(owners) == len(new) else {}
     (a, others), (b, more) = requirements(old), requirements(new)
     counted = ""
     if len(a.keys() & b.keys()) >= max(5, .2 * min(len(a), len(b))):
         old, new, out = others, more, compare_requirements(a, b, everything)
         counted = f"\nExigences suivies par identifiant : {len(a)} dans A, {len(b)} dans B."
     before, after = sections(old_text), sections(new_text)
-    deep = depth([p for p, _ in before], [p for p, _ in after])
+    each = lambda docs, whole: [[p for p, _ in sections(t)] for _, t in docs] if len(docs) > 1 else [[p for p, _ in whole]]
+    deep = depth(*each(old_parts, before), *each(parts, after))  # deux documents peuvent decrire le meme message
     pairs, gone, fresh = pair_tables(old, new, deep)
+    partner, copies = {short(old[i][0], deep) + "|" + "|".join(map(concept, old[i][1])): (i, j) for i, j, _ in pairs}, {}
+    for j in list(fresh):  # le meme message dans deux documents de B, comme une revision et son complement : chacun est compare a A
+        first_copy = partner.get(short(new[j][0], deep) + "|" + "|".join(map(concept, new[j][1])))
+        if first_copy and owner.get(id(new[j])) != owner.get(id(new[first_copy[1]])):
+            fresh.remove(j)
+            pairs.append((first_copy[0], j, False))
+            copies.setdefault(first_copy[1], [first_copy[1]]).append(j)
+    several = {j for group_ in copies.values() for j in group_}
     renamed, reworded, bands = {}, [], Counter()
-    for i, j, other_title in pairs:
+    for i, j, other_title in sorted(pairs):
         a, b = old[i], new[j]
-        lines, texts, more = compare_rows(a, b)
+        lines, texts, more = compare_rows(a, b, everything)
         bands.update(more)
         reworded += [f"[{b[0]}] {t.strip()[2:]}" for t in texts]
         if other_title:
@@ -930,14 +1058,24 @@ def compare(old_text, new_text, everything=False):
                 if short(p, deep) != short(q, deep):
                     renamed[short(q, deep)] = short(p, deep)
             lines.insert(0, f"  - RENOMME ? « {a[0].split(' > ')[-1]} » dans A a presque les memes lignes. A confirmer")
+        if j in several and not lines:
+            lines = ["  - identique a A"]
         if lines:
-            out.append(f"\n[{b[0]}] tableau « {', '.join(b[1][:5])} »\n" + "\n".join(lines))
+            out.append(f"\n[{b[0]}] tableau « {', '.join(b[1][:5])} »{f', DANS {owner[id(b)]}' if j in several else ''}\n" + "\n".join(lines))
+
+    if copies:
+        twice = {}
+        for group_ in copies.values():
+            twice.setdefault(bare(new[group_[0]][0].split(" > ")[-1]), {}).update({owner[id(new[j])]: 1 for j in group_})
+        out.insert(0, "DECRITS PAR PLUSIEURS DOCUMENTS DE B, chacun compare a A : choisir lequel l'emporte, par l'historique des revisions\n" + "\n".join(f"  - {t} : {' ; '.join(n)}" for t, n in twice.items()))
+
+    parts_of = parts
 
     def merge(parts):
         found = {}
         for path, body in parts:
             title, lines = found.setdefault(short(path, deep), (path, []))
-            lines.extend(body)
+            lines.extend([x for x in body if x not in lines and not x.startswith("|")] if lines and len(parts_of) > 1 else body)  # une section recopiee dans un autre document ne compte qu'une fois
         return found
     first, second = merge(before), merge(after)
     twin = {k: renamed.get(k, k) for k in second}
@@ -956,8 +1094,11 @@ def compare(old_text, new_text, everything=False):
     leaf = lambda t: t.split(" > ")[-1]
     leafy = lambda t, doc: t != "(debut)" and not any(o.startswith(t + " > ") for o, _ in doc.values())
     lost, added = [leaf(t) for k, (t, b) in first.items() if k not in known and (any(b) or leafy(t, first))], [t for k, (t, b) in second.items() if twin[k] not in first and (any(b) or leafy(t, second))]
+    intro = lambda t, doc: leaf(t).startswith(START) and sum(map(len, next(b for p, b in doc.values() if p == t or leaf(p) == t))) < 300  # un titre et une date
+    lost, added = [t for t in lost if not intro(t, first)], [t for t in added if not intro(t, second)]
+    most = 10 ** 9 if everything else 60 if len(lost) <= 60 and len(parts) < 2 else 20
     if lost:
-        out.append("\nSections de A absentes de B (non detaillees : verifier si le generique s'applique) : " + " ; ".join(lost[:60]) + (f" ; et {len(lost) - 60} autres" if len(lost) > 60 else ""))
+        out.append(f"\nSections de A ABSENTES DE B : {len(lost)} : " + " ; ".join(lost[:most]) + (f" ; et {len(lost) - most} autres" if len(lost) > most else ""))
     if added:
         out.append("\nSections nouvelles dans B, a lire en entier\n" + "\n".join(f"  - {t}" for t in added))
     words, prose = [], lambda b: [z for z in loose(b) if z and not re.fullmatch(r"\W*(suite|continued|cont)\W*", z, re.I)]
@@ -989,10 +1130,12 @@ def compare(old_text, new_text, everything=False):
 
 
 def search(folder, words, limit=40):
-    found = []
+    found, named = [], []
     for name, text in load(folder).items():
         for title, lines in sections(text):
             head = None
+            if all(flat(w) in flat(title.split(" > ")[-1]) for w in words):
+                named.append(f"{name} [{title}] (titre d'une section de {len(lines)} lignes : `lire` pour la voir)")
             for n, line in enumerate(lines):
                 if line.startswith("|") and n + 1 < len(lines) and re.fullmatch(RULE, lines[n + 1]):
                     head = cells(line)
@@ -1000,9 +1143,14 @@ def search(folder, words, limit=40):
                     head = None
                 if all(flat(w) in flat(line + " " + title) for w in words) and any(flat(w) in flat(line) for w in words):
                     found.append(f"{name} [{title}] " + (", ".join(f"{h}={c}" for h, c in zip(head, cells(line)) if c) if head and cells(line) != head else line)[:1500])
+    found = named[:10] + found
     print("\n".join(found[:limit]) or "Rien trouve.")
     if len(found) > limit:
         print(f"[{limit} lignes sur {len(found)}. Ajouter un mot pour preciser]")
+
+
+READ = 16000  # caracteres affiches au plus par `lire`
+LONG = 32000  # caracteres affiches au plus par `comparer`
 
 
 def main():
@@ -1011,7 +1159,7 @@ def main():
     p.add_argument("action", choices=["preparer", "chercher", "lire", "comparer"])
     p.add_argument("dossier", type=Path)
     p.add_argument("mots", nargs="*")
-    p.add_argument("--tout", action="store_true", help="comparer : ne rien abreger")
+    p.add_argument("--tout", action="store_true", help="comparer, lire : ne rien abreger")
     a = p.parse_args()
     if not a.dossier.is_dir():
         sys.exit(f"Dossier introuvable : {a.dossier}")
@@ -1025,10 +1173,28 @@ def main():
         parts = sections(text)
         leaf = lambda t: t.split(" > ")[-1]
         hit = [(t, b) for t, b in parts if t == wanted or leaf(t) == wanted or leaf(t).split(" ")[0].rstrip(".") == wanted] or [(t, b) for t, b in parts if flat(wanted) in flat(leaf(t))] or [(t, b) for t, b in parts if flat(wanted) in flat(t)]
-        print("\n\n".join(f"## {t}\n" + "\n".join(b) for t, b in hit[:5]) + (f"\n\n[{len(hit)} sections correspondent, 5 affichees : preciser le titre]" if len(hit) > 5 else "") or "Section introuvable. Sections :\n" + "\n".join(leaf(t) for t, _ in parts))
+        shown = "\n\n".join(f"## {t}\n" + "\n".join(b) for t, b in hit[:5])
+        if len(shown) > READ and not a.tout:
+            stop = shown.rfind("\n", READ // 2, READ)
+            shown = shown[:stop if stop > 0 else READ] + f"\n[COUPE ICI, {len(shown)} caracteres en tout. Utiliser `chercher` avec un mot, ou ajouter --tout]"
+        print(shown + (f"\n\n[{len(hit)} sections correspondent, 5 affichees : preciser le titre]" if len(hit) > 5 else "") or "Section introuvable. Sections :\n" + "\n".join(leaf(t) for t, _ in parts))
     elif a.action == "comparer" and len(a.mots) == 2:
         x, y = (group(a.dossier, m) for m in a.mots)
-        print(f"De A = {x[0]}\na  B = {y[0]}\n\n{compare(x[1], y[1], a.tout)}")
+        rules = precedence([(n, t) for n, t in load(a.dossier).items() if not re.search(OLD, flat(n)) or n in x[2] + y[2]])
+        rules = ("PHRASES SUR LA PRIORITE ENTRE DOCUMENTS (recherche automatique, a verifier)\n" + "\n".join(f"  - {n} : « {p} »" for n, p in rules) if rules else "Aucune phrase sur la priorite entre documents trouvee automatiquement : lire l'introduction de B et les regles generales.") + "\n\n"
+        text = compare(x[1], y[1], a.tout, y[3], x[3])
+        if "ABSENT DE B" in text or "ABSENTES DE B" in text:
+            rules = "ABSENT DE B ne veut pas dire retire. Si B complete A (un projet, des modifications), ce qui manque reste valable tel que dans A. Si B remplace A en entier, c'est retire. Trouver la phrase qui le dit avant d'ecrire du code.\n\n" + rules
+        else:
+            rules = rules if "«" in rules else ""
+        text = f"De A = {x[0]}\na  B = {y[0]}\n\n{rules}{text}"
+        if len(text) > LONG and not a.tout:  # tout afficher couterait plus cher que de chercher dedans
+            full, cut = a.dossier / ".documents/comparaison.txt", text.rfind("\n[", 0, LONG)
+            full.write_text(text, encoding="utf-8")
+            cut = cut if cut > LONG // 2 else LONG
+            heads = [x for x in text[cut:].split("\n") if re.match(r"\[|[A-Z][^ ].* (?:dans|de|ou|sans) ", x)]
+            text = text[:cut] + f"\n\n[COUPE ICI : {len(text) - cut} caracteres de plus, {len(heads)} blocs. Tout est dans {full.as_posix()} : y chercher un message ou un champ, ne pas l'ouvrir en entier]\n" + text[text.rfind("\nCompares :"):].strip()
+        print(text)
         index = json.loads((a.dossier / ".documents/index.json").read_text(encoding="utf-8"))
         for name in x[2] + y[2]:
             if index[name]["notes"]:

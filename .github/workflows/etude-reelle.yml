@@ -1,5 +1,5 @@
 name: Etude, vrais modeles
-# Chaque ligne de etude/plan-taches.json est une machine. Aujourd'hui, le plan ne contient que l'essai de mise au point : 250 credits au plus.
+# Chaque ligne de etude/plan-taches.json est une machine. Aujourd'hui, le plan contient un essai avec Sonnet : 4 taches, deux reglages, 740 credits au plus. Aucun depart automatique.
 # Le secret COPILOT_GITHUB_TOKEN est un jeton limite au droit « Copilot Requests ».
 on:
   workflow_dispatch:
@@ -7,8 +7,6 @@ on:
       confirmer:
         description: "Depense de vrais credits. Ecrire OUI pour lancer, ENCORE pour relancer un plan deja parti"
         required: true
-  schedule:  # les credits du mois arrivent le 1er janvier a 0 h UTC. Un seul de ces departs lance le plan, les autres voient qu'il est parti
-    - cron: "11 2-22/2 1 1 *"
 concurrency:  # un seul depart a la fois : le suivant attend, puis voit que le plan est parti
   group: etude-reelle
   cancel-in-progress: false
@@ -27,12 +25,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CONFIRMER: ${{ inputs.confirmer }}
-          EVENT: ${{ github.event_name }}
           RUNS: repos/${{ github.repository }}/actions
         run: |
           MODE=rien
-          if [ "$EVENT" = workflow_dispatch ] && { [ "$CONFIRMER" = OUI ] || [ "$CONFIRMER" = ENCORE ]; }; then MODE=vrai; fi
-          if [ "$EVENT" = schedule ] && [ "$(date -u +%F)" = 2027-01-01 ]; then MODE=vrai; fi
+          if [ "$CONFIRMER" = OUI ] || [ "$CONFIRMER" = ENCORE ]; then MODE=vrai; fi
           if [ "$MODE" = vrai ] && [ "$(date -u +%Y%m%d)" -lt 20270101 ]; then MODE=rien; echo "Trop tot : les credits arrivent le 1er janvier a 0 h UTC"; fi
           if [ "$MODE" = vrai ] && [ "$CONFIRMER" != ENCORE ]; then
             # une erreur ici arrete tout, pour ne jamais lancer deux fois

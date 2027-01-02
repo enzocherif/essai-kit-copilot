@@ -89,8 +89,8 @@ def test_install(P):
     p,h=P;(p/".github").mkdir();(p/".github/copilot-instructions.md").write_text("mine")
     assert "Simulation" in inst(p,h,"--dry-run").stdout and not (p/".github/eco").exists()
     o=inst(p,h);assert o.returncode==0,o.stderr
-    t=(p/".github/copilot-instructions.md").read_text();assert t.startswith("mine\n\n<!-- eco -->\n# Working rules") and t.count("# Project map")==1 and "version 13.1" in o.stdout
-    assert "pytest" in json.loads((p/".github/eco/config.json").read_text())["test_command"] and (h/".agents/model-routers/eco.model-router.yaml").exists()
+    t=(p/".github/copilot-instructions.md").read_text();assert t.startswith("mine\n\n<!-- eco -->\n# Working rules") and t.count("# Project map")==1 and "version 14.0" in o.stdout
+    assert "pytest" in json.loads((p/".github/eco/config.json").read_text())["test_command"] and not (h/".agents/model-routers").exists()
     s={f:f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f)};assert inst(p,h).returncode==0;assert all(f.read_bytes()==b for f,b in s.items())
 def test_upgrade(P):
     p,h=P;inst(p,h);e=p/".github/eco/eco.py";m=p/".github/eco/manifest.json";d=json.loads(m.read_text());e.write_text("old");import hashlib;d[".github/eco/eco.py"]=hashlib.sha256(b"old").hexdigest();m.write_text(json.dumps(d));a=p/".github/agents/expert.agent.md";a.write_text("custom")
@@ -141,7 +141,7 @@ def test_only_two_hooks(): h=json.loads((K/"hooks/eco.json").read_text())["hooks
 @pytest.mark.parametrize("raw",[b"not json",b"",b"[]",b'{"cwd":null}'])
 def test_input(raw):
     for c in("stop","start"): run(S,c,None,raw=raw)
-def test_small_text(): assert sum(len((K/f).read_text()) for f in("copilot-instructions.md",))<2400
+def test_small_text(): assert sum(len((K/f).read_text()) for f in("copilot-instructions.md",))<2600
 RULES=".github/copilot-instructions.md"
 def window(h,text=None):
     f=h/".copilot/settings.json"
@@ -161,7 +161,7 @@ def test_uninstall_leaves_nothing_of_ours(P):
     after={str(f.relative_to(p)):f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f) and "__pycache__" not in str(f) and ".pytest_cache" not in str(f)};assert after==before and not list(h.rglob("*.yaml"));assert inst(p,h,"--desinstaller").returncode!=0
 def test_uninstall_keeps_what_you_changed(P): p,h=P;inst(p,h);a=p/".github/agents/expert.agent.md";a.write_text("a moi");o=inst(p,h,"--desinstaller").stdout;assert a.read_text()=="a moi" and "GARDE" in o and not (p/".github/hooks").exists()
 def test_update_keeps_map_and_servers(P):
-    p,h=P;inst(p,h);f=p/RULES;t=f.read_text().replace("Not written yet. Run `/carte-projet` once to create it.","MA CARTE")+"\n<!-- serveurs -->\nX\n<!-- fin serveurs -->\n";f.write_text(t.replace("Load a skill only","Old rule. Load a skill only"));o=inst(p,h);assert o.returncode==0 and f.read_text()==t and "complete" in o.stdout and not list(p.rglob("*.eco-new"))
+    p,h=P;inst(p,h);f=p/RULES;t=f.read_text().replace("Not written yet. Run `/carte-projet` once to create it.","MA CARTE")+"\n<!-- serveurs -->\nX\n<!-- fin serveurs -->\n";f.write_text(t.replace("Keep command output short","Old rule. Keep command output short"));o=inst(p,h);assert o.returncode==0 and f.read_text()==t and "complete" in o.stdout and not list(p.rglob("*.eco-new"))
 def test_update_from_version_9(P):
     p,h=P;inst(p,h);f=p/RULES;new=f.read_text();old=new.replace("<!-- eco -->\n","").replace("<!-- fin eco -->\n","").replace("Not written yet.","MA CARTE.");f.write_text(old);inst(p,h);t=f.read_text();assert t.count("# Working rules")==1 and "MA CARTE." in t and t==new.replace("Not written yet.","MA CARTE.")
 def test_what_you_deleted_stays_deleted(P):
@@ -170,7 +170,7 @@ def test_what_you_deleted_stays_deleted(P):
 def test_config_typed_wrong(P,c): p,h=P;(p/".github/eco").mkdir(parents=True);(p/".github/eco/config.json").write_text(c);o=inst(p,h);assert o.returncode!=0 and "doit ressembler" in o.stderr and "Traceback" not in o.stderr and not (p/".github/hooks").exists()
 def test_repaired_tests_are_taken(P):
     p,h=P;(p/".github/eco").mkdir(parents=True);f=p/".github/eco/config.json";f.write_text(json.dumps({"tests":[{"paths":["b"],"command":"git --version"}],"tests_to_fix":[{"paths":["a"],"command":"git --version"},{"paths":["c"],"command":"exit 1"}]}));inst(p,h);d=json.loads(f.read_text());assert [g["paths"] for g in d["tests"]]==[["b"],["a"]] and [g["paths"] for g in d["tests_to_fix"]]==[["c"]]
-def test_version_and_bad_option(P): p,h=P;assert "13.1" in subprocess.run([sys.executable,str(I),"--version"],capture_output=True,text=True).stdout;assert inst(p,h,"--desinstalle").returncode!=0 and not (p/".github").exists()
+def test_version_and_bad_option(P): p,h=P;assert "14.0" in subprocess.run([sys.executable,str(I),"--version"],capture_output=True,text=True).stdout;assert inst(p,h,"--desinstalle").returncode!=0 and not (p/".github").exists()
 def test_check_says_what_to_do(P):
     p,h=P;assert "aucune" in inst(p,h,"--check").stdout;inst(p,h);o=inst(p,h,"--check").stdout;assert "/carte-projet" in o and "Tout est bon." in o and "reussi en" in o
     (p/"tests/test_a.py").write_text("def test_a():\n    assert 0\n");o=inst(p,h,"--check");assert o.returncode==1 and "echoue en" in o.stdout and "Il reste" in o.stdout

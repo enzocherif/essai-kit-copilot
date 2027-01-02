@@ -963,8 +963,27 @@ def config_of(args):
     return servers, " et ".join(map(str, paths)) or args.config or ".vscode/mcp.json"
 
 
+RULES_FILE = ".github/copilot-instructions.md"
+
+
+def allowed(server, folder):
+    """Les outils choisis pour ce serveur avec `brancher`, ou rien s'il n'est pas branche."""
+    return set().union(*(allowed_in(server, folder / name) for name in (RULES_FILE, "AGENTS.md", "CLAUDE.md")))
+
+
+def allowed_in(server, file):
+    text = file.read_bytes().decode("utf-8-sig", "replace").replace("\r\n", "\n") if file.is_file() else ""
+    block = re.search(r"<!-- serveurs -->\n(.*?)<!-- fin serveurs -->", text, re.S)
+    lines = re.search(rf"^## {re.escape(server)}\n\n(?:Example.*\n\n)?((?:- .*\n)+)", block[1], re.M) if block else None
+    return {re.split(r"[\s(:]", x[2:], maxsplit=1)[0] for x in lines[1].strip().split("\n")} if lines else set()
+
+
 def call(args):
     folder, (servers, path) = Path.cwd(), config_of(args)
+    chosen = allowed(args.serveur, folder) if args.outil else set()
+    if chosen and args.outil not in chosen | {"fouiller", SEARCH}:
+        print(f"{args.outil} n'est pas un outil choisi pour {args.serveur}. Outils choisis : {', '.join(sorted(chosen))}. Seul l'utilisateur peut en ajouter, avec `brancher`.")
+        return 1
     if args.serveur not in servers:
         print(f"Serveur {args.serveur} absent de {path}. Serveurs : {', '.join(servers) or 'aucun'}.")
         return 1
@@ -1042,6 +1061,10 @@ To find a word, add `find="WORD"`: the whole answer is searched, only what has i
 """
 
 
+def shown(name):
+    return f'"{name}"' if re.search(r"\s", name) else name
+
+
 def example(line):
     """The first tool, with the field a model will need first."""
     name, _, names = line[2:].partition("(")
@@ -1070,7 +1093,7 @@ def connect_servers(args):
             print("\n".join(lines))
             return 1
         known[args.serveur] = "".join(f"- {x}\n" for x in lines)
-    body = SERVERS + "".join(f"\n## {name}\n\nExample: `{ME} appel {name} {example(lines.split(chr(10))[0])}`\n\n{lines}" for name, lines in known.items()) + "<!-- fin serveurs -->\n" if known else ""
+    body = SERVERS + "".join(f"\n## {name}\n\nExample: `{ME} appel {shown(name)} {example(lines.split(chr(10))[0])}`\n\n{lines}" for name, lines in known.items()) + "<!-- fin serveurs -->\n" if known else ""
     text = text[:found.start()] + "\n" + text[found.end():] if found else text
     file.parent.mkdir(parents=True, exist_ok=True)
     text = (text.rstrip("\n") + "\n\n" + body).lstrip("\n") if body else text
@@ -1154,7 +1177,7 @@ def main(argv=None):
     b.add_argument("serveur")
     b.add_argument("--outils")
     b.add_argument("--enlever", action="store_true")
-    b.add_argument("--fichier", default=".github/copilot-instructions.md")
+    b.add_argument("--fichier", default=RULES_FILE)
     b.add_argument("--config")
     b.add_argument("--max", type=int, default=4000)
     b.add_argument("--delai", type=int, default=60)

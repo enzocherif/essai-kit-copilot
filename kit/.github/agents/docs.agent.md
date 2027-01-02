@@ -5,7 +5,7 @@ tools: ['read', 'search', 'edit', 'execute']
 disable-model-invocation: true
 ---
 
-Follow the project's working rules. The code is the truth: check each command, path, option, and default value in it before you write it down.
+Follow the project's working rules. The code is the truth, except against a specification: check each command, path, option, and default value in it before you write it down.
 
 - Search first, then read only the sections concerned, never a folder of documents.
 - One fact lives in one place. Elsewhere, link to it. When two documents disagree, correct the one that is read most and mark or delete the other, after telling the user.

@@ -1,5 +1,32 @@
 # Versions
 
+## 14.0 (2 janvier 2027)
+
+Pour que la boîte à outils serve à toutes les équipes, quels que soient le langage, le service et le PC. **Mesurée sur 24 longues tâches avec Haiku : −15 % de crédits, sans gain de fiabilité** ([résultats](https://github.com/enzocherif/essai-kit-copilot/blob/main/etude/RESULTATS-HAIKU.md)). Elle a ensuite été corrigée d'après ces essais. L'effet de ces corrections n'est pas mesuré.
+
+**Corrigé après l'étude et une relecture extérieure**
+
+- **Absent ne veut plus dire retiré.** `documents.py comparer` montre d'abord les phrases qui disent quel document l'emporte. Dans l'étude, Copilot avait une fois ignoré plus de la moitié des trames, parce que le document du projet n'en parlait pas.
+- **Plus de doublons sur un site** : ce qui crée ou envoie n'est jamais relancé en boucle. Dans l'étude, un script avait créé quatre fiches en trop.
+- **Quand vous dites deux fois que c'est faux**, Copilot doit revenir à la source, pas répéter son explication.
+- **Sécurité** : dans `temoin.py`, un nom de fichier piégé pouvait lancer une commande. `mcp_econome.py` refuse les outils que vous n'avez pas choisis.
+- **`relire.py` refuse les fichiers Word, Excel et PDF** au lieu de les déclarer sans erreur. `chercher` trouve aussi les titres. `lire` ne peut plus remplir la conversation.
+- **Retiré** : le choix automatique du modèle, expérimental et jamais mesuré, et une rubrique du guide que rien n'appelait.
+- **Consignes plus claires**, avec moins de répétitions.
+
+**Nouveau dans cette version**
+
+- **Tests automatiques dans plus de langages** : Java et Kotlin (Maven, Gradle), C et C++ (CMake), Go, Rust, PHP, Ruby, Swift, Dart et Flutter, en plus de C#, Python et JavaScript. Une commande n'est gardée que si elle réussit sur votre PC. S'il manque un programme, l'installation le nomme. Si une commande échoue, elle en donne la raison.
+- **Attendre un pipeline partout** : `attendre_ci.py` lit aussi GitHub, Azure DevOps et Jenkins. Il montre l'étape en échec, les lignes d'erreur du journal, puis sa fin. **À faire une fois** si le serveur est celui de votre entreprise : le nommer dans `GITLAB_HOST`, `GH_HOST` ou `AZURE_DEVOPS_URL`. Votre jeton ne part plus vers un serveur que vous n'avez pas nommé.
+- **Nouveau : `apercu.py`** résume un gros fichier sans IA : journal, CSV, JSON, XML, Excel, fichier compressé ou dossier entier. Il donne les colonnes, les messages les plus fréquents et ce qui semble anormal, avec les numéros de ligne.
+- **Nouveau : `guide.py`** donne à Copilot les commandes adaptées aux programmes de ce PC, pour la tâche en cours. Il remplace `long-tasks.md`. Pour vous : `guide.py pc` dit ce que ce PC sait faire et quoi installer.
+- **Consignes allégées d'après un premier essai avec un vrai modèle** (version 13.1, cinq tâches). Copilot relisait moins avec la boîte à outils, mais **écrivait 32 % de plus**, et l'écrit est le plus cher. Les consignes qui le faisaient vérifier deux fois ou étudier un programme avant de s'en servir sont parties. Dans l'étude, il écrit encore autant que sans elle.
+- **`temoin.py noter` se règle en une commande**, et `attendre_ci.py` est proposé dès qu'une merge request est bloquée.
+- **Deux révisions d'un même message** : `documents.py comparer` compare chacune et dit de quel document elle vient. Une très longue comparaison est coupée, le reste est dans un fichier.
+- **Une spécification l'emporte sur le code.** Avant, la consigne « suivre le code » ne faisait pas la différence avec un simple README.
+- **Tableaux de PDF mieux lus** : cases à plusieurs lignes, tableaux coupés par un saut de page.
+- **Si votre entreprise interdit les serveurs MCP ou les hooks**, l'installation le signale (sous Windows) au lieu de laisser croire que tout marche.
+
 ## 13.1 (29 décembre 2026)
 
 Après la relecture de deux relecteurs extérieurs (des agents d'IA) et des essais sur de vrais documents. **Pas encore mesurée avec un vrai modèle.**

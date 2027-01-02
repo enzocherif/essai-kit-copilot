@@ -1,6 +1,6 @@
 # L'étude
 
-> **Une nouvelle étude commence en janvier 2027**, avec cinq longues tâches. Ses règles sont publiées avant les essais : [protocole](PROTOCOLE.md). En attendant, cette page donne les premières mesures, sur des demandes courtes.
+> **Cette page porte sur des demandes courtes.** Sur 24 longues tâches avec Haiku, le gain est plus petit : −15 %, et aucun sur la seule tâche écrite sans connaître la boîte à outils. [Les résultats](etude/RESULTATS-HAIKU.md), et leur [protocole](PROTOCOLE.md).
 
 Tous les chiffres viennent de vrais modèles, dans le vrai Copilot, avec de vrais crédits. Les versions précédentes de cette page utilisaient surtout un faux modèle : ces essais ont été retirés.
 
@@ -180,7 +180,7 @@ La liste des dépôts étudiés, avec leur licence : [dépôts comparés](etude/
 - **Haiku et Sonnet n'ont pas été essayés dans VS Code**, et Opus pas du tout.
 - **Un contrôle amélioré depuis** : les réponses de cette page ont été jugées par l'ancien programme de contrôle, un peu moins strict. Leur texte n'a pas été gardé, donc on ne peut pas les juger à nouveau. La nouvelle étude garde tout.
 - **Deux versions** : VS Code avec la 11, Haiku et Sonnet avec la 12.
-- **Des demandes courtes**, écrites par l'auteur de l'outil. Les vôtres sont différentes.
+- **Des demandes courtes** : le gain est [plus petit sur de longues tâches](etude/RESULTATS-HAIKU.md). Elles sont écrites par l'auteur de l'outil. Les vôtres sont différentes.
 - **Des essais à la chaîne** : une partie du début est souvent déjà en mémoire chez le fournisseur.
 
 ## 7. L'essayer sur votre travail

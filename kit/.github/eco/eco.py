@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -21,10 +22,11 @@ if sys.version_info < (3, 9):
 HERE = Path(__file__).resolve().parent
 CODE = {".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".html", ".css", ".sql", ".java", ".cs", ".go", ".rb",
         ".php", ".c", ".cpp", ".h", ".rs", ".vue", ".sh", ".ps1", ".kt", ".swift", ".cshtml", ".razor", ".vb", ".fs", ".xaml",
+        ".cc", ".cxx", ".hpp", ".hh", ".hxx", ".kts", ".gradle", ".groovy", ".scala", ".dart", ".cmake", ".m", ".mm", ".pas", ".adb", ".ads", ".vhd", ".vhdl", ".sv", ".st",
         ".csproj", ".vbproj", ".fsproj", ".props", ".targets", ".bicep", ".tf", ".jinja", ".j2", ".scss", ".less"}
 CONFIG = {".yml", ".yaml", ".json", ".xml", ".config", ".ini", ".toml", ".bicepparam", ".tfvars", ".properties", ".resx"}
 MAX_BLOCKS = 3
-SETUP = {"package.json", "pyproject.toml", "requirements.txt"}
+SETUP = {"package.json", "pyproject.toml", "requirements.txt", "CMakeLists.txt", "Makefile", "go.mod", "go.sum", "Gemfile", "Cargo.lock"}
 
 
 # ---------------------------------------------------------------- project state
@@ -131,6 +133,12 @@ def start(event):
         base = git(session.root, "rev-parse", "--verify", "-q", "HEAD").strip()
         session.data = {"since": int(time.time()), "base": base, "before": dirty_files(session.root, base), "setup": test_setup(session.root)}
         session.save()
+        for old in session.file.parent.glob("eco-*.json"):  # les conversations finies depuis une semaine
+            try:
+                if re.fullmatch(r"eco-[0-9a-f]{20}\.json", old.name) and time.time() - old.stat().st_mtime > 7 * 86400:
+                    old.unlink()
+            except OSError:
+                pass
     return {}
 
 
@@ -230,10 +238,14 @@ def shorten(text, limit):
 # ---------------------------------------------------------------- checks before finishing
 
 SKIP = re.compile(r"@(?:pytest\.mark\.)?(?:skip|xfail)\b|pytest\.skip\(|\b(?:it|test|describe)\.(?:skip|only)\("
-                  r"|@Disabled\b|@Ignore\b|\bSkip\s*=\s*\"|\[Ignore\b|Assert\.(?:Inconclusive|Ignore)\(")
-TEST_DEF = re.compile(r"^\s*(?:async\s+)?def (test_\w+)|\b(?:it|test)\(\s*['\"`](.+?)['\"`]"
-                      r"|^\s*public\s+(?:async\s+)?(?:Task|void|ValueTask)\s+(?!Dispose|Initialize|Set[Uu]p|TearDown|Cleanup)(\w+)\s*\(")
-TEST_FILE = re.compile(r"(^|/)([\w.-]*(\b[Tt]|T)ests?|specs?|__tests__)/|(^|/)test_|[._](test|spec)\.|Tests?\.\w+$")
+                  r"|@Disabled\b|@Ignore\b|\bSkip\s*=\s*\"|\[Ignore\b|Assert\.(?:Inconclusive|Ignore)\("
+                  r"|\bt\.Skip(?:f|Now)?\(|#\[ignore\b|\bGTEST_SKIP\(|\bTEST\w*\([^)]*\bDISABLED_|\bmarkTestSkipped\(|\bXCTSkip|^\s*x(?:it|describe|context)\b")
+TEST_DEF = re.compile(r"^\s*(?:async\s+)?def (test_\w+)|\b(?:it|test)\(\s*['\"`](.+?)['\"`]|^\s*it\s+['\"](.+?)['\"]\s+do\b"
+                      r"|^func (Test\w+)\(|^\s*(?:TEST|TEST_F|TEST_P|TYPED_TEST)\(\s*(\w+\s*,\s*\w+)|\b(?:TEST_CASE|SCENARIO)\(\s*\"([^\"]+)\""
+                      r"|\bfunc(?:tion)?\s+(test\w+)\s*\(")
+MARKED = re.compile(r"^\s*(?:(?:public|private|protected|internal|static|final|async|pub|suspend)\s+)*(?:Task|void|ValueTask|fun|fn)\s+(?!Dispose|Initialize|Set[Uu]p|TearDown|Cleanup)(\w+|`[^`]+`)\s*\(")
+MARK = re.compile(r"\[(?:\w+\.)*(?:Fact|Theory|Test\w*|DataTestMethod)\b|@(?:\w+\.)*(?:Test|ParameterizedTest|RepeatedTest)\b|#\[(?:\w+::)*test\b")
+TEST_FILE = re.compile(r"(^|/)([\w.-]*(\b[Tt]|T)ests?|specs?|__tests__)/|(^|/)test_|[._](test|spec)\.|Tests?\.\w+$|\.rs$")
 
 
 def static_problems(changes, before):
@@ -249,8 +261,10 @@ def static_problems(changes, before):
         for change in tests.values():
             for i, line in enumerate(change[side]):
                 m = TEST_DEF.search(line)
-                if m and (not m.group(3) or any(re.search(r"\[(?:\w+\.)*(?:Fact|Theory|Test\w*|DataTestMethod)\b", x) for x in change[side][max(0, i - 4):i + 1])):
-                    found.add(m.group(1) or m.group(2) or m.group(3))
+                if m:
+                    found.add(next(filter(None, m.groups())))
+                elif (m := MARKED.search(line)) and any(MARK.search(x) for x in change[side][max(0, i - 4):i + 1]):
+                    found.add(m[1])
         return found
 
     lost = names(1) - names(0)
@@ -262,8 +276,28 @@ def static_problems(changes, before):
     return problems
 
 
+def on_path(name):
+    return "WindowsApps" not in (shutil.which(name) or "WindowsApps")  # a shortcut to the Store starts nothing
+
+
+def adapted(command, windows=os.name == "nt"):
+    """config.json is shared: the same command, whether a colleague wrote it on Windows, a Mac or Linux."""
+    if windows:
+        command = re.sub(r"(^|&& )sh (mvnw|gradlew)\b", lambda m: m[1] + m[2] + (".cmd" if m[2] == "mvnw" else ".bat"), command)
+        command = re.sub(r"\"([^\"]*venv)/bin/python\"", lambda m: '"' + m[1].replace("/", "\\") + '\\Scripts\\python.exe"', command)
+        if re.search(r"(^|&& )python3 ", command) and not on_path("python3"):
+            command = re.sub(r"(^|&& )python3 ", r"\1python " if on_path("python") else r"\1py -3 ", command)
+        return command
+    command = re.sub(r"(^|&& )(mvnw|gradlew)\.(?:cmd|bat)\b", r"\1sh \2", command)
+    command = re.sub(r"\"([^\"]*venv)\\Scripts\\python\.exe\"", lambda m: '"' + m[1].replace("\\", "/") + '/bin/python"', command)
+    if re.search(r"(^|&& )(?:python|py -3) ", command) and not on_path("python"):
+        command = re.sub(r"(^|&& )(?:python|py -3) ", r"\1python3 ", command)
+    return command
+
+
 def execute(command, root, limit):
     """Run a command and everything it starts. Return (exit code or None on timeout, output)."""
+    command = adapted(command)
     with tempfile.TemporaryFile() as output:
         extra = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         process = subprocess.Popen(command, shell=True, cwd=root, stdin=subprocess.DEVNULL, stdout=output,
@@ -381,8 +415,8 @@ def stop(event):
     if isinstance(limit, (int, float)) and limit > 0 and size >= (limit if not told else max(limit * 1.5, 90000)) and told < 2:
         state["long_chat"] = 2 if size >= 90000 else told + 1
         problems.append(f"This conversation now holds about {size // 1000},000 tokens, sent again at each step, and Claude Haiku 5.5 costs "
-                        "five times more above 100,000. Repeat your final answer in at most five lines, then advise the user, in their language, to "
-                        "type /compact or to open a new chat for the next request.")
+                        "five times more above 100,000. Do not repeat your answer: add one sentence, in the user's language, that advises "
+                        "/compact or a new chat for the next request.")
     if problems:
         state["blocks"] += 1
     session.save()

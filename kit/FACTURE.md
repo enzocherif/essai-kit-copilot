@@ -28,7 +28,7 @@ Quoi changer, du plus utile au moins utile
 
 ## 2. Vérifier la relecture automatique des pull requests
 
-**C'est souvent le plus gros poste, et il ne se voit pas sur votre PC.**
+**C'est peut-être votre plus gros poste, et il ne se voit pas sur votre PC.**
 
 | Niveau | Coût moyen d'une relecture, selon GitHub |
 |---|---|
@@ -87,7 +87,7 @@ Un modèle fort coûte **20 à 40 fois** plus par mot qu'un modèle rapide.
 
 - **Haiku d'abord.** Sur nos 14 demandes difficiles, Haiku a réussi 31 essais sur 36 du premier coup, Sonnet 13 sur 14. Essais faits en dehors de Copilot, sur de petits projets.
 - **Sonnet ou Opus dès le départ** pour l'architecture, un changement qui traverse plusieurs parties, ou après un échec.
-- **Effort de réflexion : normal.** À l'effort maximal, le modèle écrit beaucoup plus, et l'écrit est le plus cher.
+- **Effort de réflexion : bas pour une demande simple, normal sinon.** Avec Haiku et la boîte à outils, l'effort bas a fait passer l'économie de 27 à 38 % sur 60 demandes courtes, avec autant de bonnes réponses (59). Pas essayé sur de longues tâches. Le modèle écrit moins, et l'écrit est le plus cher.
 - **Vérifier le nom du modèle** sous la réponse, avec la souris. Si le vôtre n'est pas ouvert à votre compte, Copilot peut en prendre un autre sans le dire.
 
 ## 4. Montrer moins d'outils

@@ -313,3 +313,11 @@ def test_the_same_line_many_times_does_not_hide_the_rare_one():
 def test_ordinary_text_is_not_a_log():
     page = "\n\n".join(f"Partie {i}. Une erreur de type {'abcdefghij'[i % 10]}{'klmnopqrst'[i // 10 % 10]} est possible." for i in range(200))
     assert answer(page, 1000)[1].startswith("Partie 0") and "look like a problem" not in answer(page, 1000)[1]
+
+
+def test_only_the_chosen_tools_can_be_called(tmp_path):
+    project(tmp_path)
+    assert run(tmp_path, "brancher", "wiki", "--outils", "lire_page").returncode == 0
+    refused = run(tmp_path, "appel", "wiki", "supprimer_page", "id=3")
+    assert refused.returncode == 1 and "n'est pas un outil choisi" in refused.stdout and "lire_page" in refused.stdout
+    assert "n'est pas un outil choisi" not in run(tmp_path, "appel", "wiki", "lire_page").stdout + run(tmp_path, "appel", "wiki", "fouiller", "mot").stdout

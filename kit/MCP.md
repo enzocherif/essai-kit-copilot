@@ -12,7 +12,9 @@ Un serveur MCP est un programme qui donne à Copilot l'accès à un autre outil 
 
 Le modèle sait déjà écrire des commandes. On lui donne donc **une commande** au lieu de dizaines d'outils. Rien au catalogue, et la réponse passe par un **filtre** qui n'en garde que l'utile.
 
-Dans nos mesures, une demande qui passe par un serveur coûte environ **deux fois moins** ainsi ([détails](https://github.com/enzocherif/essai-kit-copilot/blob/main/ETUDE.md)).
+Dans nos mesures, sur des demandes courtes, une demande qui passe par un serveur coûte environ **deux fois moins** ainsi ([détails](https://github.com/enzocherif/essai-kit-copilot/blob/main/ETUDE.md)).
+
+> **Votre entreprise a interdit les serveurs MCP ?** Cette commande sert à payer moins, pas à passer outre. Demander d'abord à l'informatique, serveur par serveur.
 
 ## Le faire (dans un projet où la boîte à outils est installée)
 
@@ -56,14 +58,14 @@ Le serveur GitHub sait limiter ses outils lui-même, avec l'en-tête `"X-MCP-Too
 
 ## Ce que fait le filtre
 
-- Il enlève les champs vides et les répétitions, puis coupe à 4 000 caractères. Rien n'est perdu : le reste est gardé sur le PC, dans le dossier temporaire, sept jours au plus.
+- Il enlève les champs vides et les répétitions, puis coupe à 4 000 caractères. Le modèle ne voit donc qu'une partie. Le texte complet est gardé sur le PC, dans le dossier temporaire, sept jours au plus, et il peut y chercher.
 - Quand la demande contient des mots cherchés, il garde les passages qui en parlent. Dans un journal de CI, il montre d'abord les lignes d'erreur.
 - **Il calcule** le nombre, le minimum et le maximum de chaque liste : un petit modèle trie mal à l'œil.
 - **Il prévient** (`[MAYBE INCOMPLETE`) quand la réponse ressemble à une page parmi d'autres.
 
 ## À savoir
 
-- La commande tourne avec **vos droits**. N'autoriser que des outils de lecture si vous laissez l'agent travailler seul.
+- La commande tourne avec **vos droits**. Une fois un serveur branché, seuls les outils choisis avec `--outils` peuvent être appelés par cette commande. Ne choisir que des outils de lecture si vous laissez l'agent travailler seul. Ce n'est pas une protection : un agent qui a le terminal peut appeler le serveur autrement.
 - Les autorisations MCP de VS Code ne s'appliquent pas à cette commande. Si votre entreprise n'accepte que certains serveurs, demander avant.
 - Chaque appel relance le serveur : 1 à 3 secondes de plus. Un serveur qui garde une session ouverte entre deux appels ne convient pas.
 - Le mode serveur distant est testé avec de faux serveurs, pas encore avec un vrai.

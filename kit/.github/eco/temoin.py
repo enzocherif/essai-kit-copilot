@@ -4,6 +4,10 @@
   python temoin.py comparer    relance tout, et montre seulement les differences
   python temoin.py accepter    ces differences sont voulues : elles deviennent la reference
 
+La premiere fois, tout en une commande (elle remplit temoins.json toute seule) :
+
+  python temoin.py noter --nom projet-1 --commande "dotnet run --project src/Parseur -- --projet projet-1 {entree} {sortie}" --entrees "journaux/projet-1/*"
+
 Ajouter un ou plusieurs NOMS pour n'en traiter que certains. Les reglages sont dans temoins.json, a cote de ce fichier :
 
   [{"nom": "projet-1", "commande": "dotnet run --project src/Parseur -- --projet projet-1 {entree} {sortie}", "entrees": "journaux/projet-1/*"}]
@@ -12,7 +16,7 @@ Ajouter un ou plusieurs NOMS pour n'en traiter que certains. Les reglages sont d
 "ignorer" (facultatif) : les noms des colonnes qui changent a chaque fois, comme une date de calcul.
 Les references restent sur ce PC, dans .git/eco-temoins. Code de sortie : 0 rien n'a change, 1 des differences, 2 reglage a revoir.
 """
-import csv, gzip, hashlib, io, json, re, subprocess, sys, tempfile
+import csv, gzip, hashlib, io, json, os, re, shlex, subprocess, sys, tempfile
 from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -34,7 +38,7 @@ def git(*args):
 def settings(root):
     path = HERE / "temoins.json"
     if not path.exists():
-        stop(f"Il manque {path}. Exemple :\n" + __doc__.split("\n\n")[3])
+        stop(f"Il manque {path}. Exemple :\n" + __doc__.split("\n\n")[5])
     try:
         found = json.loads(path.read_text(encoding="utf-8-sig"))
         assert isinstance(found, list) and found and all(isinstance(x.get("nom"), str) and isinstance(x.get("commande"), str) and isinstance(x.get("entrees"), str) for x in found)
@@ -49,11 +53,35 @@ def settings(root):
     return out
 
 
+def add(args):
+    """`--nom --commande --entrees` : range un programme a rejouer dans temoins.json. Rend son nom."""
+    given = dict(zip(args[::2], args[1::2]))
+    if len(args) != 6 or set(given) != {"--nom", "--commande", "--entrees"}:
+        stop('Il faut les trois : --nom NOM --commande "... {entree} {sortie}" --entrees "dossier/*"')
+    path, name = HERE / "temoins.json", given["--nom"]
+    if "{entree}" not in given["--commande"]:
+        stop("La commande doit contenir {entree}, a la place du fichier a lire.")
+    try:
+        found = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else []
+        kept = [x for x in found if x["nom"] != name]
+    except (ValueError, KeyError, TypeError) as exc:
+        stop(f"{path} est illisible : {exc}")
+    kept.append({"nom": name, "commande": given["--commande"], "entrees": given["--entrees"]})
+    path.write_text("[\n" + ",\n".join("  " + json.dumps(x, ensure_ascii=False) for x in kept) + "\n]\n", encoding="utf-8")
+    return name
+
+
 def run(item, source, root):
     """(resultat, erreur). La commande est lancee depuis la racine du projet."""
     with tempfile.TemporaryDirectory() as folder:
         target = Path(folder) / "sortie.csv"
-        command = item["commande"].replace("{entree}", f'"{source}"').replace("{sortie}", f'"{target}"')
+        if os.name == "nt" and "%" in str(source):
+            return None, "nom de fichier refuse : le terminal de Windows interprete le signe %. Le renommer"
+        quote = (lambda p: f'"{p}"') if os.name == "nt" else (lambda p: shlex.quote(str(p)))  # un nom de fichier ne doit jamais devenir une commande
+        plain = re.sub(r"""(["'])(\{entree\}|\{sortie\})\1""", r"\2", item["commande"])  # les guillemets sont mis ici, selon le terminal
+        if re.search(r"""["'][^"'\s]*\{(?:entree|sortie)\}|\{(?:entree|sortie)\}[^"'\s]*["']""", plain):
+            return None, "ecrire {entree} et {sortie} seuls, sans guillemets ni texte colle"
+        command = plain.replace("{entree}", quote(source)).replace("{sortie}", quote(target))
         try:
             done = subprocess.run(command, shell=True, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=item.get("secondes", 600))
         except subprocess.TimeoutExpired:
@@ -134,6 +162,8 @@ def main():
         stop(__doc__)
     action, wanted = sys.argv[1], sys.argv[2:]
     root = Path(git("rev-parse", "--show-toplevel"))
+    if action == "noter" and any(x.startswith("--") for x in wanted):
+        wanted = [add(wanted)]
     store = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "eco-temoins"
     items = settings(root)
     unknown = set(wanted) - {x["nom"] for x, _ in items}
