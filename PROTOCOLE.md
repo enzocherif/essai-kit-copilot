@@ -50,6 +50,7 @@ La fenêtre est la même partout, alors que Copilot en ligne de commande en pren
 3. **On corrige une dernière fois.** Ensuite, plus rien ne change, ni dans l'étude ni dans la boîte à outils.
 4. **L'étude avec Haiku** : les six tâches, quatre numéros jamais montrés à Copilot (1011 à 1014), trois réglages. 24 tâches par réglage, environ 480 crédits, 775 au plus.
 5. **Puis Sonnet**, avec le budget restant, sur les quatre tâches les moins longues (2 à 5), une fois chacune (numéro 1021), sans et avec. Entre 350 et 520 crédits attendus, 740 au plus. C'est trop peu pour conclure : le but est de repérer une mauvaise surprise. La boîte à outils est la version 14.0 publiée, corrigée après l'étude avec Haiku. GPT-6 Luna est abandonné, faute de budget.
+6. **Enfin la tâche 6 avec Sonnet**, une fois (numéro 1021), sans et avec : environ 310 crédits, 480 au plus. Ajoutée après les résultats du point 5, parce que les deux tâches où Haiku ne gagnait rien n'y étaient pas.
 
 - L'ordre des réglages est tiré au sort pour chaque tâche. Chaque tâche part d'une conversation neuve.
 - Une tâche est arrêtée à son plafond de crédits, ou si un message dépasse 45 minutes (30 pour les tâches 5 et 6), puis corrigée telle quelle.
