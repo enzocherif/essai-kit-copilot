@@ -1,19 +1,22 @@
 # Longues tâches avec Haiku : ce qu'on a appris
 
-Étude du 1er janvier 2027, 23 tâches sur les 24 prévues. La dernière (tâche 6, numéro 1011) a été écartée par le plafond de sa machine. Elle tourne à part et sera ajoutée.
+Étude du 1er janvier 2027 : 24 tâches, chacune faite trois fois (sans la boîte à outils, avec une liste d'outils courte seulement, avec tout). 537 crédits. Une tâche (la 6, numéro 1011), écartée par le plafond de sa machine, a tourné quelques heures après les autres, sans rien changer.
 
-**En bref : 18 % de crédits en moins, sans gain de fiabilité. Plus de la moitié du gain vient d'une seule sorte de tâche, le travail sur un site web.**
+**En bref : 15 % de crédits en moins, sans gain de fiabilité. Plus de la moitié du gain vient d'une seule sorte de tâche, le travail sur un site web.**
 
 | | Tâches | Écart de crédits, sans → avec | Fourchette à 95 % |
 |---|---|---|---|
-| Toutes | 23 | **−18 %** | −33 à −4 % |
+| Toutes | 24 | **−15 %** | −30 à −3 % |
 | Site web | 4 | **−66 %** | −76 à −28 % |
-| Tout le reste | 19 | **−9 %** | −21 à +1 %, pas prouvé |
-| Tâche écrite sans avoir vu la boîte à outils | 3 | **+1 %** | trop peu de tâches |
+| Tout le reste | 20 | **−7 %** | −18 à +2 %, pas prouvé |
+| Tâche écrite sans avoir vu la boîte à outils | 4 | **+2 %** | −10 à +14 % : aucun gain visible |
 
 - **Site web** : tout le gain vient d'un seul changement, passer par le terminal au lieu d'un navigateur piloté. La liste d'outils courte suffit, le reste n'ajoute rien.
-- **Réussite** : 21 sur 23 avec la boîte à outils, 22 sans, 23 avec la liste courte seule. Ces écarts sont trop petits pour dire quelque chose.
+- **Hors du site web, une liste d'outils courte ne suffit pas** : +5 % de crédits à elle seule. Le reste de la boîte à outils fait ensuite baisser le coût de 12 %.
+- **Réussite** : 22 sur 24 avec la boîte à outils, 23 sans, 24 avec la liste courte seule. Ces écarts sont trop petits pour dire quelque chose.
 - **Tâche 1** : elle ne gagne rien (−3 %).
+
+**Ce qui est mesuré** : la version 14.0 avant ses dernières corrections (`396be6a`). Les deux échecs ci-dessous ont été corrigés ensuite, et l'effet n'est pas mesuré.
 
 ## Les trois échecs, relus à la main
 
@@ -29,13 +32,13 @@ Les fourchettes viennent de 5 000 tirages au hasard parmi les tâches. Elles n'�
 
 Page écrite par `etude/analyse_taches.py`. Les règles ont été fixées avant les essais : [protocole](../PROTOCOLE.md).
 
-**Réussite : 21 tâches sur 23 avec, 22 sans.** L'écart de réussite reste dans la marge fixée d'avance. Réussies d'un seul côté : 0 avec, 1 sans.
+**Réussite : 22 tâches sur 24 avec, 23 sans.** L'écart de réussite reste dans la marge fixée d'avance. Réussies d'un seul côté : 0 avec, 1 sans.
 
-**Crédits par tâche réussie : 6,9 avec, 8,0 sans.**
+**Crédits par tâche réussie : 7,4 avec, 8,3 sans.**
 
-La boîte à outils est moins chère dans 18 tâches sur 23, ce qui dépasse le hasard (test des signes, p = 0.011).
+La boîte à outils est moins chère dans 18 tâches sur 24, ce qui dépasse le hasard (test des signes, p = 0.023).
 
-**Sur la tâche écrite sans avoir vu la boîte à outils** : +1 % de crédits avec, 3 réussies sur 3 avec, 3 sans. **Le gain disparaît sur cette tâche.**
+**Sur la tâche écrite sans avoir vu la boîte à outils** : +2 % de crédits avec, 4 réussies sur 4 avec, 4 sans. **Le gain disparaît sur cette tâche.**
 
 Contradiction entre les spécifications signalée, d'après un programme (à relire à la main) : 4 fois sur 4 avec, 3 sans.
 
@@ -45,8 +48,8 @@ Contradiction entre les spécifications signalée, d'après un programme (à rel
 
 |  | Tâches | Réussies, sans → avec | Crédits par tâche | Écart | Crédits par tâche réussie | Moins chères avec |
 |---|---|---|---|---|---|---|
-| Haiku 5.5 | 23 | 22 → **21** | 7,6 → **6,3** | **−18 %** | 8,0 → **6,9** | 18 / 23 |
-| **Ensemble** | 23 | 22 → **21** | 7,6 → **6,3** | **−18 %** | 8,0 → **6,9** | 18 / 23 |
+| Haiku 5.5 | 24 | 23 → **22** | 8,0 → **6,8** | **−15 %** | 8,3 → **7,4** | 18 / 24 |
+| **Ensemble** | 24 | 23 → **22** | 8,0 → **6,8** | **−15 %** | 8,3 → **7,4** | 18 / 24 |
 
 ## Par tâche
 
@@ -57,32 +60,32 @@ Contradiction entre les spécifications signalée, d'après un programme (à rel
 | Trois rapports, des fiches et une synthèse sur un site inconnu | 4 | 3 → **3** | 6,6 → **2,2** | **−66 %** | 8,7 → **3,0** | 4 / 4 |
 | Corriger six problèmes dans une application .NET, puis ajouter une règle | 4 | 4 → **4** | 4,6 → **3,7** | **−20 %** | 4,6 → **3,7** | 4 / 4 |
 | Accélérer un tableau de bord, puis ajouter deux règles | 4 | 4 → **4** | 4,7 → **3,2** | **−31 %** | 4,7 → **3,2** | 4 / 4 |
-| Arrêter le compteur des délais dans un outil de maintenance | 3 | 3 → **3** | 18,1 → **18,2** | **+1 %** | 18,1 → **18,2** | 2 / 3 |
+| Arrêter le compteur des délais dans un outil de maintenance | 4 | 4 → **4** | 17,8 → **18,1** | **+2 %** | 17,8 → **18,1** | 2 / 4 |
 
 ## Et si les tâches étaient taillées pour la boîte à outils ?
 
 |  | Tâches | Réussies, sans → avec | Crédits par tâche | Écart | Crédits par tâche réussie | Moins chères avec |
 |---|---|---|---|---|---|---|
-| Écrite sans avoir vu la boîte à outils | 3 | 3 → **3** | 18,1 → **18,2** | **+1 %** | 18,1 → **18,2** | 2 / 3 |
+| Écrite sans avoir vu la boîte à outils | 4 | 4 → **4** | 17,8 → **18,1** | **+2 %** | 17,8 → **18,1** | 2 / 4 |
 | Écrites par l'auteur de la boîte à outils | 20 | 19 → **18** | 6,0 → **4,5** | **−26 %** | 6,4 → **5,0** | 16 / 20 |
-| Toutes, sauf la tâche des spécifications | 19 | 18 → **18** | 7,0 → **5,5** | **−22 %** | 7,4 → **5,8** | 17 / 19 |
+| Toutes, sauf la tâche des spécifications | 20 | 19 → **19** | 7,5 → **6,1** | **−19 %** | 7,9 → **6,4** | 17 / 20 |
 
 ## Pourquoi
 
 | Moyenne par tâche | Sans | Avec |
 |---|---|---|
 | Points de la correction remplis (%) | 98,3 | 98,3 |
-| Réussies du premier coup, sans relance (%) | 78,3 | 78,3 |
-| Arrêtées au plafond (%), coût réel plus élevé | 4,3 | 0,0 |
+| Réussies du premier coup, sans relance (%) | 75,0 | 75,0 |
+| Arrêtées au plafond (%), coût réel plus élevé | 4,2 | 0,0 |
 | Messages que l'utilisateur doit envoyer | 2,9 | 3,0 |
-| Minutes | 9,1 | 7,4 |
-| Allers-retours avec le modèle | 52,2 | 40,3 |
-| Milliers de tokens écrits par le modèle | 53,8 | 55,5 |
-| Milliers de tokens lus pour la première fois | 167,3 | 146,1 |
-| Milliers de tokens relus | 2827,9 | 1671,8 |
-| Gestes déjà faits à l'identique | 6,2 | 3,0 |
-| Gestes dans le navigateur | 13,8 | 0,0 |
-| Résumés de la conversation | 1,1 | 0,8 |
+| Minutes | 9,4 | 7,9 |
+| Allers-retours avec le modèle | 53,8 | 43,1 |
+| Milliers de tokens écrits par le modèle | 57,4 | 59,8 |
+| Milliers de tokens lus pour la première fois | 174,8 | 154,2 |
+| Milliers de tokens relus | 2937,0 | 1839,2 |
+| Gestes déjà faits à l'identique | 6,2 | 3,1 |
+| Gestes dans le navigateur | 13,2 | 0,0 |
+| Résumés de la conversation | 1,2 | 0,9 |
 
 ## Ce qui échoue
 
@@ -113,6 +116,7 @@ Contradiction entre les spécifications signalée, d'après un programme (à rel
 | Haiku 5.5 | MergeRequestDur | 1012 | réussie, 3,0 | réussie, 3,5 |
 | Haiku 5.5 | MergeRequestDur | 1013 | réussie, 3,0 | réussie, 2,3 |
 | Haiku 5.5 | MergeRequestDur | 1014 | réussie, 5,3 | réussie, 2,6 |
+| Haiku 5.5 | Neuve | 1011 | réussie, 16,8 | réussie, 17,9 |
 | Haiku 5.5 | Neuve | 1012 | réussie, 19,5 | réussie, 17,4 |
 | Haiku 5.5 | Neuve | 1013 | réussie, 17,6 | réussie, 21,5 |
 | Haiku 5.5 | Neuve | 1014 | réussie, 17,3 | réussie, 15,8 |
@@ -131,17 +135,17 @@ Rien.
 
 |  | Tâches | Réussies, sans → mini | Crédits par tâche | Écart | Crédits par tâche réussie | Moins chères avec « mini » |
 |---|---|---|---|---|---|---|
-| Haiku 5.5 | 23 | 22 → **23** | 7,6 → **6,9** | **−10 %** | 8,0 → **6,9** | 15 / 23 |
-| **Ensemble** | 23 | 22 → **23** | 7,6 → **6,9** | **−10 %** | 8,0 → **6,9** | 15 / 23 |
+| Haiku 5.5 | 24 | 23 → **24** | 8,0 → **7,6** | **−5 %** | 8,3 → **7,6** | 15 / 24 |
+| **Ensemble** | 24 | 23 → **24** | 8,0 → **7,6** | **−5 %** | 8,3 → **7,6** | 15 / 24 |
 
-Moins chère dans 15 tâches sur 23 (test des signes, p = 0.210).
+Moins chère dans 15 tâches sur 24 (test des signes, p = 0.307).
 
 ### Le reste de la boîte à outils, en plus de la liste courte
 
 |  | Tâches | Réussies, mini → avec | Crédits par tâche | Écart | Crédits par tâche réussie | Moins chères avec « avec » |
 |---|---|---|---|---|---|---|
-| Haiku 5.5 | 23 | 23 → **21** | 6,9 → **6,3** | **−8 %** | 6,9 → **6,9** | 17 / 23 |
-| **Ensemble** | 23 | 23 → **21** | 6,9 → **6,3** | **−8 %** | 6,9 → **6,9** | 17 / 23 |
+| Haiku 5.5 | 24 | 24 → **22** | 7,6 → **6,8** | **−11 %** | 7,6 → **7,4** | 18 / 24 |
+| **Ensemble** | 24 | 24 → **22** | 7,6 → **6,8** | **−11 %** | 7,6 → **7,4** | 18 / 24 |
 
-Moins chère dans 17 tâches sur 23 (test des signes, p = 0.035).
+Moins chère dans 18 tâches sur 24 (test des signes, p = 0.023).
 

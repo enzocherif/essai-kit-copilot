@@ -28,7 +28,7 @@ Quoi changer, du plus utile au moins utile
 
 ## 2. Vérifier la relecture automatique des pull requests
 
-**C'est souvent le plus gros poste, et il ne se voit pas sur votre PC.**
+**C'est peut-être votre plus gros poste, et il ne se voit pas sur votre PC.**
 
 | Niveau | Coût moyen d'une relecture, selon GitHub |
 |---|---|

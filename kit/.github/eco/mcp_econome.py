@@ -963,8 +963,23 @@ def config_of(args):
     return servers, " et ".join(map(str, paths)) or args.config or ".vscode/mcp.json"
 
 
+RULES_FILE = ".github/copilot-instructions.md"
+
+
+def allowed(server, file):
+    """Les outils choisis pour ce serveur avec `brancher`, ou rien s'il n'est pas branche."""
+    text = file.read_bytes().decode("utf-8-sig", "replace").replace("\r\n", "\n") if file.is_file() else ""
+    block = re.search(r"<!-- serveurs -->\n(.*?)<!-- fin serveurs -->", text, re.S)
+    lines = re.search(rf"^## {re.escape(server)}\n\n(?:Example.*\n\n)?((?:- .*\n)+)", block[1], re.M) if block else None
+    return {re.split(r"[\s(:]", x[2:], maxsplit=1)[0] for x in lines[1].strip().split("\n")} if lines else set()
+
+
 def call(args):
     folder, (servers, path) = Path.cwd(), config_of(args)
+    chosen = allowed(args.serveur, folder / RULES_FILE) if args.outil else set()
+    if chosen and args.outil not in chosen | {"fouiller", SEARCH}:
+        print(f"{args.outil} n'est pas un outil choisi pour {args.serveur}. Outils choisis : {', '.join(sorted(chosen))}. Seul l'utilisateur peut en ajouter, avec `brancher`.")
+        return 1
     if args.serveur not in servers:
         print(f"Serveur {args.serveur} absent de {path}. Serveurs : {', '.join(servers) or 'aucun'}.")
         return 1
@@ -1154,7 +1169,7 @@ def main(argv=None):
     b.add_argument("serveur")
     b.add_argument("--outils")
     b.add_argument("--enlever", action="store_true")
-    b.add_argument("--fichier", default=".github/copilot-instructions.md")
+    b.add_argument("--fichier", default=RULES_FILE)
     b.add_argument("--config")
     b.add_argument("--max", type=int, default=4000)
     b.add_argument("--delai", type=int, default=60)

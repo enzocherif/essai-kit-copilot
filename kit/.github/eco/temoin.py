@@ -16,7 +16,7 @@ Ajouter un ou plusieurs NOMS pour n'en traiter que certains. Les reglages sont d
 "ignorer" (facultatif) : les noms des colonnes qui changent a chaque fois, comme une date de calcul.
 Les references restent sur ce PC, dans .git/eco-temoins. Code de sortie : 0 rien n'a change, 1 des differences, 2 reglage a revoir.
 """
-import csv, gzip, hashlib, io, json, re, subprocess, sys, tempfile
+import csv, gzip, hashlib, io, json, os, re, shlex, subprocess, sys, tempfile
 from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -75,7 +75,10 @@ def run(item, source, root):
     """(resultat, erreur). La commande est lancee depuis la racine du projet."""
     with tempfile.TemporaryDirectory() as folder:
         target = Path(folder) / "sortie.csv"
-        command = item["commande"].replace("{entree}", f'"{source}"').replace("{sortie}", f'"{target}"')
+        if os.name == "nt" and "%" in str(source):
+            return None, "nom de fichier refuse : le terminal de Windows interprete le signe %. Le renommer"
+        quote = (lambda p: f'"{p}"') if os.name == "nt" else (lambda p: shlex.quote(str(p)))  # un nom de fichier ne doit jamais devenir une commande
+        command = item["commande"].replace("{entree}", quote(source)).replace("{sortie}", quote(target))
         try:
             done = subprocess.run(command, shell=True, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=item.get("secondes", 600))
         except subprocess.TimeoutExpired:

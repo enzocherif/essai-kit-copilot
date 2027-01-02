@@ -32,13 +32,14 @@ L'installation finit par **ce que Copilot pourra faire sur ce PC**, et ce qu'il 
 
 **4. Taper `/carte-projet`** une fois. Copilot écrit une carte de 30 lignes de votre projet. La relire : elle évite de chercher à chaque demande.
 
-> **Ce que l'installateur touche.** Il ajoute des fichiers dans `.github`, et un bloc bien délimité à la fin de vos consignes si vous en avez déjà. Il n'écrase rien. Il ajoute aussi un petit fichier dans votre dossier personnel (`.agents/model-routers`), pour le choix automatique du modèle, et une ligne dans vos réglages Copilot (`.copilot/settings.json`), pour ne jamais payer Haiku cinq fois plus cher. Cette ligne vaut pour tous vos projets. Le dossier `.github` peut être partagé avec l'équipe par Git.
+> **Ce que l'installateur touche.** Il ajoute des fichiers dans `.github`, et un bloc bien délimité à la fin de vos consignes si vous en avez déjà. Il n'écrase rien. Il ajoute aussi une ligne dans vos réglages Copilot (`.copilot/settings.json`), pour ne jamais payer Haiku cinq fois plus cher. Cette ligne vaut pour tous vos projets. Le dossier `.github` peut être partagé avec l'équipe par Git.
 
 ## Utiliser
 
 | Situation | Choix dans le chat |
 |---|---|
 | Presque tout | agent **Eco**, modèle **Haiku** |
+| Travail répété sur un site web | **Eco**, plutôt qu'un navigateur piloté par un serveur MCP : −66 % de crédits sur quatre longues tâches |
 | Architecture, plusieurs langages, erreur qui résiste | agent **Expert** (Sonnet, sinon Opus) |
 | Gros journal, CSV, JSON, Excel | agent **Donnees** : un script lit le fichier, pas le modèle. Ou, sans aucun crédit : `python .github/eco/apercu.py FICHIER`, avec `--sans-valeurs` si le contenu est confidentiel |
 | Relire un document Markdown | **Eco**. Ou, sans aucun crédit : `python .github/eco/relire.py FICHIER.md` |
@@ -97,8 +98,8 @@ Pour en créer un : copier un fichier de `.github/agents`, garder moins de 15 li
 | Pièce | Effet |
 |---|---|
 | Liste d'outils courte | 11 outils envoyés au modèle dans nos essais, au lieu de 25 à 168 dans VS Code |
-| Serveurs MCP au terminal | Aucun outil MCP dans la liste, et des réponses raccourcies sans rien perdre |
-| Règles et carte du projet | Le modèle cherche moins et corrige partout où la même erreur existe |
+| Serveurs MCP au terminal | Aucun outil MCP dans la liste, et des réponses raccourcies. Le texte complet reste sept jours sur votre PC |
+| Règles et carte du projet | Le modèle cherche moins. Il est invité à corriger partout où la même erreur existe |
 | Relecture sans IA | Un programme trouve les liens cassés, mots en double et restes de brouillon d'un document Markdown. Le modèle ne relit que le reste |
 | Spécifications sans IA | `documents.py` convertit Word, Excel et PDF, puis cherche et compare, par document ou par dossier entier |
 | Témoins | `temoin.py` rejoue vos anciens fichiers et ne montre que les résultats qui changent |
@@ -142,8 +143,6 @@ Dans `.github/eco/config.json` :
 - `long_chat_tokens` : 0 pour ne jamais être prévenu.
 
 **Résumer la conversation encore plus tôt** (Copilot en ligne de commande) : `setx COPILOT_BACKGROUND_COMPACTION_THRESHOLD 0.4`, puis rouvrir le terminal. Dans nos essais, une conversation de 28 demandes coûte environ un cinquième de moins. Ne pas descendre plus bas : avec beaucoup d'outils branchés, Copilot résume alors sans arrêt. Pour revenir en arrière : `reg delete HKCU\Environment /v COPILOT_BACKGROUND_COMPACTION_THRESHOLD`.
-
-**Choix automatique du modèle** (expérimental) : activer `chat.copilot.modelRouter.enabled`, puis modèle > **Routers** > **Eco**.
 
 ## Limites
 

@@ -1,5 +1,7 @@
 # Protocole de l'étude
 
+> **L'étude avec Haiku est finie** : [les résultats](etude/RESULTATS-HAIKU.md).
+
 **La question : sur de longues tâches, comme dans un vrai travail, la boîte à outils fait-elle baisser le coût d'une tâche *réussie* ?**
 
 Vrais modèles, vrai Copilot, vrai compte payant. Les tâches, les corrections et les calculs sont fixés et publiés **avant** les essais. Tout écart sera signalé dans les résultats.

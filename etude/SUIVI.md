@@ -4,7 +4,7 @@ Ce qui a été fait, ce qui a été trouvé, ce qui reste. Le plus récent en pr
 
 ## 1er janvier 2027, au soir : l'étude avec Haiku
 
-**23 tâches sur 24, 477 crédits, aucune panne.** −18 % de crédits avec la boîte à outils, sans gain de fiabilité. Sans la tâche du site web, −9 %, pas prouvé. Sur la tâche écrite par quelqu'un d'autre, +1 %. Tout est dans [les résultats](RESULTATS-HAIKU.md).
+**24 tâches, 537 crédits, aucune panne.** −15 % de crédits avec la boîte à outils, sans gain de fiabilité. Sans la tâche du site web, −7 %, pas prouvé. Sur la tâche écrite par quelqu'un d'autre, +2 %. Tout est dans [les résultats](RESULTATS-HAIKU.md).
 
 ## 1er janvier 2027, à l'aube : second essai de mise au point
 

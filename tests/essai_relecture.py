@@ -324,14 +324,14 @@ def pdf_ligne_ouverte(d):
 
 # ce que le rapport doit contenir ; « - » devant : ce qu'il ne doit pas contenir
 WANT = {
-    "ordre": ["ORDRE", "Vitesse"], "bandes": ["Octet 0 -> Octet 1"], "deux_messages": ["RETIRE   Champ=Mode", "AJOUTE   Champ=Mode"], "excel_titre": ["Octet : 2 -> 3", "0.1 -> 0.5"], "excel_deux_tableaux": ["0.1 -> 0.5"],
+    "ordre": ["ORDRE", "Vitesse"], "bandes": ["Octet 0 -> Octet 1"], "deux_messages": ["ABSENT DE B   Champ=Mode", "AJOUTE   Champ=Mode"], "excel_titre": ["Octet : 2 -> 3", "0.1 -> 0.5"], "excel_deux_tableaux": ["0.1 -> 0.5"],
     "colonne_sans_titre": ["LSB 0.1 km/h -> LSB 0.5 km/h"], "ip": ["192.168.1.1 -> 192.168.1.10", "1,000 octets -> 1 octets", "1.1 et 1.10", "10.0.0.10"], "different_de": ["= 0 -> valide si ≠ 0", "Mode ≠ 0"], "moins": ["- 40 °C"],
     "casse": ["TrainId -> TrainID", "mV -> MV", "10 kb/s -> 10 kB/s"], "id_dans_titre": ["200 ms", "0x13"], "titre_vide": ["Etat des freins", "Commande klaxon"], "halfword": ["Halfword"], "exig_sans_entete": ["Timeout 100 ms -> Timeout 500 ms", "8 dans A, 8 dans B"],
     "exig_meme_sens": ["Aucune difference trouvee"], "cadre": ["Aucune difference trouvee", "-SANS EQUIVALENT dans"], "points": ["19200"], "ligne_mots": ["AJOUTE   Champ=Length"], "excel_barre": ["~~Mode~~"], "excel_commentaire": ["des commentaires, non lus"], "excel_format": ["100 ms -> 100 s"],
-    "matrice": ["AJOUTE   A=0"], "perime": ["RETIRE   Champ=Mode"], "dossiers": ["bus.doc NON LU", "icd.xml NON LU"], "dossiers_csv": ["AJOUTE   Champ=Verrou", "RETIRE   Champ=Verrou"], "zone_texte": ["Vitesse , 4"], "auto_numero": ["[ ] » -> « Option CRC : [x]"], "revision": ["RETIRE   Champ=Position"],
+    "matrice": ["AJOUTE   A=0"], "perime": ["ABSENT DE B   Champ=Mode"], "dossiers": ["bus.doc NON LU", "icd.xml NON LU"], "dossiers_csv": ["AJOUTE   Champ=Verrou", "ABSENT DE B   Champ=Verrou"], "zone_texte": ["Vitesse , 4"], "auto_numero": ["[ ] » -> « Option CRC : [x]"], "revision": ["ABSENT DE B   Champ=Position"],
     "excel_titre_inconnu": ["0.1 -> 0.5"], "message_0x": ["0x12 Etat des portes -> Message 0x13", "0A2h"], "fusion_excel": ["ORDRE"], "entete_une_ligne": ["100 ms -> 200 ms"], "exig_valeurs": ["- 40 a 85 -> Plage de 40", "10.0.0.10", "≠ 1"], "exig_deplacee": ["DEPLACE  SRS-007"], "equation": ["(1)/(28)", "12^8"],
     "ids_numerotes": ["ORDRE", "numeros automatiques"], "bits_dupliques": ["AJOUTE   Champ=Reserved"], "pdf_titre_par_page": ["Telegramme 104 » -> « Telegramme 204"], "pdf_haut_repete": ["Periode : 100 ms » -> « (rien)", "-Texte 3"], "pdf_fiches": ["Periode : 100 ms » -> « (rien)"], "pdf_couche": ["texte couche non lu"],
-    "pdf_ligne_ouverte": ["SPEED -> SPEED LIMIT", "Compares : 1 tableaux. Sans equivalent dans l'autre document : 0 de A, 0 de B"], "pdf_valeurs_empilees": ["RETIRE   Value=1, Meaning=Commanded", "AJOUTE   Value=1, Meaning=Applied"], "pdf_image": ["images non lues"], "fichier_supprime": ["q.docx NON LU"], "excel_etroit_puis_large": ["0.1 -> 0.5"], "nom_espaces": ["1 -> 2"], "dupliquee": ["AJOUTE   Champ=Etat"],
+    "pdf_ligne_ouverte": ["SPEED -> SPEED LIMIT", "Compares : 1 tableaux. Sans equivalent dans l'autre document : 0 de A, 0 de B"], "pdf_valeurs_empilees": ["ABSENT DE B   Value=1, Meaning=Commanded", "AJOUTE   Value=1, Meaning=Applied"], "pdf_image": ["images non lues"], "fichier_supprime": ["q.docx NON LU"], "excel_etroit_puis_large": ["0.1 -> 0.5"], "nom_espaces": ["1 -> 2"], "dupliquee": ["AJOUTE   Champ=Etat"],
 }
 
 

@@ -325,8 +325,6 @@ def main():
     valid(config)
     pairs = [(s, project / s.relative_to(HERE), s.relative_to(HERE).as_posix())
              for s in sorted((HERE / ".github").rglob("*")) if s.is_file() and "__pycache__" not in s.parts]
-    router = HERE / "router" / "eco.model-router.yaml"
-    pairs.append((router, Path.home() / ".agents" / "model-routers" / router.name, "router"))
     writes, manifest, compare, seen, latest, refused = [], {}, [], known.get("vu", {}), {}, []
     for source, target, key in pairs:
         parent = next(p for p in target.parents if p.exists())
@@ -412,7 +410,7 @@ def main():
     if refused:
         print("Laisses de cote, car vous les aviez supprimes : " + ", ".join(refused) + ". Pour les remettre : --remettre.")
     for key in sorted(set(known) - set(manifest) - {"vu", "version", "fenetre"}):  # files of an older version of the kit
-        left = project / key
+        left = Path.home() / ".agents/model-routers/eco.model-router.yaml" if key == "router" else project / key
         if left.is_file() and known[key] == sha(content(left)):
             left.unlink()
             print(f"retire       {left} (ancienne version)")

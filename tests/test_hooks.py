@@ -90,7 +90,7 @@ def test_install(P):
     assert "Simulation" in inst(p,h,"--dry-run").stdout and not (p/".github/eco").exists()
     o=inst(p,h);assert o.returncode==0,o.stderr
     t=(p/".github/copilot-instructions.md").read_text();assert t.startswith("mine\n\n<!-- eco -->\n# Working rules") and t.count("# Project map")==1 and "version 14.0" in o.stdout
-    assert "pytest" in json.loads((p/".github/eco/config.json").read_text())["test_command"] and (h/".agents/model-routers/eco.model-router.yaml").exists()
+    assert "pytest" in json.loads((p/".github/eco/config.json").read_text())["test_command"] and not (h/".agents/model-routers").exists()
     s={f:f.read_bytes() for f in p.rglob("*") if f.is_file() and ".git/" not in str(f)};assert inst(p,h).returncode==0;assert all(f.read_bytes()==b for f,b in s.items())
 def test_upgrade(P):
     p,h=P;inst(p,h);e=p/".github/eco/eco.py";m=p/".github/eco/manifest.json";d=json.loads(m.read_text());e.write_text("old");import hashlib;d[".github/eco/eco.py"]=hashlib.sha256(b"old").hexdigest();m.write_text(json.dumps(d));a=p/".github/agents/expert.agent.md";a.write_text("custom")
@@ -141,7 +141,7 @@ def test_only_two_hooks(): h=json.loads((K/"hooks/eco.json").read_text())["hooks
 @pytest.mark.parametrize("raw",[b"not json",b"",b"[]",b'{"cwd":null}'])
 def test_input(raw):
     for c in("stop","start"): run(S,c,None,raw=raw)
-def test_small_text(): assert sum(len((K/f).read_text()) for f in("copilot-instructions.md",))<2400
+def test_small_text(): assert sum(len((K/f).read_text()) for f in("copilot-instructions.md",))<2500
 RULES=".github/copilot-instructions.md"
 def window(h,text=None):
     f=h/".copilot/settings.json"

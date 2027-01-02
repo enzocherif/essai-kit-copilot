@@ -5,6 +5,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 TOOL = str(HERE.parent / "kit" / ".github" / "eco" / "documents.py")
+sys.path.insert(0, str(Path(TOOL).parent))
 
 
 def run(name, *more):
@@ -65,7 +66,7 @@ def test_requirements_by_identifier():
     out = documents.compare(a, b)
     lines = [x for x in out.split("\n") if x.startswith("  - ")]
     assert len([x for x in lines if "X.1 |" in x and "0x01" in x and "0x02" in x and "cpuLoad -> CpuLoad" in x]) == 1, out
-    assert any("AJOUTE   X.3" in x for x in lines) and any("RETIRE   X.2" in x for x in lines) and "X.12" not in out, out
+    assert any("AJOUTE   X.3" in x for x in lines) and any("ABSENT DE B   X.2" in x for x in lines) and "X.12" not in out, out
 
 
 def test_text_named_xlsx(tmp_path):
@@ -170,3 +171,45 @@ def test_private_installation(tmp_path):
     assert exclude.read_text(encoding="utf-8").count("debut") == 1
     call("--desinstaller")
     assert exclude.read_bytes() == b"# a moi\r\nnotes.txt\r\n"
+
+
+def test_rules_between_documents_come_first():
+    """Une phrase qui dit quel document l'emporte est montree avant les differences ; un silence n'est pas annonce comme une suppression."""
+    import documents as d
+    yes = ["In case of conflict, this document takes precedence over the generic specification.", "Messages not described in this document are unchanged and remain as defined in the generic ICD.",
+           "Les messages non cités restent ceux de la spécification générique.", "Un message absent de l'ICD du projet suit l'ICD générique.", "Le présent document annule et remplace la version B."]
+    no = ["The priority of the message is 3.", "Ce document décrit les messages.", "Le train suit la voie.", "Each revision of the software follows the same process."]
+    assert [p for _, p in d.precedence([("x", "\n".join(yes + no))])] and set(p for _, p in d.precedence([("x", "\n".join(yes + no))])) == set(yes)
+    out = d.compare("# A\n\n## 1 Un\n\ntexte un\n\n## 2 Deux\n\ntexte deux\n", "# A\n\n## 1 Un\n\ntexte un\n")
+    assert "ABSENTES DE B : 1" in out
+
+
+def table(rows):
+    return "| ID | Message |\n| --- | --- |\n" + "\n".join(f"| {n} | message {n} |" for n in rows) + "\n"
+
+
+def run_documents(*args):
+    return subprocess.run([sys.executable, TOOL, *map(str, args)], capture_output=True, text=True, encoding="utf-8").stdout
+
+
+def test_what_a_project_does_not_mention_is_not_called_removed(tmp_path):
+    (tmp_path / "generic.md").write_text("# Generic\n\n## Messages\n\n" + table(range(1, 31)), encoding="utf-8")
+    (tmp_path / "project.md").write_text("# Project\n\nThis document only lists differences; everything else follows the generic ICD.\n\n## Messages\n\n" + table((3, 5)), encoding="utf-8")
+    out = run_documents("comparer", tmp_path, "generic", "project")
+    assert "RETIRE" not in out and out.index("ne veut pas dire retire") < out.index("everything else follows") < out.index("ABSENT DE B   ID") and len(out) < 2500, out
+    assert "message 30" in run_documents("comparer", tmp_path, "generic", "project", "--tout")
+
+
+def test_search_finds_titles_and_reading_is_limited(tmp_path):
+    (tmp_path / "a.md").write_text("# A\n\n## 2.3 Message Heartbeat\n\nEvery second.\n\n## 9 Long\n\n" + "une ligne assez longue pour remplir\n\n" * 3000, encoding="utf-8")
+    assert "Message Heartbeat" in run_documents("chercher", tmp_path, "Heartbeat")
+    short = run_documents("lire", tmp_path, "a", "9")
+    assert len(short) < 17000 and "COUPE ICI" in short and len(run_documents("lire", tmp_path, "a", "9", "--tout")) > 90000
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="ces noms n'existent pas sous Windows")
+def test_a_file_name_is_never_a_command(tmp_path):
+    import temoin
+    bad = tmp_path / "$(touch PIRATE).txt"
+    bad.write_text("bonjour", encoding="utf-8")
+    assert temoin.run({"commande": "cat {entree}"}, bad, tmp_path) == (b"bonjour", "") and not (tmp_path / "PIRATE").exists()

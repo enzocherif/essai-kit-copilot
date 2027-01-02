@@ -133,6 +133,12 @@ def start(event):
         base = git(session.root, "rev-parse", "--verify", "-q", "HEAD").strip()
         session.data = {"since": int(time.time()), "base": base, "before": dirty_files(session.root, base), "setup": test_setup(session.root)}
         session.save()
+        for old in session.file.parent.glob("eco-*.json"):  # les conversations finies depuis une semaine
+            try:
+                if re.fullmatch(r"eco-[0-9a-f]{20}\.json", old.name) and time.time() - old.stat().st_mtime > 7 * 86400:
+                    old.unlink()
+            except OSError:
+                pass
     return {}
 
 
@@ -409,8 +415,8 @@ def stop(event):
     if isinstance(limit, (int, float)) and limit > 0 and size >= (limit if not told else max(limit * 1.5, 90000)) and told < 2:
         state["long_chat"] = 2 if size >= 90000 else told + 1
         problems.append(f"This conversation now holds about {size // 1000},000 tokens, sent again at each step, and Claude Haiku 5.5 costs "
-                        "five times more above 100,000. Repeat your final answer in at most five lines, then advise the user, in their language, to "
-                        "type /compact or to open a new chat for the next request.")
+                        "five times more above 100,000. Do not repeat your answer: add one sentence, in the user's language, that advises "
+                        "/compact or a new chat for the next request.")
     if problems:
         state["blocks"] += 1
     session.save()

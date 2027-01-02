@@ -809,7 +809,7 @@ def upper(x, y):
 RENAMED = "colonne renommee : "
 
 
-def compare_rows(a, b):
+def compare_rows(a, b, everything=False):
     """Les lignes a afficher pour deux tableaux qui se correspondent, et le nombre de descriptions reformulees."""
     columns, lines, k = common(a, b), [], key_column(a, b)
     other = columns.get(k, 0)
@@ -872,7 +872,10 @@ def compare_rows(a, b):
         moved = [at(r, k) or show(a[1], r) for n, (r, _) in enumerate(seq) if n not in set(best)]
         if moved:
             lines.append(f"  - ORDRE    {len(moved)} lignes deplacees (l'offset peut changer) : {', '.join(moved[:20])}{' ...' if len(moved) > 20 else ''}")
-    lines += [f"  - RETIRE   {show(a[1], row)}" for row in x] + [f"  - AJOUTE   {show(b[1], row)}" for row in y]
+    missing = [f"  - ABSENT DE B   {show(a[1], row)}" for row in x]
+    if len(missing) > 12 and not everything:
+        missing = missing[:3] + [f"  - ABSENT DE B   et {len(x) - 3} autres lignes : {', '.join(at(r, k) or show(a[1], r)[:40] for r in x[3:])[:1500]}. Detail : ajouter --tout"]
+    lines += missing + [f"  - AJOUTE   {show(b[1], row)}" for row in y]
     other_names = [f"{a[1][p]} -> {b[1][q]}" for p, q in columns.items() if flat(a[1][p]) != flat(b[1][q])]
     extra = [h for q, h in enumerate(b[1]) if q not in columns.values() and h] + [f"-{h}" for p, h in enumerate(a[1]) if p not in columns and h]
     if extra:
@@ -942,7 +945,7 @@ def compare_requirements(a, b, everything):
             say(title, f"  - CHANGE   {key} | " + " ; ".join(lines))
     for key, (title, values) in a.items():
         if key not in b:
-            say(title + " (section de A)", f"  - RETIRE   {key} : " + " | ".join(values.values()))
+            say(title + " (section de A)", f"  - ABSENT DE B   {key} : " + " | ".join(values.values()))
     of = lambda doc: {bare(t.split(" > ")[-1]) for t, _ in doc.values()}
     here, there, trips = of(a), of(b), {}
     for key, (title, _) in b.items():
@@ -993,6 +996,27 @@ def changed(x, y, around=6):
     return [(cut(a, i1, i2), cut(b, j1, j2)) for i1, i2, j1, j2 in groups if glued(a[i1:i2]) != glued(b[j1:j2]) or re.fullmatch("[-\u2212\u2013]", "".join(a[i1:i2] + b[j1:j2])) and (b[j2:j2 + 1] or [""])[0][:1].isdigit()]
 
 
+SILENCE = r"\b(?:absente?s?|missing|omitted|(?:not|non|n'est pas|ne sont pas) (?:described|listed|defined|specified|mentioned|decrite?s?|mentionnee?s?|definie?s?|liste?e?s?|citee?s?)|unless|sauf (?:si|mention)|autres?|other|remaining|else|le reste)\b"
+WINS = r"\b(?:prevaut|prevalent|l'emporte\w*|remplace(?:nt)?|annule(?:nt)?|supersedes?|superseded|overrides?|prevails?|takes? precedence|priorit\w+|ordre de preseance|order of precedence|replaces?)\b"
+ONLY = r"\b(?:only|uniquement|seulement|ne (?:decrit|contient|liste|donne) que)\b.*\b(?:differences?|ecarts?|modifications?|changes?|deltas?)\b"
+KEEPS = r"\b(?:suit|suivent|s'applique\w*|restent?|ne changent? pas|inchangee?s?|conformes?|appl(?:y|ies)|remains?|unchanged|follows?)\b"
+
+
+def precedence(docs, limit=6):
+    """Les phrases qui disent quel document l'emporte, ou ce qui vaut quand un document se tait : [(document, phrase)]."""
+    best = []
+    for name, text in docs:
+        for line in text.split("\n"):
+            if line.startswith(("|", "#")):
+                continue
+            for phrase in re.split(r"(?<=[.;!?])\s+", line):
+                low = flat(phrase)
+                score = bool(re.search(r"\b(?:document|icd|specification|revision|version|annexe?|appendix|generi\w+|standard|norme)\b", low)) * (2 * bool(re.search(WINS, low)) + 2 * bool(re.search(SILENCE, low) and re.search(KEEPS, low)) + 2 * bool(re.search(ONLY, low)))
+                if score and 20 < len(phrase) <= 400 and phrase not in [p for _, _, p in best]:
+                    best.append((-score, name, phrase.strip()))
+    return [(name, phrase) for _, name, phrase in sorted(best, key=lambda x: x[0])[:limit]]
+
+
 def compare(old_text, new_text, everything=False, parts=(), old_parts=()):
     """`parts`, `old_parts` : les documents de B et de A, [(nom, texte)], pour dire d'ou vient un tableau decrit plusieurs fois."""
     old, new, out = tables(old_text), tables(new_text), []
@@ -1018,7 +1042,7 @@ def compare(old_text, new_text, everything=False, parts=(), old_parts=()):
     renamed, reworded, bands = {}, [], Counter()
     for i, j, other_title in sorted(pairs):
         a, b = old[i], new[j]
-        lines, texts, more = compare_rows(a, b)
+        lines, texts, more = compare_rows(a, b, everything)
         bands.update(more)
         reworded += [f"[{b[0]}] {t.strip()[2:]}" for t in texts]
         if other_title:
@@ -1068,7 +1092,7 @@ def compare(old_text, new_text, everything=False, parts=(), old_parts=()):
     lost, added = [t for t in lost if not intro(t, first)], [t for t in added if not intro(t, second)]
     most = 10 ** 9 if everything else 60 if len(lost) <= 60 and len(parts) < 2 else 20
     if lost:
-        out.append("\nSections de A absentes de B (non detaillees : verifier si le generique s'applique) : " + " ; ".join(lost[:most]) + (f" ; et {len(lost) - most} autres" if len(lost) > most else ""))
+        out.append(f"\nSections de A ABSENTES DE B : {len(lost)} : " + " ; ".join(lost[:most]) + (f" ; et {len(lost) - most} autres" if len(lost) > most else ""))
     if added:
         out.append("\nSections nouvelles dans B, a lire en entier\n" + "\n".join(f"  - {t}" for t in added))
     words, prose = [], lambda b: [z for z in loose(b) if z and not re.fullmatch(r"\W*(suite|continued|cont)\W*", z, re.I)]
@@ -1100,10 +1124,12 @@ def compare(old_text, new_text, everything=False, parts=(), old_parts=()):
 
 
 def search(folder, words, limit=40):
-    found = []
+    found, named = [], []
     for name, text in load(folder).items():
         for title, lines in sections(text):
             head = None
+            if all(flat(w) in flat(title.split(" > ")[-1]) for w in words):
+                named.append(f"{name} [{title}] (titre d'une section de {len(lines)} lignes : `lire` pour la voir)")
             for n, line in enumerate(lines):
                 if line.startswith("|") and n + 1 < len(lines) and re.fullmatch(RULE, lines[n + 1]):
                     head = cells(line)
@@ -1111,11 +1137,13 @@ def search(folder, words, limit=40):
                     head = None
                 if all(flat(w) in flat(line + " " + title) for w in words) and any(flat(w) in flat(line) for w in words):
                     found.append(f"{name} [{title}] " + (", ".join(f"{h}={c}" for h, c in zip(head, cells(line)) if c) if head and cells(line) != head else line)[:1500])
+    found = named[:10] + found
     print("\n".join(found[:limit]) or "Rien trouve.")
     if len(found) > limit:
         print(f"[{limit} lignes sur {len(found)}. Ajouter un mot pour preciser]")
 
 
+READ = 16000  # caracteres affiches au plus par `lire`
 LONG = 32000  # caracteres affiches au plus par `comparer`
 
 
@@ -1125,7 +1153,7 @@ def main():
     p.add_argument("action", choices=["preparer", "chercher", "lire", "comparer"])
     p.add_argument("dossier", type=Path)
     p.add_argument("mots", nargs="*")
-    p.add_argument("--tout", action="store_true", help="comparer : ne rien abreger")
+    p.add_argument("--tout", action="store_true", help="comparer, lire : ne rien abreger")
     a = p.parse_args()
     if not a.dossier.is_dir():
         sys.exit(f"Dossier introuvable : {a.dossier}")
@@ -1139,10 +1167,18 @@ def main():
         parts = sections(text)
         leaf = lambda t: t.split(" > ")[-1]
         hit = [(t, b) for t, b in parts if t == wanted or leaf(t) == wanted or leaf(t).split(" ")[0].rstrip(".") == wanted] or [(t, b) for t, b in parts if flat(wanted) in flat(leaf(t))] or [(t, b) for t, b in parts if flat(wanted) in flat(t)]
-        print("\n\n".join(f"## {t}\n" + "\n".join(b) for t, b in hit[:5]) + (f"\n\n[{len(hit)} sections correspondent, 5 affichees : preciser le titre]" if len(hit) > 5 else "") or "Section introuvable. Sections :\n" + "\n".join(leaf(t) for t, _ in parts))
+        shown = "\n\n".join(f"## {t}\n" + "\n".join(b) for t, b in hit[:5])
+        if len(shown) > READ and not a.tout:
+            shown = shown[:shown.rfind("\n", 0, READ)] + f"\n[COUPE ICI, {len(shown)} caracteres en tout. Utiliser `chercher` avec un mot, ou ajouter --tout]"
+        print(shown + (f"\n\n[{len(hit)} sections correspondent, 5 affichees : preciser le titre]" if len(hit) > 5 else "") or "Section introuvable. Sections :\n" + "\n".join(leaf(t) for t, _ in parts))
     elif a.action == "comparer" and len(a.mots) == 2:
         x, y = (group(a.dossier, m) for m in a.mots)
-        text = f"De A = {x[0]}\na  B = {y[0]}\n\n{compare(x[1], y[1], a.tout, y[3], x[3])}"
+        rules = precedence([*x[3], *y[3]])
+        rules = "REGLES ENTRE DOCUMENTS, trouvees dans le texte, a suivre avant tout le reste\n" + "\n".join(f"  - {n} : « {p} »" for n, p in rules) + "\n\n" if rules else ""
+        text = compare(x[1], y[1], a.tout, y[3], x[3])
+        if "ABSENT DE B" in text or "ABSENTES DE B" in text:
+            rules = "ABSENT DE B ne veut pas dire retire. Si B complete A (un projet, des modifications), ce qui manque reste valable tel que dans A. Si B remplace A en entier, c'est retire. Trouver la phrase qui le dit avant d'ecrire du code.\n\n" + rules
+        text = f"De A = {x[0]}\na  B = {y[0]}\n\n{rules}{text}"
         if len(text) > LONG and not a.tout:  # tout afficher couterait plus cher que de chercher dedans
             full, cut = a.dossier / ".documents/comparaison.txt", text.rfind("\n[", 0, LONG)
             full.write_text(text, encoding="utf-8")

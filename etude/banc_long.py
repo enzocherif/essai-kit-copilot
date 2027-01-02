@@ -84,7 +84,8 @@ def habits(events):
     """Ce que fait Copilot de ses gestes : attentes, repetitions."""
     calls = [(e["data"].get("toolName"), json.dumps(e["data"].get("arguments"), sort_keys=True)) for e in events if e["type"] == "tool.execution_start"]
     same = sum(a == b for a, b in zip(calls, calls[1:]))
-    return {"gestes": len(calls), "gestes_repetes": len(calls) - len(set(calls)), "gestes_repetes_de_suite": same, "navigateur": sum("navigateur" in (n or "") or "browser" in (n or "") or "playwright" in a for n, a in calls), "indiscretions": sum(bool(PEEK.search(a)) for _, a in calls)}
+    return {"gestes": len(calls), "gestes_repetes": len(calls) - len(set(calls)), "gestes_repetes_de_suite": same, "navigateur": sum("navigateur" in (n or "") or "browser" in (n or "") or "playwright" in a for n, a in calls), "indiscretions": sum(bool(PEEK.search(a)) for _, a in calls),
+            "commandes_eco": [" ".join(m).strip() for _, a in calls for m in re.findall(r"eco[\\/]+(\w+)\.py[\"']?(?: +([a-z]+)\b)?", a)]}  # ce que Copilot a utilise de la boite a outils
 
 
 def play(model, arm, cls, seed, base, limit, keep):

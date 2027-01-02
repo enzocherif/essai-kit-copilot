@@ -5,7 +5,6 @@
   python .github/eco/guide.py pipeline     wait for a pipeline, a deployment, an export
   python .github/eco/guide.py website      read or fill in websites
   python .github/eco/guide.py parser       change a program that turns files into files
-  python .github/eco/guide.py stages       work in several stages
   python .github/eco/guide.py pc           ce que ce PC sait faire, et quoi installer (en francais, pour vous)
 
 It only looks at which programs are installed. It never installs, sends or changes anything.
@@ -21,6 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
+UNKNOWN = "If much of the real data comes out as unknown, rejected or empty, suspect your reading of the rules first, not the data. Take the most frequent unknown item and look it up in every document, the general one included."
 CLI = "@playwright/cli@0.1.27"  # version essayee
 CI_FILES = {"gitlab": [".gitlab-ci.yml"], "github": [".github/workflows"], "azure": ["azure-pipelines.yml", "azure-pipelines.yaml", ".azure-pipelines", ".azuredevops"], "jenkins": ["Jenkinsfile"]}
 sys.path.insert(0, str(HERE))
@@ -99,7 +99,7 @@ def documents(project):
 - `{py} .github/eco/documents.py chercher FOLDER WORDS`: the lines that contain every word, with their document and section.
 - `{py} .github/eco/documents.py lire FOLDER DOCUMENT SECTION`: one section, by number or title.
 
-A project's document wins over the generic one. Where it is silent, the generic one applies. Archives, drafts and meeting notes do not count, but say so when they disagree. List every contradiction in your answer, with what you chose: do not stop to ask.
+The comparison starts with the sentences that say which document wins, when it finds some: follow them. Otherwise the project's document completes the generic one: it wins where it speaks, and what it does not mention is NOT unknown, the generic definition applies. Archives, drafts and meeting notes do not count, but say so when they disagree. List every contradiction in your answer, with what you chose: do not stop to ask.
 Images and diagrams are not converted: say which ones matter and were not read.{pdf}"""
 
 
@@ -111,7 +111,8 @@ def data(project):
 2. If that answers the question, stop there. Otherwise write one short script that gives the whole answer and ends with a line of counts: read, kept, rejected.
 3. Read a few lines around a line number only when you need the context.
 
-A remark of the overview is a line to look at, not a proven error: check it before you report it."""
+A remark of the overview is a line to look at, not a proven error: check it before you report it.
+{UNKNOWN}"""
 
 
 def pipeline(project):
@@ -127,12 +128,11 @@ def pipeline(project):
 Until then, do not watch the pipeline: finish the work, push, and ask the user to tell you the result.
 Once it is ready: {wait}"""
     check = f"Before each push, run locally every check that the pipeline runs{f' (see `{file}`)' if file else ''}, so that one push fixes several faults."
+    red = "\nPipeline already red, or a blocked merge request? Run the same command first, before any change: it shows what failed. Do not query the service by hand.\n" if name else ""
     return f"""Never look again and again. One command waits and prints only the result.
 
 {wait}
-
-Pipeline already red, or a blocked merge request? Run the same command first, before any change: it shows what failed. Do not query the service by hand.
-
+{red}
 For a deployment or an export: one short loop in the terminal, with a pause and a time limit.
 
 {check} Never remove, skip or weaken a check to make it pass."""
@@ -151,11 +151,11 @@ def website(project):
         lacks = "Node.js" if name else "Node.js and Edge or Chrome"
         drive = f"""- No browser can be driven from this computer: {lacks} missing. Do what a script can do. If a step really needs a browser, give the user the exact page and what to click, or tell them that {lacks} would allow it."""
     return f"""- First look for an address that gives the data directly: an export, a JSON request made by the page, an API. Read the page source once to find it.
-- Then write one short script: retry a page that fails, sign in again when the session ends, save the file, print a count.
+- Then write one short script: save the file, print a count, sign in again when the session ends. Retry only what reads.
 {drive}
 - If the organization has disabled MCP servers or browser tools, that is its decision: ask the user before you drive a browser on an internal site, and never look for a way round.
 - Read lists to the end: pages, filters, names that look alike, cancelled rows.
-- Before you send a form again, check whether the first one was recorded."""
+- What creates, changes or sends something is never retried in a loop. Send ONE, then read the list back to learn what success looks like on this site. Then send the others, once each. After an unclear answer, read the list before you send again. At the end, compare the number of records with the number wanted."""
 
 
 def parser(project):
@@ -169,17 +169,14 @@ def parser(project):
 3. `{py} .github/eco/temoin.py comparer` after it: shows only what moved. The old projects must not.
 
 To check the new project: run the program on one real file, look at the output with `{py} .github/eco/apercu.py OUTPUT`, then compare a few values with the specification by hand, field by field, including byte order, sign and scale. Once is enough: do not write a second parser to check the first.
-When the user only asks to run the program, run it, give the counts it prints, and stop."""
+{UNKNOWN}
+When the user only asks to run the program, run it and give its counts. If an unusual share is unknown or rejected, say so first."""
 
 
 def notes():
     """Dans .git, donc jamais dans un commit. Dans un worktree ou un sous-module, .git n'est pas un dossier."""
     done = subprocess.run(["git", "rev-parse", "--git-path", "notes-eco.md"], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     return done.stdout.strip() or ".git/notes-eco.md"
-
-
-def stages(project):
-    return "Write the decisions and what remains in `" + notes() + "`. Read it again after a summary of the conversation."
 
 
 def company_rules():
@@ -217,7 +214,7 @@ def computer(project):
     return out + company_rules()
 
 
-TOPICS = {f.__name__: f for f in (documents, data, pipeline, website, parser, stages)}
+TOPICS = {f.__name__: f for f in (documents, data, pipeline, website, parser)}
 
 
 def main():
