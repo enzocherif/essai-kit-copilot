@@ -2,6 +2,10 @@
 
 Ce qui a été fait, ce qui a été trouvé, ce qui reste. Le plus récent en premier.
 
+## 1er janvier 2027, au soir : l'étude avec Haiku
+
+**23 tâches sur 24, 477 crédits, aucune panne.** −18 % de crédits avec la boîte à outils, sans gain de fiabilité. Sans la tâche du site web, −9 %, pas prouvé. Sur la tâche écrite par quelqu'un d'autre, +1 %. Tout est dans [les résultats](RESULTATS-HAIKU.md).
+
 ## 1er janvier 2027, à l'aube : second essai de mise au point
 
 **Six tâches dures, trois réglages, Haiku, numéro 902.** Aucune panne, 118 crédits. Le détail est dans le [protocole](../PROTOCOLE.md#ce-que-lessai-de-mise-au-point-a-changé).
