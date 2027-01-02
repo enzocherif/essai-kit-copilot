@@ -29,6 +29,7 @@ Première mesure dans VS Code, sur 198 demandes posées deux fois, avec un compt
 - **En moyenne, −47 %** sur nos vingt types de demandes. Cette moyenne est tirée vers le haut par les serveurs, et par la relecture de documents qu'un petit programme fait maintenant sans IA (−92 %). Une demande isolée peut s'en écarter, et parfois coûter plus cher.
 - **Avec Haiku et Sonnet** aussi : −27 % avec Haiku, −25 % avec Sonnet, sur 100 demandes dans Copilot en ligne de commande. Sur du code seul, −12 % et −18 %.
 - **Sur les longues tâches, tout dépend du travail.** Site web : −66 %. Tableau de bord : −31 %. Application .NET et merge request : environ −20 %. Parseur à partir de spécifications : −3 %. **Sur la seule tâche écrite par quelqu'un qui n'avait pas vu la boîte à outils : +2 %, donc aucun gain.** [Les résultats](etude/RESULTATS-HAIKU.md).
+- **Longues tâches avec Sonnet** : −10 % sur cinq tâches, trop peu pour conclure. Même tendance, et toujours aucun gain sur cette dernière tâche. [Les résultats](etude/RESULTATS-SONNET.md).
 - **Pas encore prouvé** : Haiku et Sonnet dans VS Code même, et Opus. L'essai dans VS Code utilisait l'offre gratuite, où Copilot choisit un modèle rapide (MAI Code 2 Flash ou GPT-6 Luna). [Les limites](ETUDE.md#6-limites).
 
 ## Le problème
@@ -136,7 +137,7 @@ La boîte à outils règle Copilot pour rester sous cette limite. Ce réglage se
 ## Quand elle aide moins
 
 - **Sur du petit code avec Haiku, en ligne de commande** : −12 % seulement, et l'essai ne suffit pas à le prouver.
-- **Sur une grosse fonction à écrire**, dans un projet de cent fichiers : aucun gain dans notre étude.
+- **Sur une grosse fonction à écrire**, dans un projet de cent fichiers : aucun gain, ni avec Haiku ni avec Sonnet.
 - **Elle ne rend pas Copilot plus fiable** sur les longues tâches : 22 réussies sur 24, contre 23 sans elle.
 - **Un gain qui reste sous le forfait de votre licence ne baisse pas la facture.** Il laisse de la place pour un modèle plus fort.
 - **En mode Local ou Ask**, le contrôle final ne tourne pas.
@@ -150,7 +151,7 @@ La boîte à outils règle Copilot pour rester sous cette limite. Ce réglage se
 | [Réduire la facture](kit/FACTURE.md) | Tout ce qui coûte, du plus rentable au moins rentable |
 | [Serveurs MCP](kit/MCP.md) | Brancher tickets, wiki, pipelines |
 | **[L'étude](ETUDE.md)** | Les essais, et pourquoi ça marche, du plus simple au plus technique |
-| [Longues tâches](etude/RESULTATS-HAIKU.md) | Les 24 tâches avec Haiku, et les échecs |
+| Longues tâches : [Haiku](etude/RESULTATS-HAIKU.md), [Sonnet](etude/RESULTATS-SONNET.md) | Les résultats et les échecs |
 | [Protocole](PROTOCOLE.md) | Comment cette étude est menée, et comment la refaire |
 
 Et aussi : [dépôts comparés](etude/DEPOTS.md), [changements par version](kit/VERSIONS.md).

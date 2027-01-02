@@ -1,6 +1,6 @@
 # Protocole de l'étude
 
-> **L'étude avec Haiku est finie** : [les résultats](etude/RESULTATS-HAIKU.md).
+> **Les essais sont finis** : [résultats avec Haiku](etude/RESULTATS-HAIKU.md), [avec Sonnet](etude/RESULTATS-SONNET.md).
 
 **La question : sur de longues tâches, comme dans un vrai travail, la boîte à outils fait-elle baisser le coût d'une tâche *réussie* ?**
 

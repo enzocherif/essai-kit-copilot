@@ -1,6 +1,6 @@
 # L'étude
 
-> **Cette page porte sur des demandes courtes.** Sur 24 longues tâches avec Haiku, le gain est plus petit : −15 %, et aucun sur la seule tâche écrite sans connaître la boîte à outils. [Les résultats](etude/RESULTATS-HAIKU.md), et leur [protocole](PROTOCOLE.md).
+> **Cette page porte sur des demandes courtes.** Sur 24 longues tâches avec Haiku, le gain est plus petit : −15 %, et aucun sur la seule tâche écrite sans connaître la boîte à outils. [Résultats avec Haiku](etude/RESULTATS-HAIKU.md), [premier essai avec Sonnet](etude/RESULTATS-SONNET.md), et leur [protocole](PROTOCOLE.md).
 
 Tous les chiffres viennent de vrais modèles, dans le vrai Copilot, avec de vrais crédits. Les versions précédentes de cette page utilisaient surtout un faux modèle : ces essais ont été retirés.
 

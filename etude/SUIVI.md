@@ -4,7 +4,7 @@ Ce qui a été fait, ce qui a été trouvé, ce qui reste. Le plus récent en pr
 
 ## 1er janvier 2027, dans la nuit : premier essai avec Sonnet
 
-Version 14.0 publiée, quatre tâches, 271 crédits : −22 %, tout réussi des deux côtés. Trop peu pour conclure. [Les résultats](RESULTATS-SONNET.md).
+Version 14.0 publiée, cinq tâches, 572 crédits : −10 %, tout réussi des deux côtés. Aucun gain sur la tâche écrite par quelqu'un d'autre (+1 %). Trop peu pour conclure. [Les résultats](RESULTATS-SONNET.md).
 
 ## 1er janvier 2027, au soir : l'étude avec Haiku
 
