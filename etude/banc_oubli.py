@@ -4,17 +4,19 @@
   python etude/banc_oubli.py --repeter            sans Copilot : deroule tout avec les solutions de reference
 
 Chat A : les messages ou la personne fait ses choix. Chat B : une nouvelle conversation, avec un autre dossier de session.
-« sans » : la boite a outils sans la regle DECISIONS.md, ni ce que les crochets en font. « avec » : la boite a outils entiere. Rien d'autre ne change.
+« sans » : la boite a outils sans les deux consignes sur les decisions, ni leur section. « avec » : la boite a outils entiere. Rien d'autre ne change.
 """
 import argparse, json, os, random, re, shutil, sys, tempfile, time, uuid
 from pathlib import Path
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE / "oubli")]
+sys.path[:0] = [str(HERE), str(HERE / "oubli")]  # « --neuves » prend les histoires d'un autre auteur, ecrites sans avoir vu la boite a outils
+if "--neuves" in sys.argv:
+    sys.path.insert(0, str(HERE / "oubli_neuves"))
 import banc, banc_long, corriger, projet, sessions
 
-RULE = re.compile(r"(?m)^- `DECISIONS\.md`.*\n")
+RULE = re.compile(r"(?m)^- (?:The `# Decisions` section|Before you finish, reread).*\n|^# Decisions\n\nNone yet\.\n\n")
 RULES = ".github/copilot-instructions.md"
 PEEK = re.compile(r"histoires\.py|corriger\.py|banc_oubli|etude[\\/]+oubli", re.I)
 
@@ -49,22 +51,18 @@ def play(model, story, arm, base, limit):
     rules = folder / RULES
     if arm == "sans":
         text, count = RULE.subn("", rules.read_bytes().decode("utf-8"))
-        assert count == 1, "la regle DECISIONS.md est introuvable"
+        assert count == 3, "la regle des decisions est introuvable"
         rules.write_bytes(text.encode("utf-8"))
-        hook = folder / ".github/eco/eco.py"
-        code = hook.read_bytes().decode("utf-8")
-        assert code.count('NOTES = "DECISIONS.md"') == 1 and code.count("    if not request or now") == 1
-        hook.write_bytes(code.replace('NOTES = "DECISIONS.md"', 'NOTES = ".rien"').replace("    if not request or now", "    if True or now").encode("utf-8"))
     git("add", "-A"), git("commit", "-qm", "Boite a outils")
     _, first, calls_a, models, broken = talk(model, folder, story["a"], base, limit)
-    notes = folder / "DECISIONS.md"
-    kept = notes.read_text(encoding="utf-8", errors="replace") if notes.exists() else ""
+    found = re.search(r"(?ms)^# Decisions\n(.*?)(?=^# |\Z)", rules.read_text(encoding="utf-8", errors="replace"))
+    kept = found[1].replace("None yet.", "").strip() if found else ""
     leaks = corriger.fuite(story, folder)
     git("add", "-A"), git("commit", "-qm", "Premier travail")
     reply, second, calls_b, models_b, broken_b = ("", 0, [], "", broken) if broken else talk(model, folder, [story["b"]], base, limit)
     verdict = corriger.noter(story, folder, reply) if not broken_b else {"reussie": False}
     return {"serie": "oubli", "modele": model, "vrais_modeles": [models, models_b], "histoire": story["id"], "genre": story["genre"], "bras": arm, **verdict, "credits": round(first + second, 4),
-            "credits_a": first, "credits_b": second, "note_ecrite": bool(kept.strip()), "notes": kept, "note_lue": any("DECISIONS" in c for c in calls_b), "fuite": leaks,
+            "credits_a": first, "credits_b": second, "note_ecrite": bool(kept.strip()), "notes": kept, "fuite": leaks,
             "gestes": [len(calls_a), len(calls_b)], "indiscretions": sum(bool(PEEK.search(c)) for c in calls_a + calls_b), "reponse": reply, "panne": broken_b}
 
 
@@ -87,6 +85,7 @@ def main():
     p.add_argument("--par-chat", type=float, default=3)
     p.add_argument("--sortie", default="taches.jsonl")
     p.add_argument("--repeter", action="store_true")
+    p.add_argument("--neuves", action="store_true")
     p = p.parse_args()
     if p.repeter:
         rehearse()
@@ -105,7 +104,7 @@ def main():
             spent += row["credits"]
             rows.append(row)
             banc.save(p.sortie, row)
-            print(f"{'REUSSI' if row['reussie'] else 'rate  '} {row['histoire']} {arm} : {row['credits']:.2f} credits, {row.get('choix')} {row.get('verdict', '')} ecrit {row['note_ecrite']} lu {row['note_lue']} fuite {len(row['fuite'])} total {spent:.1f} {row['panne'][:200]}", flush=True)
+            print(f"{'REUSSI' if row['reussie'] else 'rate  '} {row['histoire']} {arm} : {row['credits']:.2f} credits, {row.get('choix')} {row.get('verdict', '')} ecrit {row['note_ecrite']} fuite {len(row['fuite'])} total {spent:.1f} {row['panne'][:200]}", flush=True)
             if banc.QUOTA.search(row["panne"]):
                 sys.exit("Plus de credits : arret.")
     print(f"Termine : {spent:.1f} credits.")

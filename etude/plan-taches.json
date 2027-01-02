@@ -1,4 +1,4 @@
 [
-{"nom": "oubli-1", "programme": "banc_oubli.py", "args": "--modele claude-haiku-5.5 --bras avec --max-credits 12 --histoires 01 02 03 04 09 10 13 14"},
-{"nom": "oubli-2", "programme": "banc_oubli.py", "args": "--modele claude-haiku-5.5 --bras avec --max-credits 12 --histoires 05 06 07 08 11 12 15 16"}
+{"nom": "oubli-1", "programme": "banc_oubli.py", "args": "--neuves --modele claude-haiku-5.5 --max-credits 18 --histoires 21 22 23 24 29 30 33 34"},
+{"nom": "oubli-2", "programme": "banc_oubli.py", "args": "--neuves --modele claude-haiku-5.5 --max-credits 18 --histoires 25 26 27 28 31 32 35 36"}
 ]

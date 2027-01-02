@@ -1,8 +1,7 @@
 """Copilot hooks: run the right tests once, when the agent says it has finished. No model tokens unless something fails.
 
-  eco.py start   sessionStart   remember the state of the project, give DECISIONS.md to the new chat
-  eco.py stop    agentStop      if code changed: run its tests, look for removed tests, warn about a very long chat;
-                                if the user settled something for later and nothing was noted: ask once to note it
+  eco.py start   sessionStart   remember the state of the project
+  eco.py stop    agentStop      if code changed: run its tests, look for removed tests, warn about a very long chat
 
 Any internal error lets the work go on.
 """
@@ -128,36 +127,6 @@ class Session:
         os.replace(partial, self.file)
 
 
-NOTES = "DECISIONS.md"
-LATER = re.compile(r"plus tard|pour la suite|ensuite|prochaine|\bdemain\b|une autre fois|pas (?:encore|maintenant|aujourd)|viendr(?:a|ont) apr[e\u00e8]s|d'apr[e\u00e8]s,|retien[st]|retenus?\b|garde(?:z)? en t[e\u00ea]te|note[- ]le"
-                   r"|(?:on|nous|j)\W{0,2}(?:a|ai|avons) (?:valid|d[e\u00e9]cid|tranch|choisi|convenu)|a tranch[e\u00e9]|finalement|je reviens sur|d[e\u00e9]sormais|dor[e\u00e9]navant"
-                   r"|\blater\b|next time|not yet|don't code|remember|keep in mind|(?:we|i) (?:have )?(?:decided|agreed|settled)|from now on|changed my mind|note (?:that|it)", re.I)
-
-
-def notes_of(root):
-    path = Path(root) / NOTES
-    return read_text(path) if path.is_file() and not path.is_symlink() else ""
-
-
-def last_request(event):
-    """The user's last message, from Copilot's own log (undocumented). Empty when unknown."""
-    try:
-        path, text = Path(event["transcriptPath"]), ""
-        with open(path, "rb") as file:
-            file.seek(max(0, path.stat().st_size - 2_000_000))
-            for line in file:
-                if b'"user.message"' in line:
-                    try:
-                        item = json.loads(line)
-                        if item.get("type") == "user.message" and not item.get("agentId"):
-                            text = str(item["data"]["content"])
-                    except (ValueError, KeyError, TypeError, AttributeError):
-                        continue
-        return text
-    except (KeyError, TypeError, OSError):
-        return ""
-
-
 def start(event):
     session = Session(event)
     if session.root and "base" not in session.data:
@@ -170,33 +139,7 @@ def start(event):
                     old.unlink()
             except OSError:
                 pass
-    if not session.root:
-        return {}
-    notes = notes_of(session.root).strip()
-    session.data["noted"] = digest_text(notes)
-    session.save()
-    if not re.search(r"(?m)^\s*[-*] \S", notes):
-        return {}
-    return {"additionalContext": f"Choices already settled in this project ({NOTES}). Follow every line that touches the request, without asking again, and name the ones you applied. "
-                                 f"The user's current request wins over them.\n\n{notes[:6000]}"}
-
-
-def digest_text(text):
-    return hashlib.sha256(text.strip().encode("utf-8", "replace")).hexdigest()
-
-
-def missing_note(event, state, root):
-    """Asked once per message: the user speaks of later, or of a choice, and DECISIONS.md did not move."""
-    request, now = last_request(event), digest_text(notes_of(root))
-    mark = digest_text(request)
-    before, asked = state.get("noted", now), state.get("note_asked")
-    state["noted"] = now
-    if not request or now != before or asked == mark or not LATER.search(request):
-        return ""
-    state["note_asked"] = mark
-    return (f"The user's message may settle or change something for later. If it does, write it now in {NOTES} at the project root, one line per subject "
-            "(`- DATE | subject: choice, because reason`; replace the line of a choice that changed), in the user's words and without any doubt added. "
-            "An open question is not a choice: do not note it. Nothing settled: change nothing. Do not repeat your answer: one sentence is enough.")
+    return {}
 
 
 SIGNAL = re.compile(r"error|erreur|fail|echec|\u00e9chec|exception|traceback|assert|fatal|panic|denied|refus|not found|introuvable"
@@ -467,9 +410,6 @@ def stop(event):
     problems = []
     if state["blocks"] < MAX_BLOCKS and not session.busy:
         problems = check_changes(root, state, config)
-    note = missing_note(event, state, root) if not session.busy else ""
-    if note:
-        problems.append(note)
     size, limit = chat_size(event), config.get("long_chat_tokens", 50000)
     told = int(state.get("long_chat") or 0)  # une alerte a la limite, une derniere juste avant 100 000
     if isinstance(limit, (int, float)) and limit > 0 and size >= (limit if not told else max(limit * 1.5, 90000)) and told < 2:

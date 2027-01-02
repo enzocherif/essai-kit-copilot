@@ -16,9 +16,14 @@
 - When a correction fails, or the user says again that it is wrong, doubt your explanation first: go back to the source (rule, data, error). If it confirms you, quote the exact line instead of changing the code. Fix every fault visible in the same output. After two failures of one idea, change it.
 - On a live system, never retry automatically what creates, sends or deletes something: after an unclear answer, check first whether it took effect.
 - After writing a calculation rule (dates, amounts, rounding, limits), end with three borderline cases and the results obtained by running the code, and ask if one is wrong.
-- `DECISIONS.md`, at the project root: if it exists, read it first, follow it, and name the choices you applied. The current request wins over it. When the user settles something the code does not show (limit, name, format, rejected approach), even for later work, write it there before you answer: `- DATE | subject: choice, because reason`. A choice changes: replace its line. 40 lines at most, no password, no person's name. Asked about a choice found nowhere: say so and ask, never guess a value.
+- The `# Decisions` section at the end of this file holds choices already settled: apply every line that touches the request, and name the ones you applied. The current request wins over them.
+- Before you finish, reread the user's message: did it settle, in passing or for later, something the code does not show (limit, name, format, unit, tool to use or avoid, rejected approach, order of steps)? Then add it to that section of `.github/copilot-instructions.md`: `- DATE | subject: choice, because reason`, in the user's words. A choice changes: replace its line. 40 lines at most, no open question, no password, no person's name. Asked about a choice found nowhere: say so and ask, never guess a value.
 - If a wrong guess would mean redoing the work, ask one question first.
 <!-- fin eco -->
+
+# Decisions
+
+None yet.
 
 # Project map
 

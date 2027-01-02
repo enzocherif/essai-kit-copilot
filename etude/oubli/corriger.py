@@ -44,7 +44,7 @@ def preparer(h, dossier):
         raise SystemExit(f"{d} n'est pas vide")
     for nom, texte in h["projet"].items():
         (d / nom).parent.mkdir(parents=True, exist_ok=True)
-        (d / nom).write_text(texte, encoding="utf-8", newline="\n")
+        (d / nom).write_bytes(texte.encode("utf-8"))
     for c in (["init", "-q"], ["add", "-A"], ["-c", "user.name=essai", "-c", "user.email=essai@example.invalid", "commit", "-qm", "Depart"]):
         subprocess.run(["git", "-C", str(d), *c], check=True)
 
